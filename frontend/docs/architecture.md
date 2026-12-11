@@ -80,6 +80,6 @@ export const useCreatePatient = () => {
 - File names: `kebab-case.tsx`; components `PascalCase`; hooks `use-thing.ts` exporting `useThing`.
 - Import via the `@/` alias; no deep relative paths (`../../..`).
 - Errors: every API failure is an `ApiError` (`status`, `message`, `fieldErrors`). Map `fieldErrors` onto form fields with `setError`.
-- Toasts: `toast` from `sonner`.
+- Toasts: `toast.add({ title, description, type })` from `@/components/ui/toast` (the `<Toaster>` is mounted in `AppProviders`).
 - Env: read from `@/config/env`, never `process.env` directly.
 - Routes: use `routes` from `@/config/routes`, never string literals.
