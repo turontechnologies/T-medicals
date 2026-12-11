@@ -1,0 +1,17 @@
+# Production profile — no defaults for secrets, minimal surface area
+spring:
+  jpa:
+    show-sql: false
+  flyway:
+    baseline-on-migrate: false
+
+logging:
+  level:
+    root: INFO
+    com.turontechnologies.tmedicals: INFO
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

@@ -1,0 +1,16 @@
+# Test profile — in-memory H2 in SQL Server mode, no external services needed
+spring:
+  datasource:
+    url: jdbc:h2:mem:tmedicals;MODE=MSSQLServer;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+
+app:
+  security:
+    jwt:
+      secret: test-secret-key-that-is-at-least-32-bytes-long-000000
