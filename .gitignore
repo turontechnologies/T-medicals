@@ -1,0 +1,9 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+
+# Env files (each app also has its own .gitignore)
+.env
+.env.local
