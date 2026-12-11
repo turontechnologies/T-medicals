@@ -1,6 +1,6 @@
 # Frontend architecture
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · TanStack Query · Zustand · Zod · React Hook Form · Axios
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · TanStack Query · Zustand · Zod · React Hook Form · Axios
 
 ## Folder layout
 
