@@ -28,8 +28,7 @@ export class ApiError extends Error {
       const status = error.response?.status ?? 0;
       const body = error.response?.data;
       const message =
-        body?.message ??
-        (status === 0 ? "Network error — check your connection" : error.message);
+        body?.message ?? (status === 0 ? "Network error — check your connection" : error.message);
       return new ApiError(message, status, body?.data ?? undefined);
     }
 

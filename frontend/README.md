@@ -14,14 +14,14 @@ The backend should be running on `http://localhost:8080` (see `../backend/README
 
 ## Scripts
 
-| Script | What it does |
-|---|---|
-| `pnpm dev` | Dev server |
-| `pnpm build` | Production build |
-| `pnpm start` | Serve the production build |
-| `pnpm lint` | ESLint |
-| `pnpm format` | Prettier (writes) |
-| `pnpm typecheck` | TypeScript, no emit |
+| Script           | What it does               |
+| ---------------- | -------------------------- |
+| `pnpm dev`       | Dev server                 |
+| `pnpm build`     | Production build           |
+| `pnpm start`     | Serve the production build |
+| `pnpm lint`      | ESLint                     |
+| `pnpm format`    | Prettier (writes)          |
+| `pnpm typecheck` | TypeScript, no emit        |
 
 ## Adding UI components
 

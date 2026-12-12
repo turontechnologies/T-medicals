@@ -48,13 +48,17 @@ Component → hook (hooks/queries) → service (services/) → api client (lib/a
 ```ts
 // services/patient.service.ts
 export const patientService = {
-  list: (params?: PageParams) => api.get<PageResponse<Patient>>(endpoints.patients.list, { params }),
+  list: (params?: PageParams) =>
+    api.get<PageResponse<Patient>>(endpoints.patients.list, { params }),
   create: (body: CreatePatientInput) => api.post<Patient>(endpoints.patients.list, body),
 };
 
 // hooks/queries/use-patients.ts
 export const usePatients = (params?: PageParams) =>
-  useQuery({ queryKey: queryKeys.patients.list(params), queryFn: () => patientService.list(params) });
+  useQuery({
+    queryKey: queryKeys.patients.list(params),
+    queryFn: () => patientService.list(params),
+  });
 
 export const useCreatePatient = () => {
   const qc = useQueryClient();
@@ -67,13 +71,13 @@ export const useCreatePatient = () => {
 
 ## State rules
 
-| Kind of state | Where it lives |
-|---|---|
-| Server data (anything from the API) | TanStack Query — never copy it into Zustand |
-| Global client state (auth token, UI prefs) | Zustand (`store/<name>.store.ts`) |
-| Form state | React Hook Form + `zodResolver(schema)` |
-| Local UI state | `useState` |
-| URL state (filters, pagination, tabs) | search params |
+| Kind of state                              | Where it lives                              |
+| ------------------------------------------ | ------------------------------------------- |
+| Server data (anything from the API)        | TanStack Query — never copy it into Zustand |
+| Global client state (auth token, UI prefs) | Zustand (`store/<name>.store.ts`)           |
+| Form state                                 | React Hook Form + `zodResolver(schema)`     |
+| Local UI state                             | `useState`                                  |
+| URL state (filters, pagination, tabs)      | search params                               |
 
 ## Conventions
 
