@@ -13,6 +13,8 @@ import * as C from "@/lib/tm/core";
 import { seed } from "@/lib/tm/seed";
 import { useTM } from "@/lib/tm/use-tm";
 
+import { AppSplash } from "./loading";
+
 const noop = () => () => {};
 
 /** true on the client after hydration, false on the server. */
@@ -27,7 +29,7 @@ export function useHydrated() {
 export function StoreGate({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
   useTM();
-  if (!hydrated) return null;
+  if (!hydrated) return <AppSplash />;
   if (!C.isReady()) C.init(seed); // idempotent; seeds once per browser tab
   return <>{children}</>;
 }

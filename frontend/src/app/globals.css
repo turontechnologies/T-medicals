@@ -169,6 +169,181 @@ button:disabled,
   background: var(--brand-600);
   color: #fff;
 }
+/* ---- Loading: splash, skeletons ---- */
+.tm-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background:
+    radial-gradient(
+      60% 50% at 50% 40%,
+      color-mix(in srgb, var(--brand-500) 10%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+  animation: tm-fade-in 0.3s var(--ease) both;
+}
+.tm-splash__mark {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+}
+.tm-splash__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--brand-500) 18%, transparent);
+  border-top-color: var(--brand-600);
+  animation: tm-spin 0.9s linear infinite;
+}
+.tm-splash__logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  animation: tm-pulse 1.6s var(--ease) infinite;
+}
+.tm-splash__name {
+  font-weight: 700;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.tm-splash__bar {
+  width: 160px;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--brand-500) 14%, transparent);
+}
+.tm-splash__bar span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand-500), var(--brand-600));
+  animation: tm-indeterminate 1.2s var(--ease) infinite;
+}
+.bone {
+  display: inline-block;
+  flex: none;
+  max-width: 100%;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    color-mix(in srgb, var(--surface-2) 40%, var(--surface)) 50%,
+    var(--surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: tm-shimmer 1.4s ease-in-out infinite;
+}
+.sk-page {
+  display: grid;
+  gap: 20px;
+  animation: tm-fade-in 0.25s var(--ease) both;
+}
+.sk-page__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sk-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.sk-tile {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.sk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.sk-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.sk-table__head,
+.sk-table__row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr);
+  align-items: center;
+  gap: 20px;
+  padding: 14px 20px;
+}
+.sk-table__head {
+  background: var(--surface-2);
+  padding-block: 16px;
+}
+.sk-table__row {
+  border-top: 1px solid var(--border);
+  animation: tm-fade-in 0.4s var(--ease) both;
+}
+.sk-cell-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+@keyframes tm-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes tm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tm-pulse {
+  50% {
+    transform: scale(0.94);
+  }
+}
+@keyframes tm-indeterminate {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+@keyframes tm-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bone,
+  .tm-splash__ring,
+  .tm-splash__logo,
+  .tm-splash__bar span {
+    animation-duration: 3s;
+  }
+}
+
 /* Inside the checkout's bordered fields the select is borderless, like the inputs. */
 .checkout__field .tm-select {
   height: auto;

@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 
+import { PageSkeleton } from "@/components/tm/loading";
+
 import { StaffMemberScreen } from "@/components/screens/staff";
 
 async function Content({ params }: { params: Promise<{ id: string }> }) {
@@ -9,7 +11,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 
 export default function Page({ params }: PageProps<"/staff/[id]">) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageSkeleton />}>
       <Content params={params} />
     </Suspense>
   );

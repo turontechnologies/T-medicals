@@ -24,6 +24,7 @@ import { DEMO, activeNav, homeFor, isAdminPath, isSharedPath, navItems } from "@
 import { useTM } from "@/lib/tm/use-tm";
 
 import { Avatar, Icon } from "./icon";
+import { AppSplash } from "./loading";
 import { toast } from "./overlay";
 import { ThemeToggle } from "./theme-toggle";
 import { useOutside } from "./use-outside";
@@ -66,7 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [sidebarOpen]);
 
-  if (!m || wrongArea) return null;
+  if (!m || wrongArea) return <AppSplash />;
 
   return (
     <div className={cx("app", sidebarOpen && "sidebar-open")}>
