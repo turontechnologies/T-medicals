@@ -487,10 +487,10 @@ export function Donut({
   const total = sum(items, (i) => i.value);
   const R = 100;
   const r = 64;
-  const cx = 100;
-  const cy = 100;
+  const ox = 100;
+  const oy = 100;
   let a0 = -Math.PI / 2;
-  const p = (a: number, rad: number) => `${cx + rad * Math.cos(a)} ${cy + rad * Math.sin(a)}`;
+  const p = (a: number, rad: number) => `${ox + rad * Math.cos(a)} ${oy + rad * Math.sin(a)}`;
   const arc = (a1: number, a2: number) => {
     const big = a2 - a1 > Math.PI ? 1 : 0;
     return `M${p(a1, R)}A${R} ${R} 0 ${big} 1 ${p(a2, R)}L${p(a2, r)}A${r} ${r} 0 ${big} 0 ${p(a1, r)}Z`;
@@ -521,8 +521,8 @@ export function Donut({
             paths
           ) : (
             <circle
-              cx={cx}
-              cy={cy}
+              cx={ox}
+              cy={oy}
               r={(R + r) / 2}
               fill="none"
               stroke="var(--surface-2)"
