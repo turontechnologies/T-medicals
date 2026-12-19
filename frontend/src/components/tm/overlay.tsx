@@ -12,6 +12,7 @@
  *
  * Author: Adedara Samuel
  */
+import { cx } from "@/lib/tm/cx";
 import {
   type FormEvent,
   type MouseEvent,
@@ -190,7 +191,7 @@ export function OverlayHost() {
       ))}
       <div className="toasts" role="status" aria-live="polite" ref={box} popover="manual">
         {items.map((t) => (
-          <div key={t.id} className={`toast toast--${t.tone}${t.leaving ? "is-leaving" : ""}`}>
+          <div key={t.id} className={cx("toast", `toast--${t.tone}`, t.leaving && "is-leaving")}>
             <Icon name={t.tone === "danger" ? "x-circle" : "check-circle"} />
             <span>{t.text}</span>
           </div>
@@ -415,7 +416,7 @@ export function MenuItem({
 }) {
   return (
     <button
-      className={`menu__item${danger ? "menu__item--danger" : ""}`}
+      className={cx("menu__item", danger && "menu__item--danger")}
       type="button"
       onClick={onClick}
       disabled={disabled}

@@ -8,6 +8,7 @@
  *
  * Author: Adedara Samuel
  */
+import { cx } from "@/lib/tm/cx";
 import { type CSSProperties, type PointerEvent, useEffect, useId, useRef, useState } from "react";
 
 import { day, now, sum } from "@/lib/tm/core";
@@ -134,7 +135,7 @@ function Tooltip({
 }) {
   return (
     <div
-      className={`chart__tooltip${tip ? "is-visible" : ""}`}
+      className={cx("chart__tooltip", tip && "is-visible")}
       aria-hidden="true"
       style={tip ? { transform: `translate(${Math.max(0, tip.left)}px, ${tip.top}px)` } : undefined}
     >
@@ -219,7 +220,7 @@ export function AreaChart({
 
   return (
     <>
-      <div ref={ref} className={`chart ${className}`.trim()} style={style}>
+      <div ref={ref} className={cx("chart", className)} style={style}>
         {W && H ? (
           <svg
             role="img"
@@ -386,7 +387,7 @@ export function BarChart({
 
   return (
     <>
-      <div ref={ref} className={`chart ${className}`.trim()} style={style}>
+      <div ref={ref} className={cx("chart", className)} style={style}>
         {W && H ? (
           <svg
             role="img"
@@ -514,7 +515,7 @@ export function Donut({
   });
   return (
     <div className="donut-wrap" onPointerLeave={() => setHot(null)}>
-      <div className={`donut${hot != null ? "is-hovering" : ""}`}>
+      <div className={cx("donut", hot != null && "is-hovering")}>
         <svg viewBox="0 0 200 200" role="img" aria-label={`${centerLabel} by hospital`}>
           {total ? (
             paths

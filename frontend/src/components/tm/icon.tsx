@@ -4,6 +4,7 @@
  *
  * Author: Adedara Samuel
  */
+import { cx } from "@/lib/tm/cx";
 import type { ReactNode } from "react";
 
 import { initials } from "@/lib/tm/format";
@@ -15,7 +16,7 @@ export type { IconName };
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
   return (
     <svg
-      className={`icon ${className}`.trim()}
+      className={cx("icon", className)}
       viewBox="0 0 24 24"
       aria-hidden="true"
       // Static, trusted markup from the icon set above.
@@ -33,7 +34,7 @@ export function Avatar({
 }) {
   const src = person?.photo || person?.logo;
   return (
-    <span className={`avatar ${className}`.trim()}>
+    <span className={cx("avatar", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- data: URIs and uploads, not optimisable */}
       {src ? <img src={src} alt="" /> : initials(person?.name)}
     </span>
@@ -87,7 +88,7 @@ export function Badge({
   children?: ReactNode;
 }) {
   const t = tone ?? TONES[status];
-  return <span className={`badge${t ? "badge--" + t : ""}`}>{children ?? status}</span>;
+  return <span className={cx("badge", t && `badge--${t}`)}>{children ?? status}</span>;
 }
 
 /** Photo, bold name and "ID · extra" line, used in every patient/staff table. */

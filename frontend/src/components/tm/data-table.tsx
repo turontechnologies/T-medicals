@@ -11,6 +11,7 @@
  *
  * Author: Adedara Samuel
  */
+import { cx } from "@/lib/tm/cx";
 import { type CSSProperties, type MouseEvent, type ReactNode, useState } from "react";
 
 export interface Column<T> {
@@ -82,7 +83,7 @@ export function DataTable<T>({
   return (
     <div className="stack" style={{ "--gap": "20px" } as CSSProperties}>
       <div className="table-wrap">
-        <table className={`table ${className}`.trim()}>
+        <table className={cx("table", className)}>
           <thead>
             <tr>
               {columns.map((c) => (
@@ -161,7 +162,7 @@ export function DataTable<T>({
               <button
                 key={p}
                 type="button"
-                className={`pagination__btn${p === page ? "is-current" : ""}`}
+                className={cx("pagination__btn", p === page && "is-current")}
                 aria-current={p === page ? "page" : undefined}
                 onClick={() => goTo(p)}
               >
