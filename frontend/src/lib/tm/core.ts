@@ -1508,7 +1508,7 @@ export function rosterClashes(monday: string): RosterWarning[] {
 export type HospitalInput = Omit<
   Hospital,
   "id" | "status" | "createdAt" | "currency" | "adminName" | "adminEmail" | "adminPhone"
->;
+> & { currency?: string };
 
 export function onboardHospital(data: HospitalInput): Hospital {
   const admins = (data.admins || []).filter((a) => a.name && a.email);
