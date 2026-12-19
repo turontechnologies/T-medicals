@@ -1,0 +1,16 @@
+import { Suspense } from "react";
+
+import { LabTaskScreen } from "@/components/screens/laboratory";
+
+async function Content({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <LabTaskScreen id={decodeURIComponent(id)} />;
+}
+
+export default function Page({ params }: PageProps<"/laboratory/[id]">) {
+  return (
+    <Suspense fallback={null}>
+      <Content params={params} />
+    </Suspense>
+  );
+}
