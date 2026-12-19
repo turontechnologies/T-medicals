@@ -2,6 +2,8 @@
 
 T-Medicals application — frontend and backend in one repository.
 
+**Author:** Adedara Samuel
+
 ```
 T-medicals/
 ├── frontend/   Next.js 16 · React 19 · TypeScript · shadcn/ui · TanStack Query · Zustand · Zod
@@ -31,6 +33,9 @@ pnpm dev
 ## Documentation
 
 - [Frontend README](frontend/README.md) · [Frontend architecture](frontend/docs/architecture.md)
+- **Building the API?** Start with [frontend/docs/backend-handoff.md](frontend/docs/backend-handoff.md), then the
+  [domain model](frontend/docs/domain-model.md), [business rules](frontend/docs/business-rules.md) and
+  [API contract](frontend/docs/api-contract.md).
 - [Backend README](backend/README.md) · [Backend architecture](backend/docs/architecture.md)
 
 ## API contract

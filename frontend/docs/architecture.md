@@ -1,33 +1,59 @@
 # Frontend architecture
 
-Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · TanStack Query · Zustand · Zod · React Hook Form · Axios
+**Author:** Adedara Samuel
+
+Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · TanStack Query · Zustand · Zod · React Hook Form · Axios
+
+> Building the backend? Start with [backend-handoff.md](backend-handoff.md).
 
 ## Folder layout
 
 ```
 src/
-├── app/                      Routes only (App Router). Pages stay thin — compose feature components.
-│   ├── (auth)/               Route group: login, password recovery …
-│   ├── (dashboard)/          Route group: authenticated app shell
-│   ├── layout.tsx            Root layout — mounts <AppProviders>
-│   └── globals.css           Tailwind + shadcn theme tokens
+├── app/                      Routes only (App Router). Pages stay thin and render one screen component.
+│   ├── login/                Sign-in
+│   ├── (app)/                Signed-in area: layout = <AppShell> (sidebar + topbar), loading.tsx = <PageSkeleton>
+│   │   ├── dashboard, patients, consultation, pharmacy, laboratory, finance, staff, roster, settings, notifications
+│   │   └── admin/            Super Admin area (dashboard, hospitals, patients, finance, settings)
+│   ├── layout.tsx            Root layout: fonts, <AppProviders>
+│   └── globals.css           Tailwind + shadcn tokens, plus T-Medical overrides (cursor, selects, loading)
 ├── components/
-│   ├── ui/                   shadcn primitives — generated, do not hand-edit (re-add with the CLI)
+│   ├── ui/                   shadcn primitives (generated; select/popover gained a `container` prop, see below)
 │   ├── providers/            React context providers (query, theme, app-providers)
-│   ├── layouts/              App shells: sidebar, header, page containers
-│   ├── shared/               Reusable app-specific components (data-table, empty-state, page-header …)
-│   └── features/<feature>/   Components that belong to one feature
-├── config/                   env (Zod-validated), site metadata, route map
-├── hooks/                    Reusable hooks; data hooks live in hooks/queries/use-<feature>.ts
+│   ├── tm/                   T-Medical building blocks: app shell, screen, data table, charts, overlay
+│   │                         (dialogs and toasts), fields (Select/DatePicker/TimePicker), payment, loading, icons
+│   └── screens/<area>.tsx    One file per area holding its screens and dialogs (patients, consultation, admin …)
+├── config/                   env (Zod-validated), site metadata, route map (routes.ts)
+├── hooks/                    Reusable hooks; data hooks go in hooks/queries/use-<feature>.ts
 ├── lib/
-│   ├── api/                  Axios client, ApiError, endpoint map
+│   ├── api/                  Axios client, ApiError, endpoint map (every backend path)
 │   ├── query/                QueryClient factory, query-key factory
+│   ├── tm/                   Demo domain layer: core.ts (actions + rules), seed.ts, format, nav, use-tm, use-sticky
 │   ├── validations/          Zod schemas: common.ts + <feature>.schema.ts
 │   └── utils.ts              cn() and tiny helpers
-├── services/                 <feature>.service.ts — plain async functions that call the API
-├── store/                    Zustand stores — client state only
-└── types/                    Shared TS types (api.ts mirrors the backend envelope)
+├── services/                 <feature>.service.ts: plain async functions that call the API
+├── store/                    Zustand stores: client state only (auth token)
+├── styles/tmedical.css       The design's tokens and component classes (ported from the design file)
+└── types/                    domain.ts (entities = API contract), api.ts (envelope, paging)
 ```
+
+## The T-Medical UI layer
+
+- **Screens** follow one pattern: `XScreen` calls `useTM()` and renders `<Screen title perm>`, which wraps the inner component.
+  Pages under `app/(app)` only render the screen. Dynamic pages (`[id]`) await `params` inside `<Suspense fallback={<PageSkeleton/>}>`
+  as Cache Components requires. Run `npx next typegen` after adding a route so `PageProps<"/x/[id]">` exists.
+- **Actions** go through `act(() => C.someAction(...), "Success message")`. It shows a toast on success and the thrown message
+  on failure. Dialogs are imperative: `openDialog(done => <MyDialog done={done} />)`.
+- **Form controls:** always use `Select`, `DatePicker` and `TimePicker` from `components/tm/fields.tsx` (shadcn on Base UI),
+  never native `<select>` or `<input type="date|time">`. Inside a modal, popups portal into the `<dialog>` element
+  through `usePortalHost()`, because the page outside a modal dialog is inert. That is why `ui/select.tsx` and `ui/popover.tsx` accept
+  `container`.
+- **Loading:** `AppSplash` while the session restores, `PageSkeleton` / `TableSkeleton` for route and Suspense
+  fallbacks (`components/tm/loading.tsx`).
+- **Interaction:** anything clickable has `cursor: pointer` (global rule in `globals.css`), and dialogs are centred.
+- **Sticky UI state** (tabs, filters, chosen period) that should survive navigation uses `useSticky(key, initial)`.
+  Use `setSticky` to set it from outside React, e.g. to open a hospital on its Transactions tab.
+- **Conditional classes:** `cx()` from `@/lib/tm/cx`.
 
 ## Data flow
 
