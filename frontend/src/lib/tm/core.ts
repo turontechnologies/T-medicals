@@ -87,8 +87,7 @@ function S(): TMState {
   return state;
 }
 
-export function save(): void {
-  version++;
+function persist(): void {
   if (!clock && typeof window !== "undefined") {
     try {
       sessionStorage.setItem(KEY, JSON.stringify(state));
@@ -96,6 +95,11 @@ export function save(): void {
       /* storage full or unavailable: keep working in memory */
     }
   }
+}
+/** Persist the state and tell subscribed screens to re-render. Every action ends with save(). */
+export function save(): void {
+  version++;
+  persist();
   listeners.forEach((l) => l());
 }
 function load(): TMState | null {
@@ -1965,7 +1969,7 @@ export function init(seedFn: () => void) {
     seedFn();
     clock = null;
     actorOverride = null;
-    save();
+    persist();
   }
   version++;
 }
