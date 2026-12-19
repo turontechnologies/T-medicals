@@ -219,6 +219,8 @@ export interface ConsultType {
   id: string;
   name: string;
   fee: number;
+  /** Removed from the price list; kept so old bills still resolve. */
+  archived?: boolean;
 }
 
 export interface LabTestDef {
@@ -227,6 +229,7 @@ export interface LabTestDef {
   price: number;
   unit: string;
   range: string;
+  archived?: boolean;
 }
 
 export interface Fees {

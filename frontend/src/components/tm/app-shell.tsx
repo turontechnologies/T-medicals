@@ -19,6 +19,7 @@ import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { ago } from "@/lib/tm/format";
+import { setNavigator } from "@/lib/tm/go";
 import { DEMO, activeNav, homeFor, isAdminPath, isSharedPath, navItems } from "@/lib/tm/nav";
 import { useTM } from "@/lib/tm/use-tm";
 
@@ -45,6 +46,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const m = C.me();
 
   const wrongArea = !!m && !isSharedPath(path) && (m.kind === "super") !== isAdminPath(path);
+
+  useEffect(() => setNavigator(router.push), [router]);
 
   useEffect(() => {
     if (!m) router.replace(routes.auth.login);

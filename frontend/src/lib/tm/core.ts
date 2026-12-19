@@ -599,7 +599,12 @@ export function cancelBill(billId: string, reason: string) {
 /* ------------------------------------------------------------------ */
 
 export type PatientInput = Pick<Patient, "name" | "sex" | "dob" | "phone" | "email" | "address"> &
-  Partial<Pick<Patient, "nok" | "blood" | "genotype" | "allergies" | "hmo" | "photo">>;
+  Partial<
+    Pick<
+      Patient,
+      "nok" | "blood" | "genotype" | "allergies" | "conditions" | "medications" | "hmo" | "photo"
+    >
+  >;
 
 export function registerPatient(data: PatientInput): Patient {
   requireLevel("patients", 2, "register patients");
