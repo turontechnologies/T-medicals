@@ -21,6 +21,7 @@ import { confirm, Modal, openDialog, toast } from "@/components/tm/overlay";
 import { openPay, PayBox } from "@/components/tm/payment";
 import { Screen } from "@/components/tm/screen";
 import { routes } from "@/config/routes";
+import { DatePicker, Select } from "@/components/tm/fields";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { ago, date, dateTime, isToday, money, plural, time } from "@/lib/tm/format";
@@ -1062,19 +1063,18 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
                 <div className="rx-row" key={i}>
                   <label className="field">
                     <span className="field__label">Drug</span>
-                    <select
-                      className="select"
+                    <Select
                       value={r.drugId}
-                      onChange={(e) => setRow(i, { drugId: e.target.value })}
-                    >
-                      <option value="">Choose a drug</option>
-                      {drugs.map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {x.name} · {x.qty} {x.unit}
-                          {x.qty ? "" : " (out of stock)"}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(x) => setRow(i, { drugId: x })}
+                      placeholder="Choose a drug"
+                      options={[
+                        { value: "", label: "Choose a drug" },
+                        ...drugs.map((x) => ({
+                          value: x.id,
+                          label: `${x.name} · ${x.qty} ${x.unit}${x.qty ? "" : " (out of stock)"}`,
+                        })),
+                      ]}
+                    />
                   </label>
                   <label className="field">
                     <span className="field__label">Dose</span>
@@ -1087,15 +1087,11 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
                   </label>
                   <label className="field">
                     <span className="field__label">Frequency</span>
-                    <select
-                      className="select"
+                    <Select
                       value={r.freq}
-                      onChange={(e) => setRow(i, { freq: e.target.value })}
-                    >
-                      {FREQ.map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
+                      onChange={(x) => setRow(i, { freq: x })}
+                      options={FREQ}
+                    />
                   </label>
                   <label className="field">
                     <span className="field__label">Duration</span>

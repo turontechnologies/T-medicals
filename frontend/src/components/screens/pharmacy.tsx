@@ -15,6 +15,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
 import { DataTable } from "@/components/tm/data-table";
+import { DatePicker, Select } from "@/components/tm/fields";
 import { Avatar, Badge, Icon, PatientCell } from "@/components/tm/icon";
 import { ask, MenuWrap, Modal, ModalHead, openDialog, toast } from "@/components/tm/overlay";
 import { PayBox } from "@/components/tm/payment";
@@ -769,28 +770,20 @@ function Inventory() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <select
-            className="select"
+          <Select
             style={{ width: "auto" }}
+            aria-label="Category"
             value={cat}
-            onChange={(e) => setCat(e.target.value)}
-          >
-            <option value="">All categories</option>
-            {cats.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-          <select
-            className="select"
+            onChange={setCat}
+            options={[{ value: "", label: "All categories" }, ...cats]}
+          />
+          <Select
             style={{ width: "auto" }}
+            aria-label="Stock status"
             value={st}
-            onChange={(e) => setSt(e.target.value)}
-          >
-            <option value="">All stock statuses</option>
-            {STOCK.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+            onChange={setSt}
+            options={[{ value: "", label: "All stock statuses" }, ...STOCK]}
+          />
         </div>
         <div style={{ marginTop: 16 }}>
           <DataTable
@@ -967,11 +960,7 @@ function DrugDialog({ d, done }: { d?: Drug; done: () => void }) {
           </label>
           <label className="field">
             <span className="field__label">Unit</span>
-            <select className="select" value={v.unit} onChange={set("unit")}>
-              {UNITS.map((u) => (
-                <option key={u}>{u}</option>
-              ))}
-            </select>
+            <Select value={v.unit} onChange={(x) => setV({ ...v, unit: x })} options={UNITS} />
           </label>
           <label className="field">
             <span className="field__label">Unit price</span>
@@ -1015,12 +1004,10 @@ function DrugDialog({ d, done }: { d?: Drug; done: () => void }) {
           </label>
           <label className="field">
             <span className="field__label">Expiry date</span>
-            <input
-              className="input"
-              type="date"
-              required
+            <DatePicker
               value={v.expiry}
-              onChange={set("expiry")}
+              min={C.day()}
+              onChange={(x) => setV({ ...v, expiry: x })}
             />
           </label>
           <span className="field__error" style={{ gridColumn: "1/-1" }}>
@@ -1053,6 +1040,7 @@ function RestockDialog({ d, done }: { d: Drug; done: () => void }) {
         style={{ display: "contents" }}
         onSubmit={(e) => {
           e.preventDefault();
+          if (!expiry) return toast("Choose the expiry date of this batch.", { tone: "danger" });
           if (act(() => C.restock(d.id, +qty, expiry), `${qty} added to stock.`) !== null) done();
         }}
       >
@@ -1075,13 +1063,7 @@ function RestockDialog({ d, done }: { d: Drug; done: () => void }) {
           </label>
           <label className="field">
             <span className="field__label">Expiry of this batch</span>
-            <input
-              className="input"
-              type="date"
-              required
-              value={expiry}
-              onChange={(e) => setExpiry(e.target.value)}
-            />
+            <DatePicker value={expiry} min={C.day()} onChange={setExpiry} />
           </label>
         </div>
         <div className="modal__foot">

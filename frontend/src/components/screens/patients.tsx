@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
+import { Select } from "@/components/tm/fields";
 import { DataTable } from "@/components/tm/data-table";
 import { Avatar, Badge, Icon, PatientCell } from "@/components/tm/icon";
 import { openPay } from "@/components/tm/payment";
@@ -92,26 +93,20 @@ function PatientList() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <select
-            className="select"
+          <Select
             style={{ width: "auto" }}
+            aria-label="Status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">All statuses</option>
-            <option>Active</option>
-            <option>Pending payment</option>
-          </select>
-          <select
-            className="select"
+            onChange={setStatus}
+            options={[{ value: "", label: "All statuses" }, "Active", "Pending payment"]}
+          />
+          <Select
             style={{ width: "auto" }}
+            aria-label="Sex"
             value={sex}
-            onChange={(e) => setSex(e.target.value)}
-          >
-            <option value="">Any sex</option>
-            <option>Female</option>
-            <option>Male</option>
-          </select>
+            onChange={setSex}
+            options={[{ value: "", label: "Any sex" }, "Female", "Male"]}
+          />
         </div>
         <div style={{ marginTop: 16 }}>
           <DataTable

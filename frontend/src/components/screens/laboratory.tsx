@@ -16,6 +16,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
 import { DataTable } from "@/components/tm/data-table";
+import { Select } from "@/components/tm/fields";
 import { Badge, EmptyState, Icon, PatientCell } from "@/components/tm/icon";
 import { ask } from "@/components/tm/overlay";
 import { PayBox } from "@/components/tm/payment";
@@ -450,11 +451,7 @@ function ResultForm({
       </label>
       <label className="field">
         <span className="field__label">Flag</span>
-        <select className="select" value={flag} onChange={(e) => setFlag(e.target.value)}>
-          {["Normal", "High", "Low", "Abnormal"].map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
+        <Select value={flag} onChange={setFlag} options={["Normal", "High", "Low", "Abnormal"]} />
       </label>
       <label className="field">
         <span className="field__label">

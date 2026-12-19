@@ -16,6 +16,7 @@ import Link from "next/link";
 
 import { AreaChart, Donut, type Period, timeSeries } from "@/components/tm/charts";
 import { DataTable } from "@/components/tm/data-table";
+import { DatePicker, Select } from "@/components/tm/fields";
 import { Badge, EmptyState, Icon, PatientCell } from "@/components/tm/icon";
 import { ask, toast } from "@/components/tm/overlay";
 import { openPay } from "@/components/tm/payment";
@@ -75,19 +76,19 @@ function CustomDates({ f, set }: { f: Fin; set: (f: Fin) => void }) {
   const r = range(f);
   return (
     <>
-      <input
-        className="input input--date"
-        type="date"
+      <DatePicker
+        className="input--date"
         aria-label="From"
         value={r.from}
-        onChange={(e) => set({ ...f, from: e.target.value })}
+        max={r.to}
+        onChange={(v) => set({ ...f, from: v })}
       />
-      <input
-        className="input input--date"
-        type="date"
+      <DatePicker
+        className="input--date"
         aria-label="To"
         value={r.to}
-        onChange={(e) => set({ ...f, to: e.target.value })}
+        min={r.from}
+        onChange={(v) => set({ ...f, to: v })}
       />
     </>
   );
@@ -116,18 +117,16 @@ function PresetBar({ f, set }: { f: Fin; set: (f: Fin) => void }) {
 function PeriodSelect({ f, set }: { f: Fin; set: (f: Fin) => void }) {
   return (
     <>
-      <select
-        className="select fin-bar__period"
+      <Select
+        className="fin-bar__period"
         aria-label="Period"
         value={f.preset}
-        onChange={(e) => set({ ...f, preset: e.target.value as Preset })}
-      >
-        {PRESETS.map(([k, l]) => (
-          <option key={k} value={k}>
-            {k === "custom" ? "Custom dates" : l}
-          </option>
-        ))}
-      </select>
+        onChange={(v) => set({ ...f, preset: v as Preset })}
+        options={PRESETS.map(([k, l]) => ({
+          value: k,
+          label: k === "custom" ? "Custom dates" : l,
+        }))}
+      />
       <CustomDates f={f} set={set} />
     </>
   );
@@ -494,28 +493,20 @@ function BillsTab() {
             onChange={(e) => setB({ ...b, q: e.target.value })}
           />
         </div>
-        <select
-          className="select"
+        <Select
           style={{ width: "auto" }}
+          aria-label="Service"
           value={b.svc}
-          onChange={(e) => setB({ ...b, svc: e.target.value })}
-        >
-          <option value="">All services</option>
-          {SVC_NAMES.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <select
-          className="select"
+          onChange={(v) => setB({ ...b, svc: v })}
+          options={[{ value: "", label: "All services" }, ...SVC_NAMES]}
+        />
+        <Select
           style={{ width: "auto" }}
+          aria-label="Status"
           value={b.st}
-          onChange={(e) => setB({ ...b, st: e.target.value })}
-        >
-          <option value="">All statuses</option>
-          {BILL_STATUSES.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+          onChange={(v) => setB({ ...b, st: v })}
+          options={[{ value: "", label: "All statuses" }, ...BILL_STATUSES]}
+        />
         <ExportButton
           onClick={() =>
             exportCsv(`bills-${r.from}-to-${r.to}.csv`, [
@@ -598,17 +589,13 @@ function TxTab() {
           : c,
     );
   const sel = (k: keyof typeof x, all: string, opts: string[]) => (
-    <select
-      className="select"
+    <Select
       style={{ width: "auto" }}
+      aria-label={all}
       value={x[k]}
-      onChange={(e) => setX({ ...x, [k]: e.target.value })}
-    >
-      <option value="">{all}</option>
-      {opts.map((s) => (
-        <option key={s}>{s}</option>
-      ))}
-    </select>
+      onChange={(v) => setX({ ...x, [k]: v })}
+      options={[{ value: "", label: all }, ...opts]}
+    />
   );
 
   return (

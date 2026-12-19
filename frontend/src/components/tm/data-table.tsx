@@ -14,6 +14,8 @@
 import { cx } from "@/lib/tm/cx";
 import { type CSSProperties, type MouseEvent, type ReactNode, useState } from "react";
 
+import { Select } from "./fields";
+
 export interface Column<T> {
   key: string;
   label: ReactNode;
@@ -124,19 +126,16 @@ export function DataTable<T>({
           {pageSizes ? (
             <label className="pagination__size">
               View{" "}
-              <select
-                className="select select--sm"
+              <Select
+                className="select--sm"
                 aria-label="Rows per page"
-                value={size}
-                onChange={(e) => {
-                  setSize(+e.target.value);
+                value={String(size)}
+                options={pageSizes.map(String)}
+                onChange={(x) => {
+                  setSize(+x);
                   setState({ page: 1, key: resetKey });
                 }}
-              >
-                {pageSizes.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>{" "}
+              />{" "}
               per page
             </label>
           ) : null}

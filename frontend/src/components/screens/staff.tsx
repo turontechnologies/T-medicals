@@ -16,6 +16,7 @@ import Link from "next/link";
 import { type ChangeEvent, type FormEvent, type ReactNode, useState } from "react";
 
 import { DataTable, type Column } from "@/components/tm/data-table";
+import { DatePicker, Select } from "@/components/tm/fields";
 import { Avatar, Badge, EmptyState, Icon, PatientCell } from "@/components/tm/icon";
 import { confirm, Modal, openDialog } from "@/components/tm/overlay";
 import { Screen } from "@/components/tm/screen";
@@ -119,35 +120,30 @@ function StaffList() {
               onChange={set("q")}
             />
           </div>
-          <select
-            className="select"
+          <Select
             style={{ width: "auto" }}
+            aria-label="Department"
             value={f.dept}
-            onChange={set("dept")}
-          >
-            <option value="">All departments</option>
-            {DEPTS.map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </select>
-          <select
-            className="select"
+            onChange={(x) => setF({ ...f, dept: x })}
+            options={[{ value: "", label: "All departments" }, ...DEPTS]}
+          />
+          <Select
             style={{ width: "auto" }}
+            aria-label="Role"
             value={f.role}
-            onChange={set("role")}
-          >
-            <option value="">All roles</option>
-            {hospRoles().map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <select className="select" style={{ width: "auto" }} value={f.st} onChange={set("st")}>
-            <option value="">Any status</option>
-            <option>Active</option>
-            <option>Suspended</option>
-          </select>
+            onChange={(x) => setF({ ...f, role: x })}
+            options={[
+              { value: "", label: "All roles" },
+              ...hospRoles().map((r) => ({ value: r.id, label: r.name })),
+            ]}
+          />
+          <Select
+            style={{ width: "auto" }}
+            aria-label="Status"
+            value={f.st}
+            onChange={(x) => setF({ ...f, st: x })}
+            options={[{ value: "", label: "Any status" }, "Active", "Suspended"]}
+          />
         </div>
         <div style={{ marginTop: 16 }}>
           <DataTable
@@ -404,22 +400,20 @@ function StaffDialog({ s, done }: { s?: Staff; done: () => void }) {
                   {inp("title", "Job title", "e.g. Medical Officer")}
                   <label className="field">
                     <span className="field__label">Sex</span>
-                    <select className="select" value={v.sex} onChange={set("sex")}>
-                      <option value="">Prefer not to say</option>
-                      <option>Female</option>
-                      <option>Male</option>
-                    </select>
+                    <Select
+                      value={v.sex}
+                      onChange={(x) => setV({ ...v, sex: x })}
+                      options={[{ value: "", label: "Prefer not to say" }, "Female", "Male"]}
+                    />
                   </label>
                   <label className="field">
                     <span className="field__label">
                       Date of birth <span className="text-3">(optional)</span>
                     </span>
-                    <input
-                      className="input"
-                      type="date"
+                    <DatePicker
                       max={C.day()}
                       value={v.dob}
-                      onChange={set("dob")}
+                      onChange={(x) => setV({ ...v, dob: x })}
                     />
                   </label>
                 </div>
@@ -445,20 +439,14 @@ function StaffDialog({ s, done }: { s?: Staff; done: () => void }) {
                     <span className="field__label">
                       Role <span className="req">*</span>
                     </span>
-                    <select
-                      className={cx("select", bad.includes("roleId") && "is-invalid")}
-                      required
+                    <Select
+                      invalid={bad.includes("roleId")}
                       disabled={roleLocked}
                       value={v.roleId}
-                      onChange={set("roleId")}
-                    >
-                      <option value="">Choose a role</option>
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Choose a role"
+                      onChange={(x) => setV({ ...v, roleId: x })}
+                      options={roles.map((r) => ({ value: r.id, label: r.name }))}
+                    />
                     <span className="field__hint">
                       <Link
                         href={routes.settings}
@@ -471,7 +459,16 @@ function StaffDialog({ s, done }: { s?: Staff; done: () => void }) {
                       </Link>
                     </span>
                   </label>
-                  {inp("employedAt", "Employment date", "", true, { type: "date" })}
+                  <label className="field">
+                    <span className="field__label">
+                      Employment date <span className="req">*</span>
+                    </span>
+                    <DatePicker
+                      invalid={bad.includes("employedAt")}
+                      value={v.employedAt}
+                      onChange={(x) => setV({ ...v, employedAt: x })}
+                    />
+                  </label>
                 </div>
                 {inp("licence", "Licence number", "e.g. MDCN/2020/12345 (clinicians)", false)}
                 {role ? (
@@ -515,14 +512,11 @@ function StaffDialog({ s, done }: { s?: Staff; done: () => void }) {
                     <span className="field__label">
                       Relationship <span className="req">*</span>
                     </span>
-                    <select
-                      className={cx("select", bad.includes("nokRel") && "is-invalid")}
-                      required
+                    <Select
+                      invalid={bad.includes("nokRel")}
                       value={v.nokRel}
-                      onChange={set("nokRel")}
-                    >
-                      <option value="">Select</option>
-                      {[
+                      onChange={(x) => setV({ ...v, nokRel: x })}
+                      options={[
                         "Spouse",
                         "Parent",
                         "Child",
@@ -530,10 +524,8 @@ function StaffDialog({ s, done }: { s?: Staff; done: () => void }) {
                         "Relative",
                         "Friend",
                         "Guardian",
-                      ].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
+                      ]}
+                    />
                   </label>
                   {inp("nokPhone", "Phone", "0803 000 0000", true, { inputMode: "tel" })}
                   {inp("nokEmail", "Email", "e.g. chidi@gmail.com", false, { type: "email" })}
