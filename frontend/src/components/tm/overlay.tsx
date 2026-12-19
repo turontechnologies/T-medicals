@@ -41,9 +41,11 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [host, setHost] = useState<HTMLDialogElement | null>(null);
   useEffect(() => {
-    const d = ref.current;
+    const d = host;
     if (!d) return;
+    ref.current = d;
     if (!d.open) d.showModal();
     const focusable = d.querySelector<HTMLElement>(
       "[autofocus], input:not([type=hidden]):not([readonly]), select, textarea",
@@ -52,10 +54,10 @@ export function Modal({
     return () => {
       if (d.open) d.close();
     };
-  }, []);
+  }, [host]);
   return (
     <dialog
-      ref={ref}
+      ref={setHost}
       className={className}
       onCancel={(e) => {
         e.preventDefault();
@@ -65,10 +67,18 @@ export function Modal({
         if (closeOnBackdrop && e.target === ref.current) onClose();
       }}
     >
-      {children}
+      <PortalHost.Provider value={host}>{children}</PortalHost.Provider>
     </dialog>
   );
 }
+
+/**
+ * Where popups (shadcn Select, date picker) portal to. Inside a modal <dialog>
+ * this is the dialog itself: the page behind a modal is inert, so a popup
+ * portalled to <body> could not be clicked.
+ */
+export const PortalHost = createContext<HTMLElement | null>(null);
+export const usePortalHost = () => useContext(PortalHost) ?? undefined;
 
 export function ModalHead({
   title,
