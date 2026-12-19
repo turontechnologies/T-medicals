@@ -73,6 +73,7 @@ function SelectContent({
   return (
     <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Positioner
+        positionMethod={container ? "fixed" : undefined}
         side={side}
         sideOffset={sideOffset}
         align={align}

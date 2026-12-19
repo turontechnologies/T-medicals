@@ -88,3 +88,88 @@ button:disabled,
 [aria-disabled="true"] {
   cursor: not-allowed;
 }
+
+/* ---- shadcn Select / DatePicker skinned as the design's .select / .input ---- */
+.tm-select,
+.tm-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+.tm-select {
+  justify-content: space-between;
+  background-image: none;
+  padding-right: 12px;
+}
+.tm-select [data-slot="select-value"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tm-select > svg {
+  color: var(--text-3);
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s var(--ease);
+}
+.tm-select[data-popup-open] > svg {
+  transform: rotate(180deg);
+}
+.tm-select[data-popup-open],
+.tm-picker[data-popup-open] {
+  border-color: var(--brand-500);
+  box-shadow: var(--ring);
+}
+.tm-select__ph,
+.tm-picker.is-empty span {
+  color: var(--text-3);
+}
+.tm-picker {
+  cursor: pointer;
+}
+.tm-picker > svg {
+  color: var(--text-3);
+  flex: none;
+}
+.tm-select__pop {
+  z-index: 1000;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 40px -12px rgba(8, 16, 32, 0.28);
+  max-height: min(320px, var(--available-height));
+  min-width: max(var(--anchor-width), 180px);
+  width: auto;
+}
+.tm-select__item {
+  padding: 9px 32px 9px 10px;
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.tm-select__item[data-highlighted] {
+  background: var(--surface-hover);
+}
+.tm-select__item[data-selected] {
+  color: var(--brand-600);
+  font-weight: 600;
+}
+.tm-cal {
+  z-index: 1000;
+  width: auto;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 40px -12px rgba(8, 16, 32, 0.28);
+}
+.tm-cal [data-selected-single="true"] {
+  background: var(--brand-600);
+  color: #fff;
+}
+.tm-cal__dd {
+  min-width: 0;
+  height: 32px;
+}
