@@ -23,6 +23,7 @@ import * as C from "@/lib/tm/core";
 import { dateTime, money } from "@/lib/tm/format";
 import type { PaymentMethod } from "@/types/domain";
 
+import { Select } from "./fields";
 import { Badge, Icon, type IconName } from "./icon";
 import { Modal, ModalHead, openDialog, toast } from "./overlay";
 
@@ -277,12 +278,13 @@ function TestCheckout({
         <p className="checkout__lede">Pay from your bank account</p>
         <label className="checkout__field">
           <span>Bank</span>
-          <select value={f.bank} onChange={(e) => upd("bank", e.target.value)}>
-            <option value="">Choose your bank</option>
-            {BANKS.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </select>
+          <Select
+            aria-label="Bank"
+            value={f.bank}
+            placeholder="Choose your bank"
+            onChange={(v) => upd("bank", v)}
+            options={BANKS}
+          />
         </label>
         <label className="checkout__field">
           <span>Account number</span>
@@ -337,12 +339,13 @@ function TestCheckout({
         <p className="checkout__lede">Dial a code from your phone</p>
         <label className="checkout__field">
           <span>Bank</span>
-          <select value={f.ussdBank} onChange={(e) => upd("ussdBank", e.target.value)}>
-            <option value="">Choose your bank</option>
-            {BANKS.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </select>
+          <Select
+            aria-label="Bank"
+            value={f.ussdBank}
+            placeholder="Choose your bank"
+            onChange={(v) => upd("ussdBank", v)}
+            options={BANKS}
+          />
         </label>
         {f.ussdBank ? (
           <>

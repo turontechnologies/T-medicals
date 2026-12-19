@@ -169,6 +169,15 @@ button:disabled,
   background: var(--brand-600);
   color: #fff;
 }
+/* Inside the checkout's bordered fields the select is borderless, like the inputs. */
+.checkout__field .tm-select {
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
 .tm-cal__dd {
   min-width: 0;
   height: 32px;
