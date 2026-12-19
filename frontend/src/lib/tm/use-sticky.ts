@@ -19,3 +19,8 @@ export function useSticky<T>(key: string, initial: T): [T, (v: T) => void] {
   };
   return [value, set];
 }
+
+/** Set a sticky value from outside React (e.g. open Settings on the Roles tab). */
+export function setSticky<T>(key: string, v: T) {
+  store.set(key, v);
+}

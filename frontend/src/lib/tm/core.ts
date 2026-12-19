@@ -1253,6 +1253,10 @@ export function saveStaff(input: StaffInput): Staff {
       .filter((k) => k !== "id" && JSON.stringify(sr[k]) !== JSON.stringify(dr[k]))
       .map((k) => ({ field: k, from: sr[k], to: dr[k] }));
     Object.assign(s, data);
+    // Suspending disables sign-in; reactivating restores it.
+    if (data.status === "Suspended") s.account.status = "Disabled";
+    if (data.status === "Active" && s.account.status === "Disabled")
+      s.account.status = s.account.lastSignIn ? "Active" : "Invited";
     if (changes.length) audit("Staff updated", "Staff", s.id, { changes });
     save();
     return s;
