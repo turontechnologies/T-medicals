@@ -1,6 +1,8 @@
 {
   "name": "frontend",
   "version": "0.1.0",
+  "description": "T-Medical hospital management platform: web frontend",
+  "author": "Adedara Samuel",
   "private": true,
   "scripts": {
     "dev": "next dev",
