@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { type ChangeEvent, type FormEvent, type ReactNode, useState } from "react";
 
+import { DatePicker, Select } from "@/components/tm/fields";
 import { Avatar, Icon, PatientCell } from "@/components/tm/icon";
 import { Modal, ModalHead, openDialog } from "@/components/tm/overlay";
 import { openPay } from "@/components/tm/payment";
@@ -173,18 +174,12 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
           </>
         ) : null}
       </span>
-      <select
-        className={cx("select", bad.has(k) && "is-invalid")}
-        name={k}
-        required={req}
+      <Select
+        invalid={bad.has(k)}
         value={v[k]}
-        onChange={set(k)}
-      >
-        <option value="">{first}</option>
-        {opts.map((x) => (
-          <option key={x}>{x}</option>
-        ))}
-      </select>
+        onChange={(x) => setV({ ...v, [k]: x })}
+        options={[{ value: "", label: first }, ...opts]}
+      />
     </label>
   );
 
@@ -338,14 +333,12 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
                     <span className="field__label">
                       Date of birth <span className="req">*</span>
                     </span>
-                    <input
-                      className={cx("input", bad.has("dob") && "is-invalid")}
-                      type="date"
-                      name="dob"
-                      required
+                    <DatePicker
+                      invalid={bad.has("dob")}
                       max={C.day()}
                       value={v.dob}
-                      onChange={set("dob")}
+                      placeholder="Pick date of birth"
+                      onChange={(x) => setV({ ...v, dob: x })}
                     />
                   </label>
                   {inp("email", "Email", "e.g. ada@gmail.com", false, "email")}
@@ -570,18 +563,27 @@ function BookDialog({ patientId, done }: { patientId: string | null; done: () =>
           </div>
           <label className="field">
             <span className="field__label">Doctor</span>
-            <select className="select" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
-              <option value="">Any available doctor</option>
-              {doctors.map((s) => {
-                const sh = C.shiftInfo(today[s.id]);
-                return (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                    {sh ? ` · on duty ${sh.label}` : " · not on duty today"}
-                  </option>
-                );
-              })}
-            </select>
+            <Select
+              value={doctor}
+              onChange={setDoctor}
+              options={[
+                { value: "", label: "Any available doctor" },
+                ...doctors.map((s) => {
+                  const sh = C.shiftInfo(today[s.id]);
+                  return {
+                    value: s.id,
+                    label: (
+                      <>
+                        {s.name}
+                        <span className="text-3">
+                          {sh ? ` · on duty ${sh.label}` : " · not on duty today"}
+                        </span>
+                      </>
+                    ),
+                  };
+                }),
+              ]}
+            />
             <span className="field__hint">
               With “Any”, the first free doctor picks the patient from the shared queue.
             </span>

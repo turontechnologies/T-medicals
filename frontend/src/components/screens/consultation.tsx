@@ -141,21 +141,17 @@ function Queue() {
             onChange={setTab}
           />
           {seesAll ? (
-            <select
-              className="select"
+            <Select
               aria-label="Doctor"
               style={{ width: "auto" }}
               value={docF}
-              onChange={(e) => setDocF(e.target.value)}
-            >
-              <option value="">All doctors</option>
-              <option value="none">Any doctor (unassigned)</option>
-              {doctors.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              onChange={setDocF}
+              options={[
+                { value: "", label: "All doctors" },
+                { value: "none", label: "Any doctor (unassigned)" },
+                ...doctors.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+            />
           ) : null}
         </div>
         <div style={{ marginTop: 16 }}>
@@ -1029,12 +1025,11 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
           <span className="field__label">
             Follow-up date <span className="text-3">(optional)</span>
           </span>
-          <input
-            className="input"
-            type="date"
+          <DatePicker
             value={f.followUp}
             min={C.day()}
-            onChange={(e) => setF({ ...f, followUp: e.target.value })}
+            placeholder="No follow-up"
+            onChange={(x) => setF({ ...f, followUp: x })}
           />
         </label>
       </div>
