@@ -1285,6 +1285,23 @@ export function setAccount(staffId: string, status: AccountStatus) {
   });
   save();
 }
+/**
+ * Resend the invitation (account still "Invited") or send a password reset.
+ * Backend: POST /staff/{id}/account/invite or /staff/{id}/account/password-reset.
+ */
+export function sendAccountEmail(staffId: string) {
+  requireLevel("settings", 3, "manage user accounts");
+  const s = staffMember(staffId);
+  const invite = s.account.status === "Invited";
+  S().emails.unshift({
+    id: nextId("EM", 6),
+    to: s.email,
+    subject: invite ? "Your T-Medical invitation" : "Reset your T-Medical password",
+    at: iso(),
+  });
+  audit(invite ? "Invite resent" : "Password reset sent", "User", s.id);
+  save();
+}
 export function saveRole(data: Partial<Role> & { name: string; perms: Role["perms"] }): Role {
   requireLevel("settings", 3, "manage roles");
   if (data.id) {

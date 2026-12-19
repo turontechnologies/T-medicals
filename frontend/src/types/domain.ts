@@ -181,7 +181,7 @@ export interface Role {
 export type Department =
   "Administration" | "Counter / Reception" | "Consultation" | "Pharmacy" | "Laboratory" | "Finance";
 
-export type StaffStatus = "Active" | "Inactive";
+export type StaffStatus = "Active" | "Suspended";
 
 export interface NextOfKin {
   name: string;
@@ -219,6 +219,7 @@ export interface ConsultType {
   id: string;
   name: string;
   fee: number;
+  description?: string;
   /** Removed from the price list; kept so old bills still resolve. */
   archived?: boolean;
 }
