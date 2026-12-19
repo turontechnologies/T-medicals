@@ -27,7 +27,7 @@ Every screen works today on a built-in demo store, so no backend is needed. Sign
 | `ngozi.okafor@harmonyspecialist.ng` | Accountant            |
 | `temitope@tmedical.ng`              | T-Medical Super Admin |
 
-Switch role at any time from the menu under your name in the sidebar.
+To change role without signing out, open the menu under your name in the sidebar.
 
 ## Scripts
 
