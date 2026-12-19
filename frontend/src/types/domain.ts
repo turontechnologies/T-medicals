@@ -274,6 +274,10 @@ export interface Patient {
   blood?: string;
   genotype?: string;
   allergies?: string[];
+  /** Existing conditions, e.g. ["Hypertension"]. */
+  conditions?: string[];
+  /** Current medications, free text per entry. */
+  medications?: string[];
   hmo?: Hmo | null;
   photo?: string;
   /** Money kept on account after a cancelled, already-paid service. */
