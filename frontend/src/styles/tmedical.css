@@ -1722,6 +1722,11 @@ button {
 
 /* 20. MODAL ---------------------------------------------------------------- */
 .modal {
+  /* Centre the native <dialog> (the global reset removes its default margin: auto). */
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   border: 0;
   padding: 0;
   color: var(--text);

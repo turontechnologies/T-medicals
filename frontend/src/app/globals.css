@@ -61,3 +61,30 @@
     @apply border-border;
   }
 }
+
+/* Everything clickable shows a pointer (Tailwind's preflight resets buttons to the default cursor). */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"],
+[role="option"],
+[role="menuitem"],
+[role="checkbox"],
+[role="radio"],
+[data-slot="select-trigger"],
+[data-slot="select-item"],
+[data-slot="popover-trigger"],
+a[href],
+label:has(> input[type="file"]),
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]),
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+summary,
+.table--clickable tbody tr {
+  cursor: pointer;
+}
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
