@@ -199,6 +199,13 @@ type Page<T> = {
 
 **Built.** Every endpoint in this section is live.
 
+**Roles come from signing in. There is no role switcher.** The prototype's role switcher is a demo tool only. Leave it out of the app. Whoever signs in gets the role an admin assigned to their account (Staff, §11), and that role alone decides what they can see and do:
+
+- Build the navigation, screens and buttons from `GET /auth/me` (§3.4): `role`, `perms` (§1.7) and, for staff, `departments`. Then use the `can` flags on each record for row-level actions such as start, pay or amend.
+- The server never takes a role, a permission level or "act as" from the client. Tokens carry only who you are and your session, and the server loads your role again on every request. A hidden button is for convenience only. Calling the endpoint anyway returns 403.
+- When an admin changes someone's role, the change applies on their next request without signing out. Call `/auth/me` again after a 403, or when the app regains focus, so the menus stay current.
+- To try another role, sign in as a staff member who has it. In development, create one account per role under Staff, for example a receptionist, a doctor, a pharmacist, a lab scientist and a cashier.
+
 ### 3.1 `POST /auth/login` · public · Built
 
 ```json
@@ -1839,6 +1846,6 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
-| 1.2 | 21 Dec 2026 | Built: consultations (§6.1–6.8) and the patient's Visits table (§5.7). The history timeline now has `consultation` events. Fixed: "who sees what" now matches `seesAllConsults` in `core.ts` (Global Admin, consultation below 3, or settings 3), and hidden consultations return 404. Added: the `Cancelled` status and `cancelledAt` (a cancelled bill cancels a consultation not yet seen); field-keyed 400s for booking and completing; the amendment, draft and repeat-start rules. Not built yet, marked in place: creating pharmacy and lab tasks when completing (501 for now), `resultsReady`, and doctor notifications. |
+| 1.2 | 21 Dec 2026 | Clarified in §3: roles come only from the signed-in account. There is no role switcher, so the prototype's switcher is a demo tool to leave out. Build the UI from `/auth/me` and `can`. Built: consultations (§6.1–6.8) and the patient's Visits table (§5.7). The history timeline now has `consultation` events. Fixed: "who sees what" now matches `seesAllConsults` in `core.ts` (Global Admin, consultation below 3, or settings 3), and hidden consultations return 404. Added: the `Cancelled` status and `cancelledAt` (a cancelled bill cancels a consultation not yet seen); field-keyed 400s for booking and completing; the amendment, draft and repeat-start rules. Not built yet, marked in place: creating pharmacy and lab tasks when completing (501 for now), `resultsReady`, and doctor notifications. |
 | 1.1 | 21 Dec 2026 | Built: patients (§5.1–5.6, 5.10, 5.11) and bills, payments, refunds, transactions and Paystack (§9). Fixed: consult type and lab test IDs are lower-case codes (`general`, `fbc`), not `CT-`/`LT-` numbers. Added messages: photo type, nested field errors, refund approval when less is left, "Registration bills can’t be cancelled…", 502/503 for Paystack, export row limit, date-range errors. Clarified: PATCH can't clear required fields, reactivating an unpaid patient, the webhook signature, credit after a double payment. Not built yet, marked in place: refund notifications, and the consultation, pharmacy and lab side effects of paying or cancelling a bill. |
 | 1.0 | 21 Dec 2026 | First full contract. Built: auth (§3) and platform hospitals (§16.2). Compared with the frontend draft (`frontend/docs/api-contract.md`), this version makes these changes: list rows embed `patient`, `doctor` and `totals`; tab `view` and `/counts` endpoints were added; patient suspend was added; restock takes `batch`; rejecting a refund needs `note`; fees are edited item by item, with lab test search, paging and archiving; the roster takes bulk `PUT /roster/shifts`; staff tabs `work`, `shifts` and `activity` were added; the platform hospital `overview` endpoint covers all tab cards; online payments use initialize → verify with idempotent retry; notifications gained `type` and an unread count; hospital admins carry `accountStatus`; `stats.staff` counts active staff only. |
