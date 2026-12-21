@@ -10,9 +10,11 @@ com.turontechnologies.tmedicals
 ├── config/          Framework configuration (security, CORS, OpenAPI, JPA auditing, AppProperties)
 ├── common/          Code shared by every module — no business logic
 │   ├── api/         ApiResponse<T>, PageResponse<T>
-│   ├── entity/      BaseEntity (UUID id, createdAt, updatedAt, version)
+│   ├── entity/      BaseEntity (UUID id) and StringIdEntity (readable id such as H-001), both audited and versioned
+│   ├── id/          IdGenerator: database sequences and per-hospital counters for readable ids
+│   ├── persistence/ Labelled enums, stored and sent as the frontend's labels ("Pending payment")
 │   └── exception/   ApiException hierarchy + GlobalExceptionHandler
-├── security/        JWT service, auth filter, current-user helpers
+├── security/        JWT service, auth filter, CurrentUser (who is signed in, permission checks)
 └── modules/         One package per business domain (package-by-feature)
     └── <feature>/
         ├── controller/
@@ -30,9 +32,23 @@ com.turontechnologies.tmedicals
 3. **Never expose entities.** Controllers accept and return DTOs (Java `record`s).
 4. **Errors are thrown, not returned.** Throw an `ApiException` subclass; `GlobalExceptionHandler` builds the response.
 5. **Modules talk through services**, never through another module's repository.
+   Where a module needs to react to another (a paid registration bill makes the patient Active), the first publishes
+   an event such as `BillFullyPaid` inside its transaction and the other listens with `@EventListener`, so both
+   changes commit or roll back together and neither module depends on the other's internals.
 6. **Schema changes go through Flyway** (`src/main/resources/db/migration`). Hibernate only validates.
 7. **Configuration goes in `AppProperties`**, bound from `app.*` in `application.yml`. Secrets only via env vars.
 8. **All routes are under `/api/v1`.**
+
+## Security model
+
+- Access tokens are short-lived JWTs (`sub`, `kind`, `hid`, `sid`). Refresh tokens are opaque, single-use, and stored
+  only as a hash. Replaying an old one ends the session.
+- Each request loads the user again from the database. Signing out, disabling an account, suspending a hospital or
+  changing a role takes effect at once.
+- Services check permissions with `CurrentUser.require(Module, level, "what")` and take the hospital id only from
+  `CurrentUser.hospitalId()`, never from the request. `/platform/**` also needs a platform admin in the filter chain.
+- Each change writes its audit entry (`AuditService`) in the same transaction. Emails (`MailService`) are queued in
+  the transaction and sent only after it commits.
 
 ## Response contract
 
@@ -56,3 +72,15 @@ Validation errors return `400` with `data` = `{ "field": "message" }`. Paginated
 
 - `GET /actuator/health` — liveness/readiness
 - `GET /swagger-ui.html` — API docs (dev only)
+
+## Money
+
+- Amounts are whole naira in `BIGINT` columns (`long` in Java). Paystack wants kobo; only `HttpPaystackClient`
+  multiplies by 100.
+- A bill's status and balance are never stored. `Bill` keeps running sums (`paid_amount`, `refunded_amount`) that
+  change only together with a new `payment_transaction` row, via `PaymentRecorder`; `BillTotals.of` derives the rest
+  and `BillSpecs.status` repeats the same rules in SQL for list filters.
+- Every change to a bill's money first takes a row lock on the bill (`BillRepository.lock…`), so concurrent cashiers
+  can't overpay. Online checkouts lock their `online_payment` row, so verify, retries and the webhook record a
+  payment once.
+- Transactions are never edited or deleted. Mistakes are put right with a refund.

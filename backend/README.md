@@ -12,20 +12,50 @@ Maven is not required — use the bundled wrapper (`mvnw` / `mvnw.cmd`).
 ## Getting started
 
 ```bash
-cp .env.example .env            # fill in DB_PASSWORD and JWT_SECRET
-docker compose up -d            # starts SQL Server on :1433
+cp .env.example .env            # fill in DB_PASSWORD, JWT_SECRET and BOOTSTRAP_ADMIN_EMAIL
+docker compose up -d            # SQL Server on :1433 (creates the tmedicals database) and Mailpit on :1025 / :8025
+set -a; . ./.env; set +a        # Spring Boot does not read .env itself
 ./mvnw spring-boot:run          # starts the API on :8080
 ```
 
-Spring Boot does not read `.env` by itself: export the variables in your shell, or use your IDE's run configuration
-(IntelliJ: EnvFile plugin; VS Code: `envFile` in launch.json).
+Your IDE can load `.env` instead (IntelliJ: EnvFile plugin; VS Code: `envFile` in launch.json). If those ports are taken,
+change `DB_PORT`, `MAIL_PORT`, `MAILPIT_UI_PORT` and `SERVER_PORT` in `.env`, and the port in `DB_URL`.
+
+### First sign-in
+
+There is no default password. On first start, if there are no platform admins, the API emails an invitation to
+`BOOTSTRAP_ADMIN_EMAIL`. Locally it lands in Mailpit at http://localhost:8025. The link opens
+`$FRONTEND_URL/accept-invite?token=…`. Until the frontend has that page, post the token and a password yourself:
+
+```bash
+curl -X POST localhost:8080/api/v1/auth/accept-invite -H 'Content-Type: application/json' \
+  -d '{"token":"<token from the email>","password":"<at least 8 characters>"}'
+```
+
+Lost the email? `POST /auth/forgot-password` with the address sends a new invitation.
+
+## What's built
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/login`, `/refresh`, `/logout`, `/accept-invite`, `/forgot-password`, `/reset-password`, `GET /auth/me` |
+| Platform: hospitals | `GET`/`POST /platform/hospitals`, `GET`/`PATCH /platform/hospitals/{id}`, `PUT /platform/hospitals/{id}/status` |
+| Patients | `GET`/`POST /patients`, `GET`/`PATCH /patients/{id}`, `PUT /patients/{id}/status`, `GET /patients/{id}/history`, `/bills`, `/activity` |
+| Bills | `GET /bills`, `/bills/export`, `/bills/{id}`, `POST /bills/{id}/payments`, `/refund`, `/refund/decision`, `/cancel` |
+| Transactions | `GET /transactions`, `/transactions/export`, `/transactions/{id}/receipt` |
+| Online payments | `POST /payments/online/initialize`, `/payments/online/verify`, `/payments/paystack/webhook` (Paystack) |
+
+Activating a hospital the first time creates its default roles and price list, plus an invited Global Admin account for
+each admin contact. Registering a patient raises their registration bill; paying it in full makes them Active.
+Online payments need `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` (see `.env.example`); without them the rest of
+billing works and online payments answer 503. `docs/api-contract.md` marks every endpoint Built or Planned.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `./mvnw spring-boot:run` | Run locally (dev profile) |
-| `./mvnw test` | Run tests (H2, no DB needed) |
+| `./mvnw test` | Run tests (H2, no DB needed). They also pass on SQL Server, with Flyway on |
 | `./mvnw verify` | Compile + test |
 | `./mvnw package` | Build `target/t-medicals-backend.jar` |
 | `docker build -t t-medicals-backend .` | Build production image |
@@ -38,5 +68,6 @@ Spring Boot does not read `.env` by itself: export the variables in your shell, 
 
 ## Documentation
 
+- [API contract](docs/api-contract.md): every endpoint, request and response, for the frontend. Rebuild the shareable page with `python3 scripts/build_contract_page.py docs/api-contract.md docs/api-contract.html`.
 - [Architecture & conventions](docs/architecture.md)
 - [Migrations](src/main/resources/db/migration/README.md)

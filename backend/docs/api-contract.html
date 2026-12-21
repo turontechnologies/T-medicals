@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T-Medical API contract</title>
+<meta name="claude:search" content="The T-Medical REST API contract for the frontend team: every endpoint's method, path, permission, request body, JSON response and error messages. A reference document with a section menu, Built and Planned badges, and copyable JSON examples, similar to an OpenAPI or Swagger reference.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Mono&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#121a2e,#e8ecf6);--mute:light-dark(#4b5675,#a7b1cc);--line:light-dark(#dfe4ef,#22305a);--band:#0b1f4b;--acc:#e0115f;--ok:light-dark(#0b7a4b,#4fd39a);--code:light-dark(#f1f3f9,#0a1430)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.9em}
+html{scroll-padding-top:72px}
+header{background:var(--band);color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;padding-block:44px 40px;align-items:end}
+h1,h2,h3,h4{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.15}
+header h1{font-size:clamp(34px,5vw,52px);margin:0 0 12px;line-height:1.05}
+header p{margin:0;color:#cfd8ee;max-width:60ch}
+.meter{background:#13295e;border-radius:14px;padding:20px}
+.meter b{font:700 40px/1 "Red Hat Display";display:block}
+.meter .row{display:flex;gap:24px;margin-bottom:14px}.meter small{color:#cfd8ee}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#2a3f78}
+.bar i{background:var(--acc)}
+nav{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;white-space:nowrap;padding:8px 0}
+nav a{flex:none;color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:500}
+nav a:hover,nav a:focus-visible{background:var(--code);color:var(--ink);outline:2px solid transparent}
+nav a:focus-visible{outline:2px solid var(--acc)}
+main .wrap{padding-block:28px 80px}
+#doc{max-width:980px}
+#doc>h1:first-child{display:none}
+#doc h2{font-size:30px;margin:56px 0 14px;padding-top:20px;border-top:3px solid var(--band)}
+:root[data-theme=dark] #doc h2{border-top-color:var(--acc)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #doc h2{border-top-color:var(--acc)}}
+#doc h3{font-size:20px;margin:34px 0 8px}#doc h4{font-size:17px;margin:26px 0 6px}
+#doc a{color:var(--acc)}
+.tag{display:inline-block;font:600 12px/1 "Red Hat Text";padding:5px 9px;border-radius:999px;margin-left:8px;vertical-align:3px;border:1.5px solid}
+.tag.b{color:var(--ok);border-color:var(--ok)}.tag.p{color:var(--mute);border-color:var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--panel)}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+p code,li code,td code{background:var(--code);padding:1px 5px;border-radius:4px}
+.pre{position:relative}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.5}
+pre code{font-size:inherit}
+.copy{position:absolute;top:8px;right:8px;font:600 13px "Red Hat Text";min-height:34px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--acc)}
+blockquote{margin:0;padding:8px 16px;border-left:4px solid var(--acc);background:var(--panel)}
+hr{border:0;border-top:1px solid var(--line);margin:32px 0}
+@media(max-width:800px){header .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}}
+</style></head><body>
+<header><div class="wrap"><div><h1>T-Medical API contract</h1>
+<p>Every request and response between the T-Medical web app and the API, with paths, permissions, JSON bodies and the exact error messages to show. Build each screen against the shapes below.</p></div>
+<div class="meter"><div class="row"><div><b>28</b><small>endpoints live now</small></div><div><b>101</b><small>planned, shape agreed</small></div></div>
+<div class="bar" aria-label="28 built of 129"><i style="width:22%"></i></div></div></div></header>
+<nav aria-label="Sections"><div class="wrap scroll" id="toc"></div></nav>
+<main><div class="wrap"><article id="doc"><h1>T-Medical API contract</h1>
+<p><strong>Version:</strong> 1.1 (21 Dec 2026) · <strong>Owner:</strong> Backend · <strong>Audience:</strong> Frontend</p>
+<p>This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (<code>T-Medical.html</code>, v15) and every story in the <em>T-Medical User Stories Guide</em>. Field names match <code>frontend/src/types/domain.ts</code>. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.</p>
+<p>Each endpoint is marked:</p>
+<ul><li><strong>Built</strong>: live on the API now, with tests.</li><li><strong>Planned</strong>: this is the agreed shape. Build the screen against it. If the shape has to change, the backend will bump the version above and list the change in the changelog at the end.</li></ul>
+<hr>
+<h2>Contents</h2>
+<ol><li><a href="#1-conventions">Conventions</a></li><li><a href="#2-shared-shapes">Shared shapes</a></li><li><a href="#3-auth">Auth</a> (Built)</li><li><a href="#4-dashboard">Dashboard</a></li><li><a href="#5-patients">Patients</a> (mostly Built)</li><li><a href="#6-consultations">Consultations</a></li><li><a href="#7-pharmacy">Pharmacy</a></li><li><a href="#8-laboratory">Laboratory</a></li><li><a href="#9-bills-payments-and-refunds">Bills, payments and refunds</a> (Built)</li><li><a href="#10-finance-reports">Finance reports</a></li><li><a href="#11-staff">Staff</a></li><li><a href="#12-roster">Roster</a></li><li><a href="#13-hospital-settings">Hospital settings</a></li><li><a href="#14-notifications">Notifications</a></li><li><a href="#15-audit-log">Audit log</a></li><li><a href="#16-platform-super-admin">Platform (Super Admin)</a></li><li><a href="#17-cache-invalidation-map">Cache invalidation map</a></li><li><a href="#18-changelog">Changelog</a></li></ol>
+<hr>
+<h2>1. Conventions</h2>
+<h3>1.1 Base URL and headers</h3>
+<table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Base URL</td><td><code>{NEXT_PUBLIC_API_BASE_URL}</code>, e.g. <code>http://localhost:8080/api/v1</code>. Every path below is relative to it.</td></tr><tr><td>Auth header</td><td><code>Authorization: Bearer &lt;accessToken&gt;</code> on everything except the public auth endpoints.</td></tr><tr><td>Body</td><td><code>Content-Type: application/json; charset=utf-8</code>. CSV exports respond with <code>text/csv</code>.</td></tr><tr><td>Interactive docs</td><td>Swagger UI at <code>/swagger-ui.html</code> and OpenAPI JSON at <code>/v3/api-docs</code> (dev and staging only).</td></tr></tbody></table>
+<h3>1.2 Response envelope</h3>
+<p>Every JSON response uses one envelope (<code>types/api.ts</code>):</p>
+<pre><code>{
+  &quot;success&quot;: true,
+  &quot;message&quot;: &quot;Hospital onboarded.&quot;,
+  &quot;data&quot;: { },
+  &quot;timestamp&quot;: &quot;2026-12-21T09:14:03.118Z&quot;
+}</code></pre>
+<ul><li><code>message</code> is optional on success. When present, it is a ready-made toast, so show it as is.</li><li>On failure, <code>success</code> is <code>false</code>, <code>message</code> is the user-facing sentence to show, and <code>data</code> is usually absent.</li></ul>
+<h3>1.3 Errors</h3>
+<table><thead><tr><th>Status</th><th>Meaning</th><th>What the client does</th></tr></thead><tbody><tr><td>400</td><td>Validation failed. <code>message</code> is <code>&quot;Check the highlighted fields.&quot;</code> and <code>data</code> is <code>{ &quot;&lt;field&gt;&quot;: &quot;&lt;message&gt;&quot; }</code>. Nested fields use dots and indexes, e.g. <code>admins[0].email</code>. A rule broken by a single value (e.g. "Use 2 to 4 letters for the short code.") also comes as 400, with only <code>message</code>.</td><td>Show <code>data</code> messages under the matching inputs. Otherwise show <code>message</code>.</td></tr><tr><td>401</td><td>No token, a bad token or an expired token, and failed sign-ins.</td><td>Refresh once (§3.2). If that fails, sign out. On <code>/auth/login</code>, show <code>message</code>.</td></tr><tr><td>403</td><td>Signed in, but not allowed: missing permission, wrong kind of user, or account disabled.</td><td>Show <code>message</code>, e.g. "Your role can’t record payments. Ask your hospital admin for access."</td></tr><tr><td>404</td><td>The record does not exist, or it belongs to another hospital. These two cases are deliberately indistinguishable.</td><td>Show the screen's "not found" empty state.</td></tr><tr><td>405</td><td>Wrong HTTP method.</td><td>This is a client bug.</td></tr><tr><td>409</td><td>A business-rule or state conflict, e.g. "This bill is already paid." Also returned when two people edit the same record at once: "Someone else just changed this. Refresh and try again."</td><td>Show <code>message</code>. On the concurrent-edit message, refetch.</td></tr><tr><td>500</td><td>"Something went wrong on our side. Try again in a moment."</td><td>Show it. The details are in the server log.</td></tr></tbody></table>
+<p>Every message is written for the end user, in sentence case, with curly apostrophes (’). Show it verbatim. Don't build your own text from status codes.</p>
+<h3>1.4 Lists and paging</h3>
+<p>List endpoints take <code>?page=0&amp;size=20</code> (page is zero-based; size is clamped to 1–100) and return:</p>
+<pre><code>{
+  &quot;content&quot;: [ ],
+  &quot;page&quot;: 0,
+  &quot;size&quot;: 20,
+  &quot;totalElements&quot;: 134,
+  &quot;totalPages&quot;: 7,
+  &quot;last&quot;: false
+}</code></pre>
+<p>The server applies each list's default order, so the client sends no <code>sort</code> parameter. Short reference lists (roles, consultation types, a drug picker) return a plain array, and each endpoint says which it returns.</p>
+<p><strong>Search</strong> (<code>q</code>) is case-insensitive and matches "contains". Spaces are ignored when matching phone numbers and IDs. <code>%</code> and <code>_</code> are treated as ordinary characters.</p>
+<p><strong>Tabs with counts.</strong> Where a screen shows tab counts (e.g. "Queue (4)"), the list endpoint takes a <code>view</code> parameter, and a separate <code>/counts</code> endpoint returns every tab's count in a single call.</p>
+<h3>1.5 Values</h3>
+<table><thead><tr><th>Kind</th><th>Format</th></tr></thead><tbody><tr><td>Instant (<code>*At</code>)</td><td>ISO-8601 UTC string, e.g. <code>&quot;2026-12-21T09:14:03Z&quot;</code>.</td></tr><tr><td>Date (<code>dob</code>, <code>expiry</code>, <code>employedAt</code>, roster days)</td><td><code>&quot;YYYY-MM-DD&quot;</code>.</td></tr><tr><td>"Today", "this week", "this month"</td><td>Worked out by the server in the hospital's timezone (<code>Africa/Lagos</code>, UTC+1). Weeks start on Monday.</td></tr><tr><td>Money</td><td>Whole Naira as integers (<code>2000</code> means ₦2,000). There are no kobo and no floats. The client formats with <code>toLocaleString(&quot;en-NG&quot;)</code>.</td></tr><tr><td>Enums</td><td>Sent and received as the <strong>display label</strong> in <code>domain.ts</code>, e.g. <code>&quot;Pending payment&quot;</code>, <code>&quot;Partially Paid&quot;</code>, <code>&quot;Bank transfer&quot;</code>, <code>&quot;Counter / Reception&quot;</code>. Query-string filters use the same labels, URL-encoded.</td></tr><tr><td>Missing values</td><td>Fields with no value are <strong>left out</strong> of responses (so an optional <code>?</code> field in TypeScript simply isn't there). Fields typed <code>T | null</code> in <code>domain.ts</code> (e.g. <code>lastSignIn</code>, <code>FieldChange.from</code>, <code>Bill.refund</code>) are always present and may be <code>null</code>.</td></tr><tr><td>Images and files</td><td>Sent inline as data URLs (<code>data:image/png;base64,…</code>) or <code>https://</code> URLs. Limits: photos and logos 2 MB, lab result files 5 MB.</td></tr></tbody></table>
+<h3>1.6 IDs</h3>
+<p>The server issues every ID. A client never sends one when creating a record.</p>
+<table><thead><tr><th>Record</th><th>Format</th><th>Example</th></tr></thead><tbody><tr><td>Hospital</td><td><code>H-</code> + 3 digits</td><td><code>H-001</code></td></tr><tr><td>Super Admin</td><td><code>SA-</code> + 3 digits</td><td><code>SA-001</code></td></tr><tr><td>Staff</td><td><code>{CODE}-ST</code> + 3 digits, counted per hospital</td><td><code>HSH-ST001</code></td></tr><tr><td>Patient</td><td><code>{CODE}-</code> + 6 digits, counted per hospital</td><td><code>HSH-000042</code></td></tr><tr><td>Consultation · Rx task · Lab task</td><td><code>CN-</code> · <code>RX-</code> · <code>LB-</code> + 5 digits</td><td><code>CN-00057</code></td></tr><tr><td>Bill · Transaction</td><td><code>BL-</code> · <code>TX-</code> + 5 digits</td><td><code>BL-00057</code></td></tr><tr><td>Role</td><td><code>{hospitalId}-{slug}</code> for default roles, <code>{hospitalId}-R</code> + 3 digits for custom ones</td><td><code>H-001-doctor</code></td></tr><tr><td>Platform role</td><td><code>PR-</code> + 2 digits</td><td><code>PR-01</code></td></tr><tr><td>Drug</td><td><code>DR-</code> + 5 digits</td><td><code>DR-00012</code></td></tr><tr><td>Consult type · Lab test</td><td>A lower-case code, unique within the hospital</td><td><code>general</code> · <code>fbc</code></td></tr><tr><td>Notification · Audit</td><td><code>NT-</code> · <code>AU-</code> + 6 digits</td><td><code>AU-000981</code></td></tr></tbody></table>
+<p>Treat IDs as opaque strings. Don't parse them.</p>
+<h3>1.7 Permissions</h3>
+<p>A hospital staff member's <code>perms</code> (on <code>/auth/me</code>) gives a level per module:</p>
+<table><thead><tr><th>Level</th><th>Meaning</th></tr></thead><tbody><tr><td>0</td><td>No access. Hide the module.</td></tr><tr><td>1</td><td>View.</td></tr><tr><td>2</td><td>Create and edit.</td></tr><tr><td>3</td><td>Full: approve, delete, configure.</td></tr></tbody></table>
+<p>The modules are <code>patients</code>, <code>consultation</code>, <code>pharmacy</code>, <code>laboratory</code>, <code>finance</code>, <code>staff</code>, <code>roster</code> and <code>settings</code>. Each endpoint below lists the level it needs as <code>module ≥ n</code>. The UI should hide or disable what the level doesn't allow. The server checks again regardless, and refuses with 403 "Your role can’t {action}. Ask your hospital admin for access."</p>
+<p>Super Admins have <code>perms</code> per area (<code>dashboard</code>, <code>hospitals</code>, <code>patients</code>, <code>finance</code>, <code>settings</code>), at the same levels. When a Super Admin lacks the level, the refusal reads "Your role can’t {action}. Ask a Super Admin for access." A hospital staff member calling <code>/platform/*</code> gets 403 "Only T-Medical admins can do this." A Super Admin calling a hospital endpoint gets 403 "Only hospital staff can do this."</p>
+<p><strong>Tenancy:</strong> hospital endpoints take the hospital from the access token, never from the URL or body. A record from another hospital returns 404.</p>
+<h3>1.8 Who did it</h3>
+<p>Whenever a record says who acted (<code>by</code>, <code>createdBy</code>, <code>recordedBy</code>, <code>requestedBy</code>, <code>decidedBy</code>), the server sets it from the access token as an <code>ActorRef</code>. The client never sends it.</p>
+<h3>1.9 Writes return the result</h3>
+<p>Every create and update returns the full updated resource, with the same shape as its GET, including derived fields such as <code>totals</code>, <code>status</code> and <code>stockStatus</code>. So the client can update its cache from the response. §17 lists what else to refetch.</p>
+<h3>1.10 Audit and email are automatic</h3>
+<p>Every state change writes an audit entry in the same database transaction. Invites, password links and notification emails are queued in that transaction too, and only go out once it commits, so a failed request sends nothing. The client never calls an "audit" or "send email" endpoint.</p>
+<hr>
+<h2>2. Shared shapes</h2>
+<p>Responses reuse these shapes. They are written in TypeScript to line up with <code>domain.ts</code>.</p>
+<pre><code>type ActorRef = { id: string; name: string; role: string };
+type FieldChange = { field: string; from: unknown | null; to: unknown | null };
+
+/** Patient summary on rows that show a patient (bills, queue, tasks). */
+type PatientRef = {
+  id: string; name: string; sex: string; dob: string; age: number;
+  phone: string; photo?: string; allergies: string[];
+};
+
+/** Staff summary (doctor on a consultation, people on the roster). */
+type StaffRef = { id: string; name: string; title: string; photo?: string };
+
+/** Derived bill money, always computed by the server (business-rules.md §4). */
+type BillTotals = {
+  total: number;     // sum of line amounts
+  paid: number;      // successful payments
+  refunded: number;  // successful refunds
+  net: number;       // paid - refunded
+  balance: number;   // max(0, total - net); 0 when cancelled
+  credit: number;    // max(0, net - total): overpaid
+  status: BillStatus;
+};
+
+type Page&lt;T&gt; = {
+  content: T[]; page: number; size: number;
+  totalElements: number; totalPages: number; last: boolean;
+};</code></pre>
+<hr>
+<h2>3. Auth</h2>
+<p><strong>Built.</strong> Every endpoint in this section is live.</p>
+<h3>3.1 <code>POST /auth/login</code> · public · Built</h3>
+<pre><code>{ &quot;email&quot;: &quot;tunde@hsh.ng&quot;, &quot;password&quot;: &quot;••••••••&quot; }</code></pre>
+<p><strong>200</strong></p>
+<pre><code>{
+  &quot;accessToken&quot;: &quot;eyJhbGciOiJIUzI1NiJ9…&quot;,
+  &quot;refreshToken&quot;: &quot;8f0c…e1.Qm9v…&quot;,
+  &quot;me&quot;: { &quot;kind&quot;: &quot;staff&quot;, &quot;id&quot;: &quot;HSH-ST001&quot; }
+}</code></pre>
+<p><code>me</code> has the same shape as <code>GET /auth/me</code> (§3.4), so the app can render straight away.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td><code>data.email</code> "Enter a valid email address." · <code>data.password</code> "Enter your password."</td></tr><tr><td>401</td><td>"That email or password isn’t right." (also returned for Invited accounts that have no password yet)</td></tr><tr><td>403</td><td>"Your account is disabled. Ask your admin for help." (account Disabled, or staff Suspended)</td></tr><tr><td>403</td><td>"Your hospital’s T-Medical workspace isn’t active. Contact T-Medical support." (staff of a Pending or Suspended hospital)</td></tr></tbody></table>
+<p>Side effects: sets <code>lastSignIn</code> and writes the audit entry "Signed in".</p>
+<h3>3.2 <code>POST /auth/refresh</code> · public · Built</h3>
+<pre><code>{ &quot;refreshToken&quot;: &quot;8f0c…e1.Qm9v…&quot; }</code></pre>
+<p><strong>200</strong>: <code>{ &quot;accessToken&quot;: &quot;…&quot;, &quot;refreshToken&quot;: &quot;…&quot; }</code></p>
+<ul><li>The access token lasts <strong>15 minutes</strong>. The refresh token lasts <strong>7 days</strong> and can be used <strong>only once</strong>: each refresh returns a new pair, and the client must store the new refresh token.</li><li>If an already-used refresh token is presented again, the server treats it as theft and ends that session. The response is 401.</li><li>If two tabs refresh at the same moment, one succeeds and the other gets 401. Share a single in-flight refresh across tabs (for example a promise in the Axios interceptor, plus <code>BroadcastChannel</code> to pass the new pair).</li><li>401 "Your session has ended. Sign in again." covers an expired, reused or revoked token, and an account that was disabled.</li></ul>
+<h3>3.3 <code>POST /auth/logout</code> · signed in · Built</h3>
+<p>No body. <strong>200</strong>, with <code>data</code> absent. Ends the current session, so its refresh token stops working, and writes the audit entry "Signed out". The access token keeps working until it expires (at most 15 minutes), so the client should delete it.</p>
+<h3>3.4 <code>GET /auth/me</code> · signed in · Built</h3>
+<p><strong>Staff (200)</strong></p>
+<pre><code>{
+  &quot;kind&quot;: &quot;staff&quot;,
+  &quot;id&quot;: &quot;HSH-ST001&quot;,
+  &quot;hospitalId&quot;: &quot;H-001&quot;,
+  &quot;name&quot;: &quot;Tunde Bakare&quot;,
+  &quot;title&quot;: &quot;Hospital Administrator&quot;,
+  &quot;roleId&quot;: &quot;H-001-admin&quot;,
+  &quot;role&quot;: &quot;Global Admin&quot;,
+  &quot;perms&quot;: { &quot;patients&quot;: 3, &quot;consultation&quot;: 3, &quot;pharmacy&quot;: 3, &quot;laboratory&quot;: 3, &quot;finance&quot;: 3, &quot;staff&quot;: 3, &quot;roster&quot;: 3, &quot;settings&quot;: 3 },
+  &quot;departments&quot;: [&quot;Administration&quot;],
+  &quot;sex&quot;: &quot;Male&quot;,
+  &quot;licence&quot;: &quot;&quot;,
+  &quot;email&quot;: &quot;tunde@hsh.ng&quot;,
+  &quot;phone&quot;: &quot;+234 803 000 0000&quot;,
+  &quot;employedAt&quot;: &quot;2026-12-20&quot;,
+  &quot;status&quot;: &quot;Active&quot;,
+  &quot;account&quot;: { &quot;status&quot;: &quot;Active&quot;, &quot;lastSignIn&quot;: &quot;2026-12-21T08:02:11Z&quot; },
+  &quot;hospital&quot;: { &quot;name&quot;: &quot;Harmony Specialist Hospital&quot;, &quot;code&quot;: &quot;HSH&quot;, &quot;logo&quot;: &quot;data:image/png;base64,…&quot; }
+}</code></pre>
+<p><code>dob</code>, <code>address</code>, <code>photo</code> and <code>nok</code> appear only when set.</p>
+<p><strong>Super Admin (200)</strong></p>
+<pre><code>{
+  &quot;kind&quot;: &quot;super&quot;,
+  &quot;id&quot;: &quot;SA-001&quot;,
+  &quot;name&quot;: &quot;Local Admin&quot;,
+  &quot;email&quot;: &quot;admin@tmedical.ng&quot;,
+  &quot;phone&quot;: &quot;&quot;,
+  &quot;roleId&quot;: &quot;PR-01&quot;,
+  &quot;role&quot;: &quot;Super Admin&quot;,
+  &quot;perms&quot;: { &quot;dashboard&quot;: 3, &quot;hospitals&quot;: 3, &quot;patients&quot;: 3, &quot;finance&quot;: 3, &quot;settings&quot;: 3 },
+  &quot;status&quot;: &quot;Active&quot;,
+  &quot;lastSignIn&quot;: &quot;2026-12-21T08:00:00Z&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-19T10:00:00Z&quot;
+}</code></pre>
+<p>Call this on load and after any change to your own role. <code>perms</code> always reflects the current role, because the server reloads it on every request.</p>
+<h3>3.5 <code>POST /auth/accept-invite</code> · public · Built</h3>
+<h3>3.6 <code>POST /auth/reset-password</code> · public · Built</h3>
+<p>Both take the same body:</p>
+<pre><code>{ &quot;token&quot;: &quot;&lt;from the email link&gt;&quot;, &quot;password&quot;: &quot;at-least-8-chars&quot; }</code></pre>
+<p>The email links are <code>{FRONTEND_URL}/accept-invite?token=…</code> and <code>{FRONTEND_URL}/reset-password?token=…</code>. Read <code>token</code> from the query string.</p>
+<p><strong>200</strong>, with <code>data</code> absent. Accepting an invite moves the account from Invited to Active. Either action ends every other session for that account. The user then signs in with the new password.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td><code>data.password</code> "Use at least 8 characters." · <code>data.token</code> "This link is incomplete."</td></tr><tr><td>400</td><td>"Use a shorter password (72 characters at most)."</td></tr><tr><td>400</td><td>"This link has expired or was already used. Ask for a new one."</td></tr></tbody></table>
+<p>Invite links last 7 days and reset links last 1 hour. Each link works once, and sending a new link cancels older ones.</p>
+<h3>3.7 <code>POST /auth/forgot-password</code> · public · Built</h3>
+<p><code>{ &quot;email&quot;: &quot;…&quot; }</code> → <strong>always 200</strong>, whether or not the account exists. Show "If that email has an account, we’ve sent a link." An Invited account gets its invite again instead of a reset link.</p>
+<hr>
+<h2>4. Dashboard</h2>
+<h3>4.1 <code>GET /dashboard</code> · staff · Planned</h3>
+<p>This is the hospital home screen (story HA-01). It returns only the parts the caller's role can see, so the client renders whatever comes back.</p>
+<p><strong>200</strong></p>
+<pre><code>{
+  &quot;greetingName&quot;: &quot;Tunde&quot;,
+  &quot;hospitalName&quot;: &quot;Harmony Specialist Hospital&quot;,
+  &quot;tiles&quot;: [
+    { &quot;key&quot;: &quot;registered&quot;,  &quot;label&quot;: &quot;Patients registered today&quot;, &quot;value&quot;: 6,  &quot;sub&quot;: &quot;2 awaiting fee payment&quot;, &quot;href&quot;: &quot;/patients&quot; },
+    { &quot;key&quot;: &quot;queue&quot;,       &quot;label&quot;: &quot;In the queue&quot;,              &quot;value&quot;: 4,  &quot;sub&quot;: &quot;3 for you or any doctor&quot;, &quot;href&quot;: &quot;/consultation&quot; },
+    { &quot;key&quot;: &quot;seen&quot;,        &quot;label&quot;: &quot;Seen today&quot;,                &quot;value&quot;: 11, &quot;sub&quot;: &quot;1 in progress now&quot;, &quot;href&quot;: &quot;/consultation&quot; },
+    { &quot;key&quot;: &quot;dispense&quot;,    &quot;label&quot;: &quot;Ready to dispense&quot;,         &quot;value&quot;: 2,  &quot;sub&quot;: &quot;1 awaiting payment&quot;, &quot;href&quot;: &quot;/pharmacy&quot; },
+    { &quot;key&quot;: &quot;lab&quot;,         &quot;label&quot;: &quot;Lab work to do&quot;,            &quot;value&quot;: 3,  &quot;sub&quot;: &quot;2 awaiting payment&quot;, &quot;href&quot;: &quot;/laboratory&quot; },
+    { &quot;key&quot;: &quot;collected&quot;,   &quot;label&quot;: &quot;Collected today&quot;,           &quot;value&quot;: 184500, &quot;money&quot;: true, &quot;sub&quot;: &quot;23 payments&quot;, &quot;href&quot;: &quot;/finance&quot; }
+  ],
+  &quot;queue&quot;: [
+    { &quot;id&quot;: &quot;CN-00057&quot;, &quot;patient&quot;: { &quot;id&quot;: &quot;HSH-000042&quot;, &quot;name&quot;: &quot;Amaka Obi&quot;, &quot;sex&quot;: &quot;Female&quot;, &quot;dob&quot;: &quot;1990-04-02&quot;, &quot;age&quot;: 36, &quot;phone&quot;: &quot;0803…&quot;, &quot;allergies&quot;: [] },
+      &quot;doctor&quot;: { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot;, &quot;title&quot;: &quot;Medical Officer&quot; },
+      &quot;type&quot;: { &quot;id&quot;: &quot;general&quot;, &quot;name&quot;: &quot;General&quot; },
+      &quot;status&quot;: &quot;Waiting&quot;, &quot;queuedAt&quot;: &quot;2026-12-21T08:41:00Z&quot; }
+  ],
+  &quot;attention&quot;: [
+    { &quot;tone&quot;: &quot;violet&quot;,  &quot;text&quot;: &quot;Pharmacy asks to swap Amoxicillin for Azithromycin (Amaka Obi)&quot;, &quot;link&quot;: { &quot;type&quot;: &quot;pharmacyTask&quot;, &quot;id&quot;: &quot;RX-00012&quot; } },
+    { &quot;tone&quot;: &quot;success&quot;, &quot;text&quot;: &quot;Results ready for Amaka Obi&quot;, &quot;link&quot;: { &quot;type&quot;: &quot;labTask&quot;, &quot;id&quot;: &quot;LB-00009&quot; } },
+    { &quot;tone&quot;: &quot;warning&quot;, &quot;text&quot;: &quot;3 drugs low, out of stock or expired&quot;, &quot;link&quot;: { &quot;type&quot;: &quot;inventory&quot; } },
+    { &quot;tone&quot;: &quot;danger&quot;,  &quot;text&quot;: &quot;Refund of ₦5,000 on BL-00031 needs approval&quot;, &quot;link&quot;: { &quot;type&quot;: &quot;bill&quot;, &quot;id&quot;: &quot;BL-00031&quot; } },
+    { &quot;tone&quot;: &quot;warning&quot;, &quot;text&quot;: &quot;4 bills from today still to be paid&quot;, &quot;link&quot;: { &quot;type&quot;: &quot;transactions&quot; } }
+  ],
+  &quot;recentActivity&quot;: [
+    { &quot;id&quot;: &quot;AU-000981&quot;, &quot;at&quot;: &quot;2026-12-21T09:02:00Z&quot;, &quot;action&quot;: &quot;Payment recorded&quot;, &quot;entity&quot;: &quot;Bill&quot;, &quot;entityId&quot;: &quot;BL-00057&quot;,
+      &quot;by&quot;: { &quot;id&quot;: &quot;HSH-ST002&quot;, &quot;name&quot;: &quot;Ngozi Eze&quot;, &quot;role&quot;: &quot;Receptionist&quot; }, &quot;patient&quot;: { &quot;id&quot;: &quot;HSH-000042&quot;, &quot;name&quot;: &quot;Amaka Obi&quot; } }
+  ],
+  &quot;onDuty&quot;: {
+    &quot;count&quot;: 7,
+    &quot;bands&quot;: [
+      { &quot;band&quot;: &quot;M&quot;, &quot;label&quot;: &quot;Morning&quot;, &quot;people&quot;: [ { &quot;staff&quot;: { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot;, &quot;title&quot;: &quot;Medical Officer&quot; }, &quot;start&quot;: &quot;08:00&quot;, &quot;end&quot;: &quot;16:00&quot;, &quot;label&quot;: &quot;08:00–16:00&quot; } ] }
+    ]
+  }
+}</code></pre>
+<p>The server includes each part only when the caller's permissions allow it:</p>
+<table><thead><tr><th>Part</th><th>Included when</th></tr></thead><tbody><tr><td>Tile <code>registered</code></td><td>patients ≥ 1</td></tr><tr><td>Tiles <code>queue</code> and <code>seen</code>, plus <code>queue</code></td><td>consultation ≥ 1 (doctors see only their own patients and unassigned ones)</td></tr><tr><td>Tile <code>dispense</code></td><td>pharmacy ≥ 1</td></tr><tr><td>Tile <code>lab</code></td><td>laboratory ≥ 1</td></tr><tr><td>Tile <code>collected</code></td><td>finance ≥ 1</td></tr><tr><td><code>attention</code></td><td>Substitution requests and results ready (consultation ≥ 3, the doctor's own) · stock alerts (pharmacy ≥ 1) · refunds to approve (finance ≥ 3) · today's unpaid bills (finance ≥ 2). At most 8 items.</td></tr><tr><td><code>recentActivity</code></td><td>Always. The last 8 audit entries for the hospital, excluding "Bill created" and "Viewed …".</td></tr><tr><td><code>onDuty</code></td><td>Always. Today's roster, grouped by shift band.</td></tr></tbody></table>
+<p><code>queue</code> holds at most 6 rows: consultations "In progress" first, then "Waiting" from the longest wait.</p>
+<p><strong><code>link.type</code></strong> is one of <code>patient</code>, <code>consultation</code>, <code>pharmacyTask</code>, <code>labTask</code>, <code>bill</code>, <code>inventory</code>, <code>transactions</code>, <code>roster</code> or <code>staff</code>. The client maps it to a route. The server never sends hash URLs.</p>
+<hr>
+<h2>5. Patients</h2>
+<p>Patient shape (<code>Patient</code> in <code>domain.ts</code>), plus derived fields:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;HSH-000042&quot;,
+  &quot;hospitalId&quot;: &quot;H-001&quot;,
+  &quot;status&quot;: &quot;Active&quot;,
+  &quot;name&quot;: &quot;Amaka Obi&quot;,
+  &quot;sex&quot;: &quot;Female&quot;,
+  &quot;dob&quot;: &quot;1990-04-02&quot;,
+  &quot;age&quot;: 36,
+  &quot;phone&quot;: &quot;0803 123 4567&quot;,
+  &quot;email&quot;: &quot;amaka@example.com&quot;,
+  &quot;address&quot;: &quot;12 Allen Avenue, Ikeja&quot;,
+  &quot;nok&quot;: { &quot;name&quot;: &quot;Chidi Obi&quot;, &quot;relationship&quot;: &quot;Spouse&quot;, &quot;phone&quot;: &quot;0802…&quot;, &quot;email&quot;: &quot;&quot;, &quot;address&quot;: &quot;&quot; },
+  &quot;blood&quot;: &quot;O+&quot;,
+  &quot;genotype&quot;: &quot;AA&quot;,
+  &quot;allergies&quot;: [&quot;Penicillin&quot;],
+  &quot;conditions&quot;: [],
+  &quot;medications&quot;: [],
+  &quot;hmo&quot;: { &quot;provider&quot;: &quot;AXA Mansard&quot;, &quot;number&quot;: &quot;AXA-55102&quot; },
+  &quot;photo&quot;: &quot;data:image/jpeg;base64,…&quot;,
+  &quot;credit&quot;: 0,
+  &quot;createdAt&quot;: &quot;2026-12-20T10:00:00Z&quot;,
+  &quot;createdBy&quot;: { &quot;id&quot;: &quot;HSH-ST002&quot;, &quot;name&quot;: &quot;Ngozi Eze&quot;, &quot;role&quot;: &quot;Receptionist&quot; },
+  &quot;registeredAt&quot;: &quot;2026-12-20T10:03:00Z&quot;,
+  &quot;registrationBillId&quot;: &quot;BL-00040&quot;,
+  &quot;lastVisitAt&quot;: &quot;2026-12-21T09:30:00Z&quot;
+}</code></pre>
+<ul><li><code>nok</code> and <code>hmo</code> are <code>null</code> when none is recorded. <code>allergies</code>, <code>conditions</code> and <code>medications</code> are always arrays, possibly empty.</li><li><code>registeredAt</code> is set once the registration fee is fully paid, which also moves the status from "Pending payment" to "Active".</li><li><code>lastVisitAt</code> is the most recent completed consultation. It is absent if there has been none.</li><li><code>credit</code> is money held for the patient after a cancelled lab test (§8.6).</li><li><code>suspendedReason</code> is present only while the status is "Suspended".</li></ul>
+<h3>5.1 <code>GET /patients</code> · patients ≥ 1 · Built</h3>
+<p>Query: <code>q</code> (name, patient ID or phone), <code>status</code> (<code>Active</code> | <code>Pending payment</code> | <code>Suspended</code>), <code>sex</code> (<code>Female</code> | <code>Male</code>), <code>page</code>, <code>size</code>.</p>
+<p><strong>200</strong> <code>Page&lt;PatientRow&gt;</code>, newest registration first.</p>
+<pre><code>type PatientRow = Pick&lt;Patient, &quot;id&quot; | &quot;name&quot; | &quot;sex&quot; | &quot;dob&quot; | &quot;phone&quot; | &quot;photo&quot; | &quot;status&quot; | &quot;registrationBillId&quot;&gt;
+  &amp; { age: number; hmo: Hmo | null; lastVisitAt?: string; allergies: string[]; registrationBalance: number };</code></pre>
+<p><code>registrationBalance</code> is what is still owed on the registration bill, so the "Take fee" button knows the amount without another request.</p>
+<h3>5.2 <code>POST /patients</code> · patients ≥ 2 · Built</h3>
+<p>This is the register-patient dialog (RC-01). Its steps are Personal → Medical → Insurance and next of kin. The client sends everything in one request at the end.</p>
+<pre><code>{
+  &quot;name&quot;: &quot;Amaka Obi&quot;,
+  &quot;sex&quot;: &quot;Female&quot;,
+  &quot;dob&quot;: &quot;1990-04-02&quot;,
+  &quot;phone&quot;: &quot;0803 123 4567&quot;,
+  &quot;email&quot;: &quot;amaka@example.com&quot;,
+  &quot;address&quot;: &quot;12 Allen Avenue, Ikeja&quot;,
+  &quot;photo&quot;: &quot;data:image/jpeg;base64,…&quot;,
+  &quot;blood&quot;: &quot;O+&quot;,
+  &quot;genotype&quot;: &quot;AA&quot;,
+  &quot;allergies&quot;: [&quot;Penicillin&quot;],
+  &quot;conditions&quot;: [],
+  &quot;medications&quot;: [],
+  &quot;hmo&quot;: { &quot;provider&quot;: &quot;AXA Mansard&quot;, &quot;number&quot;: &quot;AXA-55102&quot; },
+  &quot;nok&quot;: { &quot;name&quot;: &quot;Chidi Obi&quot;, &quot;relationship&quot;: &quot;Spouse&quot;, &quot;phone&quot;: &quot;0802…&quot; }
+}</code></pre>
+<p>The required fields are <code>name</code>, <code>sex</code>, <code>dob</code> and <code>phone</code>. Everything else is optional. Send <code>hmo: null</code> for a self-pay patient.</p>
+<p><strong>201</strong> <code>{ &quot;patient&quot;: Patient, &quot;bill&quot;: Bill }</code>. The patient comes back with status "Pending payment", and <code>bill</code> is the registration bill (§9) carrying the hospital's current registration fee. The client then opens the payment dialog on <code>bill.id</code>.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td><code>data.name</code> "Enter the patient’s name." · <code>data.sex</code> "Choose sex." · <code>data.dob</code> "Enter a date of birth in the past." · <code>data.phone</code> "Enter a phone number." (also when it has fewer than 7 digits) · <code>data.email</code> "Check the email address." · <code>data.photo</code> "Use a photo under 2 MB." or "Use a JPG or PNG photo." (it must be a <code>data:image/…</code> URL) · <code>data[&quot;nok.phone&quot;]</code>, <code>data[&quot;hmo.number&quot;]</code> and similar when a nested field is missing</td></tr><tr><td>409</td><td>"A patient with this phone number and name is already registered (HSH-000042)."</td></tr></tbody></table>
+<p>Duplicates are matched on the phone number's digits (spaces and dashes ignored) and the name (case ignored), within the hospital. The patient ID is counted per hospital: <code>HSH-000001</code>, <code>HSH-000002</code>, …</p>
+<p>If the hospital's registration fee is ₦0, the bill is already "Fully Paid" and the patient comes back "Active".</p>
+<p>Audit: "Patient registered" and "Bill created".</p>
+<h3>5.3 <code>GET /patients/{id}</code> · patients ≥ 1 · Built</h3>
+<p><strong>200</strong> <code>Patient</code> (as above) with a <code>can</code> object, so the profile screen knows which sections to show:</p>
+<pre><code>{
+  &quot;patient&quot;: { },
+  &quot;can&quot;: { &quot;edit&quot;: true, &quot;suspend&quot;: true, &quot;notes&quot;: true, &quot;prescriptions&quot;: true, &quot;lab&quot;: true, &quot;bills&quot;: true, &quot;activity&quot;: true, &quot;book&quot;: true }
+}</code></pre>
+<table><thead><tr><th>Section</th><th>Shown when</th></tr></thead><tbody><tr><td><code>notes</code></td><td>consultation ≥ 3</td></tr><tr><td><code>prescriptions</code></td><td>consultation ≥ 3 or pharmacy ≥ 1</td></tr><tr><td><code>lab</code></td><td>consultation ≥ 3 or laboratory ≥ 1</td></tr><tr><td><code>bills</code></td><td>finance ≥ 1 or patients ≥ 2</td></tr><tr><td><code>activity</code></td><td>patients ≥ 3 or finance ≥ 3</td></tr><tr><td><code>edit</code>, <code>suspend</code></td><td>patients ≥ 3</td></tr><tr><td><code>book</code></td><td>patients ≥ 2, and the patient is Active</td></tr></tbody></table>
+<p>The section endpoints below apply the same rules, and refuse with 403 when the section isn't allowed.</p>
+<h3>5.4 <code>PATCH /patients/{id}</code> · patients ≥ 3 · Built</h3>
+<p>The edit-patient dialog (RC-05). Send only the fields that changed, using the same fields as §5.2. Send <code>null</code> to clear <code>hmo</code>, <code>nok</code>, <code>photo</code>, <code>blood</code> or <code>genotype</code>.</p>
+<p><strong>200</strong> <code>Patient</code>. Audit: "Patient updated", with one <code>FieldChange</code> per changed field (nothing is logged when nothing changed). The photo is logged as <code>{ &quot;field&quot;: &quot;Photo&quot;, &quot;from&quot;: null, &quot;to&quot;: &quot;changed&quot; }</code> or <code>&quot;removed&quot;</code>, never the image.</p>
+<p><code>name</code>, <code>sex</code>, <code>dob</code> and <code>phone</code> can't be cleared: sending <code>null</code> for one returns 400 with the same <code>data</code> messages as §5.2. Changing the name or phone can return the same 409 duplicate message as §5.2.</p>
+<h3>5.5 <code>PUT /patients/{id}/status</code> · patients ≥ 3 · Built</h3>
+<pre><code>{ &quot;status&quot;: &quot;Suspended&quot;, &quot;reason&quot;: &quot;Duplicate record of HSH-000011&quot; }</code></pre>
+<p><code>status</code> is <code>Active</code> or <code>Suspended</code>, and <code>reason</code> is required when suspending. A suspended patient can't be booked. Booking one returns 409 "This patient is suspended."</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td><code>data.reason</code> "Give a reason."</td></tr><tr><td>409</td><td>"Finish this patient’s registration payment first." (a "Pending payment" patient can't be activated by hand)</td></tr></tbody></table>
+<p>Reactivating a Suspended patient who never paid the registration fee puts them back to "Pending payment". Asking for the status a patient already has changes nothing and returns <strong>200</strong>.</p>
+<p><strong>200</strong> <code>Patient</code>. Audit: "Patient suspended" or "Patient reactivated".</p>
+<h3>5.6 <code>GET /patients/{id}/history</code> · patients ≥ 1 · Built</h3>
+<p>The timeline on the profile, newest first. <strong>200</strong> <code>HistoryEvent[]</code> (not paged):</p>
+<pre><code>[
+  { &quot;at&quot;: &quot;2026-12-21T09:30:00Z&quot;, &quot;kind&quot;: &quot;consultation&quot;, &quot;title&quot;: &quot;Consultation with Dr. Kemi Ade: Uncomplicated malaria&quot;,
+    &quot;by&quot;: { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot; }, &quot;ref&quot;: { &quot;type&quot;: &quot;consultation&quot;, &quot;id&quot;: &quot;CN-00057&quot; } },
+  { &quot;at&quot;: &quot;2026-12-21T10:10:00Z&quot;, &quot;kind&quot;: &quot;lab-result&quot;, &quot;title&quot;: &quot;Results: Malaria parasite (MP), Full blood count (FBC)&quot;,
+    &quot;ref&quot;: { &quot;type&quot;: &quot;labTask&quot;, &quot;id&quot;: &quot;LB-00009&quot; } }
+]</code></pre>
+<p><code>kind</code> is <code>registration</code> | <code>consultation</code> | <code>prescription</code> | <code>dispensing</code> | <code>lab-request</code> | <code>lab-result</code>. Events the caller can't see are left out: consultation events need <code>notes</code>, prescription and dispensing events need <code>prescriptions</code>, and lab events need <code>lab</code> (§5.3).</p>
+<p><code>ref</code> is a link, not an embedded record. Open it with the matching GET. The registration event links to its bill: <code>&quot;ref&quot;: { &quot;type&quot;: &quot;bill&quot;, &quot;id&quot;: &quot;BL-00040&quot; }</code>.</p>
+<p><strong>Built so far:</strong> the <code>registration</code> event. The other kinds appear as the consultation, pharmacy and lab modules are built. The response shape won't change.</p>
+<h3>5.7 <code>GET /patients/{id}/consultations</code> · consultation ≥ 3 · Planned</h3>
+<p><code>Page&lt;ConsultationRow&gt;</code> (§6.1) for this patient, newest first. This feeds the "Visits" table and the doctor's side history panel.</p>
+<h3>5.8 <code>GET /patients/{id}/prescriptions</code> · <code>prescriptions</code> section · Planned</h3>
+<p><code>Page&lt;PharmacyTaskRow&gt;</code> (§7.1).</p>
+<h3>5.9 <code>GET /patients/{id}/lab-tasks</code> · <code>lab</code> section · Planned</h3>
+<p><code>Page&lt;LabTaskRow&gt;</code> (§8.1), plus each test's latest result. This gives the profile's results table.</p>
+<h3>5.10 <code>GET /patients/{id}/bills</code> · <code>bills</code> section · Built</h3>
+<p><code>Page&lt;BillRow&gt;</code> (§9.1), newest first.</p>
+<h3>5.11 <code>GET /patients/{id}/activity</code> · <code>activity</code> section · Built</h3>
+<p><code>Page&lt;AuditEntry&gt;</code> (§15) for this patient, newest first. It includes actions on the patient's bills, such as payments and refunds.</p>
+<hr>
+<h2>6. Consultations</h2>
+<p>Consultation shape (<code>Consultation</code> in <code>domain.ts</code>), with refs expanded:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;CN-00057&quot;,
+  &quot;hospitalId&quot;: &quot;H-001&quot;,
+  &quot;patient&quot;: { &quot;id&quot;: &quot;HSH-000042&quot;, &quot;name&quot;: &quot;Amaka Obi&quot;, &quot;sex&quot;: &quot;Female&quot;, &quot;dob&quot;: &quot;1990-04-02&quot;, &quot;age&quot;: 36, &quot;phone&quot;: &quot;0803…&quot;, &quot;allergies&quot;: [&quot;Penicillin&quot;] },
+  &quot;patientId&quot;: &quot;HSH-000042&quot;,
+  &quot;type&quot;: { &quot;id&quot;: &quot;general&quot;, &quot;name&quot;: &quot;General&quot;, &quot;fee&quot;: 5000 },
+  &quot;typeId&quot;: &quot;general&quot;,
+  &quot;doctor&quot;: { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot;, &quot;title&quot;: &quot;Medical Officer&quot; },
+  &quot;doctorId&quot;: &quot;HSH-ST004&quot;,
+  &quot;status&quot;: &quot;Completed&quot;,
+  &quot;bookedAt&quot;: &quot;2026-12-21T08:30:00Z&quot;,
+  &quot;bookedBy&quot;: { &quot;id&quot;: &quot;HSH-ST002&quot;, &quot;name&quot;: &quot;Ngozi Eze&quot;, &quot;role&quot;: &quot;Receptionist&quot; },
+  &quot;queuedAt&quot;: &quot;2026-12-21T08:41:00Z&quot;,
+  &quot;startedAt&quot;: &quot;2026-12-21T09:05:00Z&quot;,
+  &quot;completedAt&quot;: &quot;2026-12-21T09:30:00Z&quot;,
+  &quot;billId&quot;: &quot;BL-00057&quot;,
+  &quot;bill&quot;: { &quot;total&quot;: 5000, &quot;paid&quot;: 5000, &quot;refunded&quot;: 0, &quot;net&quot;: 5000, &quot;balance&quot;: 0, &quot;credit&quot;: 0, &quot;status&quot;: &quot;Fully Paid&quot; },
+  &quot;vitals&quot;: { &quot;bp&quot;: &quot;120/80&quot;, &quot;temp&quot;: 37.9, &quot;pulse&quot;: 88, &quot;weight&quot;: 64 },
+  &quot;complaint&quot;: &quot;Fever and headache for 3 days&quot;,
+  &quot;history&quot;: &quot;…&quot;,
+  &quot;exam&quot;: &quot;…&quot;,
+  &quot;diagnosis&quot;: &quot;Uncomplicated malaria&quot;,
+  &quot;notes&quot;: &quot;…&quot;,
+  &quot;followUp&quot;: &quot;Return in 3 days if no better&quot;,
+  &quot;outcome&quot;: [&quot;Pharmacy&quot;, &quot;Laboratory&quot;],
+  &quot;pharmacyTaskId&quot;: &quot;RX-00012&quot;,
+  &quot;labTaskId&quot;: &quot;LB-00009&quot;,
+  &quot;amendments&quot;: [
+    { &quot;at&quot;: &quot;2026-12-21T11:00:00Z&quot;, &quot;by&quot;: { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot;, &quot;role&quot;: &quot;Doctor&quot; },
+      &quot;changes&quot;: [ { &quot;field&quot;: &quot;Diagnosis&quot;, &quot;from&quot;: &quot;Uncomplicated malaria&quot;, &quot;to&quot;: &quot;Severe malaria&quot; } ] }
+  ],
+  &quot;draft&quot;: { &quot;rx&quot;: [], &quot;tests&quot;: [], &quot;labNote&quot;: &quot;&quot;, &quot;step&quot;: 3, &quot;savedAt&quot;: &quot;2026-12-21T09:20:00Z&quot; },
+  &quot;can&quot;: { &quot;start&quot;: false, &quot;continue&quot;: false, &quot;amend&quot;: true, &quot;pay&quot;: false }
+}</code></pre>
+<ul><li><code>doctor</code> is <code>null</code> for "any doctor" bookings until someone starts the consultation. Starting assigns the doctor who started it.</li><li>The status runs <strong>Awaiting payment → Waiting → In progress → Completed</strong>. The move to Waiting happens on its own, when the bill is fully paid (<code>queuedAt</code> is set then).</li><li><code>draft</code> holds the in-progress prescription and tests from the wizard. It is shown only to the doctor working on the consultation, and only before completion.</li><li>Clinical fields (<code>vitals</code> through <code>followUp</code>, <code>amendments</code>, <code>draft</code>) are left out unless the caller has consultation ≥ 3.</li><li><code>can</code> reflects the caller's options. <code>start</code> means consultation ≥ 3 and the status is Waiting. <code>continue</code> means it's your consultation and it's In progress. <code>amend</code> means it's Completed and either your own or you have the see-all permission. <code>pay</code> means it's Awaiting payment and you have finance ≥ 2.</li></ul>
+<p><strong>Who sees what.</strong> Doctors (consultation 3 without the see-all permission) see their own consultations and unassigned ones. Admins and anyone with patients ≥ 3 see all of them.</p>
+<h3>6.1 <code>GET /consultations</code> · consultation ≥ 1 · Planned</h3>
+<p>Query:</p>
+<ul><li><code>view</code> = <code>queue</code> (Waiting and In progress) | <code>awaiting-payment</code> | <code>completed-today</code> | <code>all</code></li><li><code>doctorId</code> (or the literal <code>none</code>, for unassigned)</li><li><code>q</code> (patient name or ID)</li><li><code>from</code>, <code>to</code> (dates, for <code>all</code>)</li><li><code>page</code>, <code>size</code></li></ul>
+<p>The order follows the view: <code>queue</code> puts In progress first, then the longest wait. <code>awaiting-payment</code> puts the newest booking first. <code>completed-today</code> puts the latest finish first.</p>
+<p><strong>200</strong> <code>Page&lt;ConsultationRow&gt;</code>:</p>
+<pre><code>type ConsultationRow = Pick&lt;Consultation, &quot;id&quot; | &quot;status&quot; | &quot;bookedAt&quot; | &quot;queuedAt&quot; | &quot;startedAt&quot; | &quot;completedAt&quot; | &quot;outcome&quot; | &quot;billId&quot; | &quot;diagnosis&quot;&gt;
+  &amp; { patient: PatientRef; doctor: StaffRef | null; type: { id: string; name: string }; balance: number; can: { start: boolean; continue: boolean; pay: boolean } };</code></pre>
+<p><code>diagnosis</code> is present only for consultation ≥ 3.</p>
+<h3>6.2 <code>GET /consultations/counts</code> · consultation ≥ 1 · Planned</h3>
+<p>Query: <code>doctorId</code> (optional). <strong>200</strong>:</p>
+<pre><code>{ &quot;queue&quot;: 4, &quot;awaitingPayment&quot;: 2, &quot;completedToday&quot;: 11, &quot;resultsReady&quot;: [ { &quot;labTaskId&quot;: &quot;LB-00009&quot;, &quot;patient&quot;: { &quot;id&quot;: &quot;HSH-000042&quot;, &quot;name&quot;: &quot;Amaka Obi&quot; } } ] }</code></pre>
+<p><code>resultsReady</code> lists lab tasks completed in the last 3 days for the calling doctor's own consultations. It feeds the "Results ready" callout.</p>
+<h3>6.3 <code>POST /consultations</code> · consultation ≥ 2 or patients ≥ 2 · Planned</h3>
+<p>The book-consultation dialog (RC-03).</p>
+<pre><code>{ &quot;patientId&quot;: &quot;HSH-000042&quot;, &quot;typeId&quot;: &quot;general&quot;, &quot;doctorId&quot;: &quot;HSH-ST004&quot; }</code></pre>
+<p>Leave out <code>doctorId</code>, or send <code>null</code>, for "Any doctor". The dialog's patient search uses <code>GET /patients?q=&amp;status=Active&amp;size=8</code>, and its doctor list uses §6.8.</p>
+<p><strong>201</strong> <code>{ &quot;consultation&quot;: Consultation, &quot;bill&quot;: Bill }</code>. The consultation comes back as "Awaiting payment", and <code>bill</code> is the consultation bill at the type's current fee. The client opens the payment dialog on <code>bill.id</code>.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>409</td><td>"Finish this patient’s registration payment first."</td></tr><tr><td>409</td><td>"This patient is suspended."</td></tr><tr><td>409</td><td>"This patient already has an open consultation (CN-00051)."</td></tr><tr><td>400</td><td>"Choose an active consultation type." · "Choose an active doctor."</td></tr></tbody></table>
+<h3>6.4 <code>GET /consultations/{id}</code> · consultation ≥ 1 · Planned</h3>
+<p><strong>200</strong> <code>Consultation</code>. Opening it does not change anything.</p>
+<h3>6.5 <code>POST /consultations/{id}/start</code> · consultation ≥ 3 · Planned</h3>
+<p>No body. <strong>200</strong> <code>Consultation</code> with status "In progress", <code>startedAt</code> set and the doctor assigned to the caller.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>409</td><td>"This consultation isn’t paid yet, so it can’t start."</td></tr><tr><td>409</td><td>"Dr. Kemi Ade has already started this consultation."</td></tr><tr><td>403</td><td>"This consultation is booked with another doctor."</td></tr></tbody></table>
+<h3>6.6 <code>PATCH /consultations/{id}</code> · consultation ≥ 3 (assigned doctor) · Planned</h3>
+<p>The wizard's <strong>Save draft</strong>, and <strong>amendments</strong> after completion. The wizard steps are Vitals → Complaint and history → Examination → Diagnosis → Prescription → Lab.</p>
+<pre><code>{
+  &quot;vitals&quot;: { &quot;bp&quot;: &quot;120/80&quot;, &quot;temp&quot;: 37.9, &quot;pulse&quot;: 88, &quot;weight&quot;: 64 },
+  &quot;complaint&quot;: &quot;…&quot;, &quot;history&quot;: &quot;…&quot;, &quot;exam&quot;: &quot;…&quot;, &quot;diagnosis&quot;: &quot;…&quot;, &quot;notes&quot;: &quot;…&quot;, &quot;followUp&quot;: &quot;…&quot;,
+  &quot;draft&quot;: { &quot;rx&quot;: [ { &quot;drugId&quot;: &quot;DR-00012&quot;, &quot;qty&quot;: 21, &quot;dose&quot;: &quot;500 mg&quot;, &quot;freq&quot;: &quot;Three times daily&quot;, &quot;duration&quot;: &quot;7 days&quot; } ],
+             &quot;tests&quot;: [&quot;mp&quot;], &quot;labNote&quot;: &quot;Rule out malaria&quot;, &quot;step&quot;: 4 }
+}</code></pre>
+<ul><li><strong>In progress:</strong> this saves the fields and the draft. Only the assigned doctor can do it. <strong>200</strong> <code>Consultation</code>.</li><li><strong>Completed:</strong> this records an <strong>amendment</strong>. Only the clinical fields (<code>complaint</code> through <code>followUp</code>, plus <code>vitals</code>) may change. <code>draft</code> is refused with 400. The server adds an entry to <code>amendments</code> with one <code>FieldChange</code> per field. Orders can't be amended.</li><li>Any other status returns 409 "Start the consultation first."</li></ul>
+<p>Audit: "Consultation saved" or "Consultation amended".</p>
+<h3>6.7 <code>POST /consultations/{id}/complete</code> · consultation ≥ 3 (assigned doctor) · Planned</h3>
+<pre><code>{
+  &quot;notes&quot;: { &quot;vitals&quot;: {}, &quot;complaint&quot;: &quot;…&quot;, &quot;history&quot;: &quot;…&quot;, &quot;exam&quot;: &quot;…&quot;, &quot;diagnosis&quot;: &quot;Uncomplicated malaria&quot;, &quot;notes&quot;: &quot;…&quot;, &quot;followUp&quot;: &quot;…&quot; },
+  &quot;prescription&quot;: [ { &quot;drugId&quot;: &quot;DR-00012&quot;, &quot;qty&quot;: 21, &quot;dose&quot;: &quot;500 mg&quot;, &quot;freq&quot;: &quot;Three times daily&quot;, &quot;duration&quot;: &quot;7 days&quot; } ],
+  &quot;tests&quot;: [&quot;mp&quot;, &quot;fbc&quot;],
+  &quot;labNote&quot;: &quot;Rule out malaria&quot;
+}</code></pre>
+<p><strong>200</strong> <code>{ &quot;consultation&quot;: Consultation, &quot;pharmacyTask&quot;?: PharmacyTask, &quot;labTask&quot;?: LabTask }</code></p>
+<p>What the server does, all in one transaction:</p>
+<ol><li>Saves the notes and sets the status to Completed. <code>outcome</code> becomes <code>[&quot;Pharmacy&quot;]</code>, <code>[&quot;Laboratory&quot;]</code>, both, or <code>[]</code>.</li><li>If there is a prescription, creates an RX task and its Pharmacy bill (qty × the drug's current price).</li><li>If there are tests, creates an LB task and its Laboratory bill (each test's current price).</li><li>Notifies the pharmacy and lab teams, and emails the patient each bill.</li></ol>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td>"Add a diagnosis or assessment before finishing."</td></tr><tr><td>400</td><td>"Choose a drug for every prescription line." · "Enter a quantity of at least 1."</td></tr><tr><td>409</td><td>"Amoxicillin clashes with the patient’s allergy to Penicillin." (the client also warns about this earlier)</td></tr><tr><td>409</td><td>"This consultation is already completed."</td></tr></tbody></table>
+<h3>6.8 <code>GET /consultations/doctors</code> · consultation ≥ 1 or patients ≥ 2 · Planned</h3>
+<p><strong>200</strong> <code>StaffRef[]</code>: active staff with consultation 3 in the Consultation department. Used for the booking dialog and the queue's doctor filter.</p>
+<hr>
+<h2>7. Pharmacy</h2>
+<p>Pharmacy task shape (<code>PharmacyTask</code>), with refs:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;RX-00012&quot;,
+  &quot;patient&quot;: { },
+  &quot;patientId&quot;: &quot;HSH-000042&quot;,
+  &quot;consultationId&quot;: &quot;CN-00057&quot;,
+  &quot;doctor&quot;: { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot;, &quot;title&quot;: &quot;Medical Officer&quot; },
+  &quot;doctorId&quot;: &quot;HSH-ST004&quot;,
+  &quot;status&quot;: &quot;Processing&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-21T09:30:00Z&quot;,
+  &quot;completedAt&quot;: null,
+  &quot;items&quot;: [
+    { &quot;drugId&quot;: &quot;DR-00012&quot;, &quot;name&quot;: &quot;Amoxicillin 500 mg&quot;, &quot;dose&quot;: &quot;500 mg&quot;, &quot;freq&quot;: &quot;Three times daily&quot;, &quot;duration&quot;: &quot;7 days&quot;,
+      &quot;qty&quot;: 21, &quot;billQty&quot;: 21, &quot;dispensed&quot;: 0, &quot;stock&quot;: 340, &quot;unit&quot;: &quot;capsule&quot;,
+      &quot;sub&quot;: null }
+  ],
+  &quot;dispensings&quot;: [ { &quot;at&quot;: &quot;…&quot;, &quot;by&quot;: { }, &quot;lines&quot;: [ { &quot;name&quot;: &quot;Amoxicillin 500 mg&quot;, &quot;qty&quot;: 10 } ] } ],
+  &quot;billId&quot;: &quot;BL-00058&quot;,
+  &quot;bill&quot;: { &quot;total&quot;: 4200, &quot;paid&quot;: 4200, &quot;refunded&quot;: 0, &quot;net&quot;: 4200, &quot;balance&quot;: 0, &quot;credit&quot;: 0, &quot;status&quot;: &quot;Fully Paid&quot; },
+  &quot;cancelled&quot;: null
+}</code></pre>
+<ul><li><code>status</code> is derived (business-rules.md §6): Cancelled, then Completed (everything dispensed), then "Awaiting doctor" (a substitution is pending), then Pending (bill not fully paid), then "Partially Fulfilled" (some dispensed), then Processing (paid and ready).</li><li><code>items[].stock</code> is the drug's current quantity, which the dispense dialog needs.</li><li><code>sub</code> is <code>null</code>, or a <code>Substitution</code> (<code>{drugId, name, reason, status, by, at, decidedBy?, decidedAt?}</code>).</li></ul>
+<p><code>{i}</code> in the paths below is the item's zero-based index.</p>
+<h3>7.1 <code>GET /pharmacy/tasks</code> · pharmacy ≥ 1 · Planned</h3>
+<p>Query: <code>view</code> = <code>pending</code> (awaiting payment) | <code>ready</code> (Processing or Partially Fulfilled) | <code>awaiting-doctor</code> | <code>completed-today</code> | <code>history</code>, plus <code>q</code> (patient or drug name) and paging.</p>
+<p><strong>200</strong> <code>Page&lt;PharmacyTaskRow&gt;</code>:</p>
+<pre><code>type PharmacyTaskRow = Pick&lt;PharmacyTask, &quot;id&quot; | &quot;status&quot; | &quot;createdAt&quot; | &quot;completedAt&quot; | &quot;consultationId&quot; | &quot;billId&quot;&gt;
+  &amp; { patient: PatientRef; doctor: StaffRef; drugs: string[]; billTotal: number; billStatus: BillStatus };</code></pre>
+<h3>7.2 <code>GET /pharmacy/tasks/counts</code> · pharmacy ≥ 1 · Planned</h3>
+<p><strong>200</strong> <code>{ &quot;pending&quot;: 1, &quot;ready&quot;: 2, &quot;awaitingDoctor&quot;: 0, &quot;completedToday&quot;: 5 }</code>. This also feeds the sidebar badge, which shows <code>ready</code>.</p>
+<h3>7.3 <code>GET /pharmacy/tasks/{id}</code> · pharmacy ≥ 1, or consultation ≥ 3 for the doctor's own · Planned</h3>
+<p><strong>200</strong> <code>PharmacyTask</code>.</p>
+<h3>7.4 <code>PUT /pharmacy/tasks/{id}/items/{i}/bill-quantity</code> · pharmacy ≥ 2 · Planned</h3>
+<pre><code>{ &quot;billQty&quot;: 14, &quot;reason&quot;: &quot;Patient already has 7 at home&quot; }</code></pre>
+<p>This changes how many are billed (story PH-01). The bill line changes with it, and an adjustment entry is added to the bill.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td>"Give a reason for the change."</td></tr><tr><td>409</td><td>"You can’t bill fewer than already dispensed." · "You can’t bill more than was prescribed."</td></tr><tr><td>409</td><td>"This would put the bill below what’s been paid. Request a refund instead."</td></tr></tbody></table>
+<p><strong>200</strong> <code>PharmacyTask</code>.</p>
+<h3>7.5 <code>POST /pharmacy/tasks/{id}/items/{i}/substitution</code> · pharmacy ≥ 2 · Planned</h3>
+<pre><code>{ &quot;drugId&quot;: &quot;DR-00019&quot;, &quot;reason&quot;: &quot;Amoxicillin out of stock&quot; }</code></pre>
+<p><strong>200</strong> <code>PharmacyTask</code> with the item's <code>sub.status</code> set to "Pending". The doctor gets an in-app notification and an email. Until the doctor answers, the task shows "Awaiting doctor".</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td>"Choose a different drug." · "Give a reason."</td></tr><tr><td>409</td><td>"This item already has a substitution waiting for the doctor."</td></tr></tbody></table>
+<h3>7.6 <code>POST /pharmacy/tasks/{id}/items/{i}/substitution/decision</code> · consultation ≥ 3 (the prescribing doctor) · Planned</h3>
+<p><code>{ &quot;approve&quot;: true }</code>. If approved, the item switches to the new drug and the bill line is repriced. Either way the pharmacist is notified. <strong>200</strong> <code>PharmacyTask</code>.</p>
+<p>409 "There’s no substitution waiting on this item."</p>
+<h3>7.7 <code>POST /pharmacy/tasks/{id}/dispense</code> · pharmacy ≥ 2 · Planned</h3>
+<pre><code>{ &quot;quantities&quot;: { &quot;0&quot;: 10, &quot;1&quot;: 6 } }</code></pre>
+<p>The keys are item indexes. A partial dispense is allowed (story PH-01). Stock goes down in the same transaction.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>409</td><td>"Drugs can only be dispensed after the bill is fully paid."</td></tr><tr><td>409</td><td>"Wait for the doctor to answer the substitution request."</td></tr><tr><td>409</td><td>"Only 11 of Amoxicillin 500 mg left to dispense."</td></tr><tr><td>409</td><td>"Only 4 capsule of Amoxicillin 500 mg in stock."</td></tr><tr><td>400</td><td>"Enter a quantity to dispense."</td></tr></tbody></table>
+<p><strong>200</strong> <code>PharmacyTask</code>. Audit: "Drugs dispensed".</p>
+<h3>7.8 <code>POST /pharmacy/tasks/{id}/cancel</code> · pharmacy ≥ 2 · Planned</h3>
+<p><code>{ &quot;reason&quot;: &quot;Patient declined&quot; }</code>. <strong>200</strong> <code>PharmacyTask</code>. If the bill was paid, the response hints that a refund is needed: <code>&quot;message&quot;: &quot;Cancelled. Request a refund for the ₦4,200 paid.&quot;</code></p>
+<p>409 "Some drugs were already dispensed."</p>
+<h3>7.9 <code>GET /pharmacy/drugs</code> · pharmacy ≥ 1, or consultation ≥ 3 for the prescription picker · Planned</h3>
+<p>Query: <code>q</code> (name), <code>category</code>, <code>stock</code> (<code>In stock</code> | <code>Low stock</code> | <code>Out of stock</code> | <code>Expiring soon</code> | <code>Expired</code>), paging. Pass <code>size=100&amp;inStock=true</code> for the doctor's picker.</p>
+<p><strong>200</strong> <code>Page&lt;Drug &amp; { stockStatus: StockStatus }&gt;</code>, sorted by name.</p>
+<p><code>stockStatus</code> follows business-rules.md §6: expired first, then out of stock (qty 0), then low stock (qty ≤ reorder), then expiring soon (≤ 90 days), otherwise in stock.</p>
+<h3>7.10 <code>GET /pharmacy/drugs/summary</code> · pharmacy ≥ 1 · Planned</h3>
+<p><strong>200</strong> <code>{ &quot;total&quot;: 84, &quot;lowStock&quot;: 3, &quot;outOfStock&quot;: 1, &quot;expiringSoon&quot;: 2, &quot;expired&quot;: 0, &quot;categories&quot;: [&quot;Antibiotics&quot;, &quot;Analgesics&quot;] }</code>. This feeds the inventory header chips and the category filter.</p>
+<h3>7.11 <code>POST /pharmacy/drugs</code> · <code>PUT /pharmacy/drugs/{id}</code> · pharmacy ≥ 3 · Planned</h3>
+<pre><code>{ &quot;name&quot;: &quot;Amoxicillin 500 mg&quot;, &quot;category&quot;: &quot;Antibiotics&quot;, &quot;unit&quot;: &quot;capsule&quot;, &quot;price&quot;: 200, &quot;qty&quot;: 500, &quot;reorder&quot;: 50, &quot;expiry&quot;: &quot;2027-11-30&quot; }</code></pre>
+<p><code>qty</code> is accepted only on create. To change stock later, use restock (§7.12), which keeps an audit trail.</p>
+<p>400 field messages: "Enter the drug name." · "Enter a price of at least 1." · "Reorder level can’t be negative." · "Enter the expiry date."</p>
+<p>409 "A drug called Amoxicillin 500 mg already exists."</p>
+<p><strong>201/200</strong> <code>Drug &amp; { stockStatus }</code>.</p>
+<h3>7.12 <code>POST /pharmacy/drugs/{id}/restock</code> · pharmacy ≥ 3 · Planned</h3>
+<p>The receive-stock dialog (story PH-03).</p>
+<pre><code>{ &quot;qty&quot;: 200, &quot;expiry&quot;: &quot;2028-01-31&quot;, &quot;batch&quot;: &quot;AMX-2412-B&quot; }</code></pre>
+<p><code>qty</code> (≥ 1) and <code>expiry</code> are required. <code>batch</code> is optional. The drug's <code>expiry</code> becomes the new batch's date. <strong>200</strong> <code>Drug &amp; { stockStatus }</code>. Audit: "Stock received", with Quantity before and after, and the batch.</p>
+<hr>
+<h2>8. Laboratory</h2>
+<p>Lab task shape (<code>LabTask</code>), with refs:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;LB-00009&quot;,
+  &quot;patient&quot;: { },
+  &quot;patientId&quot;: &quot;HSH-000042&quot;,
+  &quot;consultationId&quot;: &quot;CN-00057&quot;,
+  &quot;doctor&quot;: { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot;, &quot;title&quot;: &quot;Medical Officer&quot; },
+  &quot;status&quot;: &quot;Processing&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-21T09:30:00Z&quot;,
+  &quot;paidAt&quot;: &quot;2026-12-21T09:40:00Z&quot;,
+  &quot;startedAt&quot;: &quot;2026-12-21T09:45:00Z&quot;,
+  &quot;startedBy&quot;: { },
+  &quot;clinicalNote&quot;: &quot;Rule out malaria&quot;,
+  &quot;tests&quot;: [
+    { &quot;testId&quot;: &quot;mp&quot;, &quot;name&quot;: &quot;Malaria Parasite&quot;, &quot;price&quot;: 2000, &quot;unit&quot;: &quot;&quot;, &quot;range&quot;: &quot;Not seen&quot;, &quot;status&quot;: &quot;Done&quot;,
+      &quot;result&quot;: { &quot;value&quot;: &quot;Seen (++)&quot;, &quot;flag&quot;: &quot;Abnormal&quot;, &quot;comment&quot;: &quot;&quot;, &quot;file&quot;: null, &quot;by&quot;: { }, &quot;at&quot;: &quot;…&quot; },
+      &quot;previous&quot;: [] }
+  ],
+  &quot;billId&quot;: &quot;BL-00059&quot;,
+  &quot;bill&quot;: { &quot;total&quot;: 4500, &quot;paid&quot;: 4500, &quot;refunded&quot;: 0, &quot;net&quot;: 4500, &quot;balance&quot;: 0, &quot;credit&quot;: 0, &quot;status&quot;: &quot;Fully Paid&quot; }
+}</code></pre>
+<ul><li><code>status</code> runs Pending → Processing → Completed, or ends as Cancelled. The list shows <strong>"Ready to start"</strong> for a task that is Pending but already has <code>paidAt</code>.</li><li><code>result.file</code> is <code>{ name, size, url }</code>. The server stores the file and returns a short-lived URL for it.</li></ul>
+<h3>8.1 <code>GET /lab/tasks</code> · laboratory ≥ 1 · Planned</h3>
+<p>Query: <code>view</code> = <code>pending</code> | <code>processing</code> | <code>completed-today</code> | <code>history</code> (as in story LB-01), plus <code>q</code> (patient or test name) and paging. In <code>pending</code>, paid tasks come first, then the oldest.</p>
+<p><strong>200</strong> <code>Page&lt;LabTaskRow&gt;</code>:</p>
+<pre><code>type LabTaskRow = Pick&lt;LabTask, &quot;id&quot; | &quot;status&quot; | &quot;createdAt&quot; | &quot;paidAt&quot; | &quot;completedAt&quot; | &quot;consultationId&quot; | &quot;billId&quot;&gt;
+  &amp; { patient: PatientRef; doctor: StaffRef; tests: string[]; billTotal: number; billStatus: BillStatus; readyToStart: boolean };</code></pre>
+<h3>8.2 <code>GET /lab/tasks/counts</code> · laboratory ≥ 1 · Planned</h3>
+<p><strong>200</strong> <code>{ &quot;pending&quot;: 3, &quot;processing&quot;: 1, &quot;completedToday&quot;: 4, &quot;history&quot;: 120 }</code>. The sidebar badge shows paid pending tasks plus processing ones.</p>
+<h3>8.3 <code>GET /lab/tasks/{id}</code> · laboratory ≥ 1, or consultation ≥ 3 for the doctor's own · Planned</h3>
+<p><strong>200</strong> <code>LabTask</code>.</p>
+<h3>8.4 <code>POST /lab/tasks/{id}/start</code> · laboratory ≥ 2 · Planned</h3>
+<p>No body. <strong>200</strong> <code>LabTask</code> (Processing).</p>
+<p>409 "Investigations can’t start until the bill is fully paid." · "This request is already being processed."</p>
+<h3>8.5 <code>PUT /lab/tasks/{id}/tests/{i}/result</code> · laboratory ≥ 2 · Planned</h3>
+<pre><code>{
+  &quot;value&quot;: &quot;Seen (++)&quot;,
+  &quot;flag&quot;: &quot;Abnormal&quot;,
+  &quot;comment&quot;: &quot;Repeat in 48h&quot;,
+  &quot;file&quot;: { &quot;name&quot;: &quot;mp-slide.jpg&quot;, &quot;dataUrl&quot;: &quot;data:image/jpeg;base64,…&quot; },
+  &quot;reason&quot;: &quot;Wrong sample keyed in&quot;
+}</code></pre>
+<ul><li><code>flag</code> is one of <code>Normal</code> | <code>High</code> | <code>Low</code> | <code>Abnormal</code> | <code>Critical</code>.</li><li><code>file</code> is optional, at most 5 MB, and may be an image or a PDF. Send <code>&quot;file&quot;: null</code> to remove one.</li><li><code>reason</code> is <strong>required when replacing</strong> a result that is already recorded. The old result moves to <code>previous[]</code>, along with <code>replacedAt</code>, <code>replacedBy</code> and <code>reason</code>.</li></ul>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>409</td><td>"Start processing first."</td></tr><tr><td>400</td><td>"Enter a result." · "Give a reason for changing a recorded result." · "Use a file under 5 MB."</td></tr><tr><td>409</td><td>"This test was cancelled."</td></tr></tbody></table>
+<p><strong>200</strong> <code>LabTask</code>. A "Critical" flag also notifies the doctor straight away.</p>
+<h3>8.6 <code>POST /lab/tasks/{id}/tests/{i}/cancel</code> · laboratory ≥ 2 · Planned</h3>
+<p>This is "can’t do test" (story LB-02).</p>
+<pre><code>{ &quot;reason&quot;: &quot;Reagent out of stock&quot;, &quot;resolution&quot;: &quot;refund&quot; }</code></pre>
+<p><code>resolution</code> is <code>refund</code> or <code>credit</code>, and only matters when the bill has been paid:</p>
+<ul><li><code>refund</code> raises a refund request for the test's price, which finance then approves (§9.6).</li><li><code>credit</code> adds the price to the patient's <code>credit</code> straight away.</li></ul>
+<p>Either way, the test's bill line is zeroed and noted as an adjustment. <strong>200</strong> <code>LabTask</code>.</p>
+<p>409 "This test already has a result."</p>
+<h3>8.7 <code>POST /lab/tasks/{id}/complete</code> · laboratory ≥ 2 · Planned</h3>
+<p>No body. <strong>200</strong> <code>LabTask</code> (Completed). The doctor gets an in-app notification and an email: "Results ready for Amaka Obi".</p>
+<p>409 "Record a result for every test, or cancel the ones you can’t do."</p>
+<hr>
+<h2>9. Bills, payments and refunds</h2>
+<p>Bill shape (<code>Bill</code> + totals + transactions):</p>
+<pre><code>{
+  &quot;id&quot;: &quot;BL-00057&quot;,
+  &quot;hospitalId&quot;: &quot;H-001&quot;,
+  &quot;patient&quot;: { &quot;id&quot;: &quot;HSH-000042&quot;, &quot;name&quot;: &quot;Amaka Obi&quot;, &quot;photo&quot;: &quot;…&quot; },
+  &quot;patientId&quot;: &quot;HSH-000042&quot;,
+  &quot;service&quot;: &quot;Consultation&quot;,
+  &quot;ref&quot;: { &quot;type&quot;: &quot;consultation&quot;, &quot;id&quot;: &quot;CN-00057&quot; },
+  &quot;lines&quot;: [ { &quot;desc&quot;: &quot;General consultation&quot;, &quot;qty&quot;: 1, &quot;unit&quot;: 5000, &quot;amount&quot;: 5000 } ],
+  &quot;createdAt&quot;: &quot;2026-12-21T08:30:00Z&quot;,
+  &quot;createdBy&quot;: { },
+  &quot;adjustments&quot;: [ { &quot;at&quot;: &quot;…&quot;, &quot;by&quot;: { }, &quot;line&quot;: &quot;Amoxicillin 500 mg&quot;, &quot;from&quot;: 4200, &quot;to&quot;: 2800, &quot;reason&quot;: &quot;…&quot; } ],
+  &quot;cancelled&quot;: null,
+  &quot;refund&quot;: null,
+  &quot;totals&quot;: { &quot;total&quot;: 5000, &quot;paid&quot;: 5000, &quot;refunded&quot;: 0, &quot;net&quot;: 5000, &quot;balance&quot;: 0, &quot;credit&quot;: 0, &quot;status&quot;: &quot;Fully Paid&quot; },
+  &quot;partialAllowed&quot;: false,
+  &quot;transactions&quot;: [ ],
+  &quot;can&quot;: { &quot;pay&quot;: false, &quot;payOffline&quot;: true, &quot;requestRefund&quot;: true, &quot;decideRefund&quot;: false, &quot;cancel&quot;: false }
+}</code></pre>
+<ul><li><code>refund</code> is <code>null</code>, or <code>{ amount, reason, status: &quot;Requested&quot; | &quot;Approved&quot; | &quot;Rejected&quot;, requestedBy, at, decidedBy?, decidedAt?, note? }</code>.</li><li><code>cancelled</code> is <code>null</code>, or <code>{ by, at, reason }</code>.</li><li><code>totals.status</code> is derived: Cancelled, then Refunded (net 0 after refunds), then "Fully Paid", then "Partially Paid", then Failed (only failed attempts), otherwise Unpaid.</li><li><code>partialAllowed</code> is <code>true</code> only for Pharmacy and Laboratory bills. Registration and Consultation bills must be paid in full.</li><li>Lines from cancelled lab tests or reduced quantities appear with <code>amount: 0</code> (the UI strikes them through).</li></ul>
+<p>Transaction shape (<code>Transaction</code>):</p>
+<pre><code>{
+  &quot;id&quot;: &quot;TX-00102&quot;,
+  &quot;billId&quot;: &quot;BL-00057&quot;,
+  &quot;hospitalId&quot;: &quot;H-001&quot;,
+  &quot;patientId&quot;: &quot;HSH-000042&quot;,
+  &quot;patientName&quot;: &quot;Amaka Obi&quot;,
+  &quot;service&quot;: &quot;Consultation&quot;,
+  &quot;type&quot;: &quot;Payment&quot;,
+  &quot;amount&quot;: 5000,
+  &quot;method&quot;: &quot;Bank transfer&quot;,
+  &quot;reference&quot;: &quot;FBN-77281&quot;,
+  &quot;status&quot;: &quot;Successful&quot;,
+  &quot;at&quot;: &quot;2026-12-21T08:40:00Z&quot;,
+  &quot;recordedBy&quot;: { &quot;id&quot;: &quot;HSH-ST002&quot;, &quot;name&quot;: &quot;Ngozi Eze&quot;, &quot;role&quot;: &quot;Receptionist&quot; }
+}</code></pre>
+<p><code>amount</code> is always positive; <code>type</code> says whether it is a payment or a refund. <code>platformFee</code> appears only on Super Admin endpoints (§16.6).</p>
+<h3>9.1 <code>GET /bills</code> · finance ≥ 1 · Built</h3>
+<p>Query: <code>q</code> (bill ID, patient name or patient ID), <code>service</code>, <code>status</code> (any <code>BillStatus</code>, or <code>Refund requested</code>), <code>from</code>, <code>to</code> (by <code>createdAt</code>), paging. Newest first.</p>
+<p><code>from</code> and <code>to</code> are calendar days (<code>2026-12-01</code>) in the hospital's timezone, and both are included. URL-encode values with spaces: <code>status=Fully%20Paid</code>. An unknown status returns 400 "Choose a bill status from the list."; <code>to</code> before <code>from</code> returns 400 "The end date is before the start date."</p>
+<p><strong>200</strong> <code>Page&lt;BillRow&gt;</code>:</p>
+<pre><code>type BillRow = Pick&lt;Bill, &quot;id&quot; | &quot;service&quot; | &quot;createdAt&quot; | &quot;patientId&quot;&gt; &amp; { patient: { id: string; name: string; photo?: string }; totals: BillTotals; refundStatus?: &quot;Requested&quot; | &quot;Approved&quot; | &quot;Rejected&quot; };</code></pre>
+<h3>9.2 <code>GET /bills/export</code> · finance ≥ 1 · Built</h3>
+<p>This takes the same filters as §9.1, without paging, and returns <code>text/csv</code> (UTF-8 with a byte-order mark, so Excel shows ₦ and names correctly) with <code>Content-Disposition: attachment; filename=&quot;bills-2026-12-01-to-2026-12-21.csv&quot;</code>. Without dates the file is <code>bills.csv</code>. The columns are, in order: Bill reference, Patient, Patient ID, Service, Amount billed, Amount paid (net of refunds), Balance, Status, Date created (<code>2026-12-21 09:30</code>, hospital time).</p>
+<p>An export holds up to 10,000 rows. More than that returns 400 "Narrow the dates: an export can hold up to 10,000 rows." Download it with a normal <code>fetch</code> carrying the <code>Authorization</code> header, then save the blob.</p>
+<h3>9.3 <code>GET /bills/{id}</code> · finance ≥ 1, patients ≥ 2, pharmacy ≥ 1 or laboratory ≥ 1 · Built</h3>
+<p><strong>200</strong> <code>Bill</code> (above), with <code>transactions</code> newest first.</p>
+<h3>9.4 <code>POST /bills/{id}/payments</code> · finance ≥ 2 · Built</h3>
+<p>This records an <strong>offline</strong> payment: Cash, Bank transfer or POS (story RC-02).</p>
+<pre><code>{ &quot;amount&quot;: 5000, &quot;method&quot;: &quot;Bank transfer&quot;, &quot;reference&quot;: &quot;FBN-77281&quot; }</code></pre>
+<p><code>reference</code> is required for Bank transfer and POS.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td><code>data.amount</code> "Enter the amount received." · <code>data.reference</code> "Add the reference so Finance can match this payment." · <code>data.method</code> "Choose how the patient paid."</td></tr><tr><td>409</td><td>"This bill was cancelled." · "This bill is already paid."</td></tr><tr><td>409</td><td>"That’s more than the ₦3,000 still owed."</td></tr><tr><td>409</td><td>"Consultation bills must be paid in full."</td></tr><tr><td>400</td><td>"Online payments are only recorded after the provider confirms them." (<code>method: &quot;Online&quot;</code> is refused here)</td></tr></tbody></table>
+<p><strong>200</strong> <code>{ &quot;bill&quot;: Bill, &quot;transaction&quot;: Transaction, &quot;receipt&quot;: Receipt }</code>.</p>
+<p>When the bill becomes fully paid, the server moves things on by itself, in the same transaction: a Pending-payment patient becomes Active, an Awaiting-payment consultation becomes Waiting, a pharmacy task becomes ready, and a lab task gets <code>paidAt</code>. If the patient has an email address, they also get an emailed receipt for every payment.</p>
+<p><strong>Built so far:</strong> the patient step. The consultation, pharmacy and lab steps arrive with those modules.</p>
+<p>The <code>message</code> on success is "Payment recorded." Two cashiers paying the same bill at once can't both take the last balance: the second gets the 409 for whatever is left.</p>
+<pre><code>type Receipt = {
+  hospital: { name: string; address: string; phone: string; logo?: string };
+  transactionId: string; billId: string; at: string;
+  patient: { id: string; name: string };
+  service: BillService; lines: BillLine[]; amount: number; method: PaymentMethod; reference: string;
+  balanceAfter: number; recordedBy: { name: string };
+};</code></pre>
+<h3>9.5 Online payments (Paystack) · any staff who can open the bill · Built</h3>
+<p>The flow is <strong>initialize → Paystack popup → verify</strong>. The server is the only party that decides whether a payment happened.</p>
+<p><strong>a) <code>POST /payments/online/initialize</code></strong></p>
+<pre><code>{ &quot;billId&quot;: &quot;BL-00057&quot;, &quot;amount&quot;: 5000, &quot;email&quot;: &quot;amaka@example.com&quot; }</code></pre>
+<p><strong>200</strong></p>
+<pre><code>{ &quot;reference&quot;: &quot;TMP-BL-00057-8f3a2c&quot;, &quot;accessCode&quot;: &quot;0peioxfhpn&quot;, &quot;publicKey&quot;: &quot;pk_test_…&quot;, &quot;amount&quot;: 5000, &quot;email&quot;: &quot;amaka@example.com&quot;,
+  &quot;label&quot;: &quot;Consultation bill BL-00057&quot;, &quot;merchant&quot;: &quot;Harmony Specialist Hospital&quot; }</code></pre>
+<p>The same amount rules apply as in §9.4, with the same 409 messages. <code>email</code> is optional and falls back to the patient's email on file, or to a T-Medical payments address when there is none. Open the Paystack inline popup with <code>accessCode</code>, <code>publicKey</code> and <code>reference</code>. The amount goes to Paystack in kobo, and the server does that conversion.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>404</td><td>"Bill not found."</td></tr><tr><td>503</td><td>"Online payments aren’t set up yet." (no Paystack keys on this server; hide the Online option)</td></tr><tr><td>502</td><td>"We couldn’t reach Paystack. Try again in a moment."</td></tr></tbody></table>
+<p><strong>b) <code>POST /payments/online/verify</code></strong></p>
+<pre><code>{ &quot;reference&quot;: &quot;TMP-BL-00057-8f3a2c&quot; }</code></pre>
+<p>The server asks Paystack to verify the reference and checks that the amount, currency and status match what initialize created. Only then does it record the payment.</p>
+<p><strong>200</strong> <code>{ &quot;bill&quot;: Bill, &quot;transaction&quot;: Transaction, &quot;receipt&quot;: Receipt }</code>, message "Payment received.". Calling it again for the same reference returns the same result and asks Paystack nothing, so it is safe to retry. The transaction's <code>recordedBy.name</code> is "Online (verified)".</p>
+<p>If the bill was paid some other way while the popup was open, the online payment is still recorded (the money was taken), and the bill shows it as <code>totals.credit</code> for Finance to refund.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>402</td><td>"The payment didn’t go through. No money was taken." (Paystack reports it failed or abandoned. A Failed transaction is recorded.)</td></tr><tr><td>202</td><td>"We’re still waiting for Paystack to confirm this payment." (still pending. Poll verify every 3 s, up to 30 s.)</td></tr><tr><td>404</td><td>"We couldn’t find that payment."</td></tr><tr><td>409</td><td>"Paystack reported a different amount for this payment. Contact T-Medical support." (nothing is recorded; this should never happen)</td></tr><tr><td>502</td><td>"We couldn’t reach Paystack. Try again in a moment."</td></tr></tbody></table>
+<p>The 202 body is <code>{ &quot;success&quot;: true, &quot;message&quot;: &quot;…&quot;, &quot;data&quot;: { &quot;status&quot;: &quot;Pending&quot; } }</code>. The 402 body has <code>success: false</code>.</p>
+<p><strong>c) <code>POST /payments/paystack/webhook</code></strong> (called by Paystack, not the client; no sign-in). The server checks the <code>x-paystack-signature</code> header (HMAC-SHA512 of the body with the secret key) and answers 401 if it doesn't match. On <code>charge.success</code>, the server asks Paystack to verify the reference and records the payment through the same idempotent path, so a closed browser tab never loses a payment. Other events, and references the server didn't create, get 200 and are ignored.</p>
+<p>Backend setup: set <code>PAYSTACK_SECRET_KEY</code> and <code>PAYSTACK_PUBLIC_KEY</code>, and point the Paystack dashboard's webhook URL at <code>{API}/api/v1/payments/paystack/webhook</code>.</p>
+<p><strong>Popup cancelled:</strong> call nothing. Show "Online payment cancelled."</p>
+<h3>9.6 Refunds (story AC-02) · Built</h3>
+<p><strong><code>POST /bills/{id}/refund</code> · finance ≥ 2</strong></p>
+<pre><code>{ &quot;amount&quot;: 5000, &quot;reason&quot;: &quot;Doctor unavailable, patient left&quot; }</code></pre>
+<p>The dialog's amount options are the full net paid and each line amount that is below it. Both come from <code>Bill</code>.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td>"Give a reason." · "Enter an amount of at least ₦1."</td></tr><tr><td>409</td><td>"You can refund at most ₦5,000."</td></tr><tr><td>409</td><td>"This bill already has a refund waiting for approval."</td></tr><tr><td>409</td><td>"Nothing has been paid on this bill."</td></tr></tbody></table>
+<p><strong>200</strong> <code>Bill</code> with <code>refund.status</code> set to "Requested". Everyone with finance ≥ 3 is notified (<strong>not built yet</strong>: arrives with notifications, §14).</p>
+<p><strong><code>POST /bills/{id}/refund/decision</code> · finance ≥ 3</strong></p>
+<pre><code>{ &quot;approve&quot;: false, &quot;note&quot;: &quot;Patient was seen, consultation done&quot; }</code></pre>
+<p><code>note</code> is <strong>required when rejecting</strong>, and optional when approving.</p>
+<ul><li><strong>Approve:</strong> records a Refund transaction (method Cash) for <code>refund.amount</code>. <strong>200</strong> <code>{ &quot;bill&quot;: Bill, &quot;transaction&quot;: Transaction }</code>.</li><li><strong>Reject:</strong> <strong>200</strong> <code>{ &quot;bill&quot;: Bill }</code>.</li></ul>
+<p>Either way, the person who asked for the refund is notified (<strong>not built yet</strong>, §14).</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td>"Give a reason for rejecting."</td></tr><tr><td>409</td><td>"There’s no refund waiting on this bill."</td></tr><tr><td>403</td><td>"You can’t approve your own refund request."</td></tr><tr><td>409</td><td>"Only ₦500 is left paid on this bill now. Reject this refund and ask for a new one." (approving after other refunds left less than the amount asked)</td></tr></tbody></table>
+<p><code>can.decideRefund</code> is already <code>false</code> for the person who asked, so the UI can hide the buttons.</p>
+<h3>9.7 <code>POST /bills/{id}/cancel</code> · finance ≥ 3 · Built</h3>
+<p><code>{ &quot;reason&quot;: &quot;Booked twice by mistake&quot; }</code> → <strong>200</strong> <code>Bill</code> (Cancelled). The linked consultation, pharmacy task or lab task is cancelled too, if it hasn't started (<strong>not built yet</strong>: arrives with those modules).</p>
+<p>400 <code>data.reason</code> "Give a reason." · 409 "This bill has payments. Refund them instead of cancelling." · "This bill is already cancelled." · "Registration bills can’t be cancelled. Suspend the patient instead."</p>
+<h3>9.8 <code>GET /transactions</code> · finance ≥ 1 · Built</h3>
+<p>Query: <code>q</code> (transaction ID, bill ID, payment reference or patient name), <code>billId</code>, <code>method</code>, <code>service</code>, <code>type</code> (<code>Payment</code> | <code>Refund</code>), <code>from</code>, <code>to</code>, paging. Newest first.</p>
+<p><strong>200</strong> <code>Page&lt;Transaction&gt;</code>.</p>
+<h3>9.9 <code>GET /transactions/export</code> · finance ≥ 1 · Built</h3>
+<p>This takes the same filters as §9.8 and returns CSV, with the same format, file naming (<code>transactions-….csv</code>) and 10,000-row limit as §9.2. The columns are: Transaction reference, Type, Bill reference, Patient, Service, Amount (refunds are negative), Method, Payment reference, Status, Date, Recorded by.</p>
+<h3>9.10 <code>GET /transactions/{id}/receipt</code> · same access as the bill · Built</h3>
+<p><strong>200</strong> <code>Receipt</code> (§9.4), used for the reprint button.</p>
+<hr>
+<h2>10. Finance reports</h2>
+<h3>10.1 <code>GET /finance/summary</code> · finance ≥ 1 · Planned</h3>
+<p>The finance overview (story HA-07).</p>
+<p>Query: <code>period</code> = <code>today</code> | <code>week</code> | <code>month</code> | <code>year</code> | <code>custom</code>. For <code>custom</code>, also send <code>from</code> and <code>to</code>.</p>
+<p><strong>200</strong></p>
+<pre><code>{
+  &quot;from&quot;: &quot;2026-12-01&quot;,
+  &quot;to&quot;: &quot;2026-12-21&quot;,
+  &quot;kpis&quot;: {
+    &quot;collected&quot;:   { &quot;amount&quot;: 1845000, &quot;count&quot;: 230 },
+    &quot;online&quot;:      { &quot;amount&quot;: 412000,  &quot;percent&quot;: 22 },
+    &quot;offline&quot;:     { &quot;amount&quot;: 1433000 },
+    &quot;refunded&quot;:    { &quot;amount&quot;: 15000,   &quot;count&quot;: 3 },
+    &quot;outstanding&quot;: { &quot;amount&quot;: 62000,   &quot;bills&quot;: 9 }
+  },
+  &quot;byService&quot;: [
+    { &quot;service&quot;: &quot;Consultation&quot;, &quot;amount&quot;: 820000 },
+    { &quot;service&quot;: &quot;Pharmacy&quot;, &quot;amount&quot;: 610000 },
+    { &quot;service&quot;: &quot;Laboratory&quot;, &quot;amount&quot;: 330000 },
+    { &quot;service&quot;: &quot;Registration&quot;, &quot;amount&quot;: 70000 }
+  ],
+  &quot;recent&quot;: [ ],
+  &quot;refundsAwaiting&quot;: [ { &quot;billId&quot;: &quot;BL-00031&quot;, &quot;amount&quot;: 5000 } ]
+}</code></pre>
+<ul><li><code>outstanding</code> is always <strong>as of now</strong>, whatever the period. The UI tags it "Today".</li><li><code>byService</code> is net of refunds and sorted by amount, largest first.</li><li><code>recent</code> holds the last 8 transactions in the period.</li><li><code>refundsAwaiting</code> is present only for finance ≥ 3.</li></ul>
+<h3>10.2 <code>GET /finance/series</code> · finance ≥ 1 · Planned</h3>
+<p>Query: <code>granularity</code> = <code>daily</code> (last 30 days) | <code>weekly</code> (last 12 weeks) | <code>monthly</code> (last 12 months).</p>
+<p><strong>200</strong> <code>{ &quot;points&quot;: [ { &quot;label&quot;: &quot;21 Dec&quot;, &quot;tip&quot;: &quot;21 Dec 2026&quot;, &quot;from&quot;: &quot;2026-12-21&quot;, &quot;to&quot;: &quot;2026-12-21&quot;, &quot;value&quot;: 184500 } ] }</code></p>
+<p>Points are oldest first. <code>value</code> is collected minus refunded in that bucket.</p>
+<hr>
+<h2>11. Staff</h2>
+<p>Staff shape (<code>Staff</code>), with role and next of kin:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;HSH-ST004&quot;,
+  &quot;hospitalId&quot;: &quot;H-001&quot;,
+  &quot;name&quot;: &quot;Dr. Kemi Ade&quot;,
+  &quot;title&quot;: &quot;Medical Officer&quot;,
+  &quot;roleId&quot;: &quot;H-001-doctor&quot;,
+  &quot;role&quot;: { &quot;id&quot;: &quot;H-001-doctor&quot;, &quot;name&quot;: &quot;Doctor&quot; },
+  &quot;departments&quot;: [&quot;Consultation&quot;],
+  &quot;sex&quot;: &quot;Female&quot;,
+  &quot;licence&quot;: &quot;MDCN/12345&quot;,
+  &quot;email&quot;: &quot;kemi@hsh.ng&quot;,
+  &quot;phone&quot;: &quot;0803…&quot;,
+  &quot;employedAt&quot;: &quot;2021-03-01&quot;,
+  &quot;status&quot;: &quot;Active&quot;,
+  &quot;account&quot;: { &quot;status&quot;: &quot;Active&quot;, &quot;lastSignIn&quot;: &quot;2026-12-21T07:55:00Z&quot; },
+  &quot;dob&quot;: &quot;1988-06-12&quot;,
+  &quot;address&quot;: &quot;…&quot;,
+  &quot;nok&quot;: { &quot;name&quot;: &quot;…&quot;, &quot;relationship&quot;: &quot;Sibling&quot;, &quot;phone&quot;: &quot;…&quot;, &quot;email&quot;: &quot;&quot;, &quot;address&quot;: &quot;&quot; },
+  &quot;photo&quot;: &quot;…&quot;,
+  &quot;can&quot;: { &quot;edit&quot;: true, &quot;suspend&quot;: true }
+}</code></pre>
+<p><code>departments</code> is derived from the role (as <code>deptForRole</code> does), so the client never sends it. <code>can.suspend</code> is false on your own record.</p>
+<h3>11.1 <code>GET /staff</code> · staff ≥ 1 · Planned</h3>
+<p>Query: <code>q</code> (name, staff ID or email), <code>roleId</code>, <code>department</code>, <code>status</code> (<code>Active</code> | <code>Suspended</code>), paging. Sorted by name.</p>
+<p><strong>200</strong> <code>Page&lt;Staff&gt;</code>, without <code>nok</code>, <code>dob</code> and <code>address</code>.</p>
+<h3>11.2 <code>GET /staff/{id}</code> · staff ≥ 1 · Planned</h3>
+<p><strong>200</strong> <code>Staff</code> (Overview tab).</p>
+<h3>11.3 <code>POST /staff</code> · staff ≥ 2 · Planned</h3>
+<p>The add-staff dialog (story HA-02). Step 1 covers personal details, contact and employment. Step 2 covers role and next of kin. The client sends one request at the end.</p>
+<pre><code>{
+  &quot;name&quot;: &quot;Dr. Kemi Ade&quot;,
+  &quot;title&quot;: &quot;Medical Officer&quot;,
+  &quot;email&quot;: &quot;kemi@hsh.ng&quot;,
+  &quot;phone&quot;: &quot;0803…&quot;,
+  &quot;sex&quot;: &quot;Female&quot;,
+  &quot;dob&quot;: &quot;1988-06-12&quot;,
+  &quot;employedAt&quot;: &quot;2021-03-01&quot;,
+  &quot;licence&quot;: &quot;MDCN/12345&quot;,
+  &quot;address&quot;: &quot;…&quot;,
+  &quot;photo&quot;: &quot;data:image/jpeg;base64,…&quot;,
+  &quot;roleId&quot;: &quot;H-001-doctor&quot;,
+  &quot;nok&quot;: { &quot;name&quot;: &quot;…&quot;, &quot;relationship&quot;: &quot;Sibling&quot;, &quot;phone&quot;: &quot;…&quot;, &quot;email&quot;: &quot;&quot;, &quot;address&quot;: &quot;&quot; }
+}</code></pre>
+<p>The required fields are <code>name</code>, <code>title</code>, <code>email</code>, <code>phone</code>, <code>sex</code>, <code>employedAt</code> and <code>roleId</code>.</p>
+<p><strong>201</strong> <code>Staff</code>, with <code>account.status</code> set to "Invited". An invite email goes out (link to <code>/accept-invite</code>), so a toast can say "Kemi Ade added. An invite was sent to kemi@hsh.ng."</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td><code>data.email</code> "Check the email address." · <code>data.roleId</code> "Choose a role." · <code>data.employedAt</code> "Enter the employment date."</td></tr><tr><td>409</td><td>"Someone already uses that email." (checked across the whole platform, because the email is the sign-in)</td></tr><tr><td>403</td><td>"Only a Global Admin can give someone the Global Admin role."</td></tr></tbody></table>
+<p><strong>Tip:</strong> to show "Someone already uses that email" on step 1 before submitting, call <code>GET /staff/email-available?email=…</code>, which returns <code>{ &quot;available&quot;: false }</code>.</p>
+<h3>11.4 <code>PATCH /staff/{id}</code> · staff ≥ 2 · Planned</h3>
+<p>Send only the fields that changed (the same fields as §11.3). Changing <code>roleId</code> updates <code>departments</code>. <strong>200</strong> <code>Staff</code>. Audit: "Staff updated", with one change per field.</p>
+<h3>11.5 <code>PUT /staff/{id}/status</code> · staff ≥ 2 · Planned</h3>
+<p><code>{ &quot;status&quot;: &quot;Suspended&quot; }</code> or <code>{ &quot;status&quot;: &quot;Active&quot; }</code>.</p>
+<ul><li><strong>Suspending</strong> also disables sign-in, ends that person's sessions straight away, and removes their future roster shifts.</li><li><strong>Reactivating</strong> sets the account back to Active, or to Invited if they never signed in.</li></ul>
+<p>409 "You can’t suspend yourself." <strong>200</strong> <code>Staff</code>.</p>
+<h3>11.6 <code>GET /staff/{id}/work</code> · staff ≥ 1 · Planned</h3>
+<p>The Work tab. Its content depends on what the person does.</p>
+<p><strong>200</strong></p>
+<pre><code>{
+  &quot;kind&quot;: &quot;consultations&quot;,
+  &quot;title&quot;: &quot;Consultations&quot;,
+  &quot;stats&quot;: [ { &quot;label&quot;: &quot;Seen today&quot;, &quot;value&quot;: 6 }, { &quot;label&quot;: &quot;Waiting now&quot;, &quot;value&quot;: 2 }, { &quot;label&quot;: &quot;Patients all time&quot;, &quot;value&quot;: 310 } ],
+  &quot;rows&quot;: { &quot;content&quot;: [ ], &quot;page&quot;: 0, &quot;size&quot;: 10, &quot;totalElements&quot;: 310, &quot;totalPages&quot;: 31, &quot;last&quot;: false }
+}</code></pre>
+<table><thead><tr><th><code>kind</code></th><th>Who</th><th>Row shape</th></tr></thead><tbody><tr><td><code>consultations</code></td><td>consultation 3 in the Consultation department</td><td><code>{ id, patient: PatientRef, at, diagnosis, status }</code></td></tr><tr><td><code>dispensings</code></td><td>pharmacy ≥ 2</td><td><code>{ id, patient, drugs: string[], at, status }</code></td></tr><tr><td><code>labResults</code></td><td>laboratory ≥ 2</td><td><code>{ id, patient, tests: string[], at, status }</code></td></tr><tr><td><code>registrations</code></td><td>everyone else</td><td><code>{ id, patient, at, status }</code> (patients this person registered). Its stats also show payments taken and money collected today.</td></tr></tbody></table>
+<p>Query: <code>page</code>, <code>size</code>.</p>
+<h3>11.7 <code>GET /staff/{id}/shifts</code> · staff ≥ 1 · Planned</h3>
+<p>Query: <code>from</code> and <code>to</code> (by default, from 7 days ago to 13 days ahead).</p>
+<p><strong>200</strong> <code>{ &quot;hoursThisWeek&quot;: 40, &quot;upcoming14Days&quot;: 9, &quot;days&quot;: [ { &quot;date&quot;: &quot;2026-12-21&quot;, &quot;shift&quot;: { &quot;start&quot;: &quot;08:00&quot;, &quot;end&quot;: &quot;16:00&quot;, &quot;band&quot;: &quot;M&quot;, &quot;bandLabel&quot;: &quot;Morning&quot;, &quot;label&quot;: &quot;08:00–16:00&quot;, &quot;hours&quot;: 8 } } ] }</code></p>
+<p><code>shift</code> is <code>null</code> on days off.</p>
+<h3>11.8 <code>GET /staff/{id}/activity</code> · staff ≥ 1 · Planned</h3>
+<p><strong>200</strong> <code>Page&lt;AuditEntry&gt;</code> of actions this person took, newest first.</p>
+<hr>
+<h2>12. Roster</h2>
+<h3>12.1 <code>GET /roster</code> · roster ≥ 1 · Planned</h3>
+<p>Query: <code>week</code>, the Monday as <code>YYYY-MM-DD</code> (by default, this week); <code>department</code> (optional).</p>
+<p><strong>200</strong></p>
+<pre><code>{
+  &quot;week&quot;: &quot;2026-12-21&quot;,
+  &quot;days&quot;: [&quot;2026-12-21&quot;, &quot;2026-12-22&quot;, &quot;2026-12-23&quot;, &quot;2026-12-24&quot;, &quot;2026-12-25&quot;, &quot;2026-12-26&quot;, &quot;2026-12-27&quot;],
+  &quot;staff&quot;: [ { &quot;id&quot;: &quot;HSH-ST004&quot;, &quot;name&quot;: &quot;Dr. Kemi Ade&quot;, &quot;title&quot;: &quot;Medical Officer&quot;, &quot;departments&quot;: [&quot;Consultation&quot;], &quot;photo&quot;: &quot;…&quot; } ],
+  &quot;shifts&quot;: {
+    &quot;2026-12-21&quot;: { &quot;HSH-ST004&quot;: { &quot;start&quot;: &quot;08:00&quot;, &quot;end&quot;: &quot;16:00&quot;, &quot;band&quot;: &quot;M&quot;, &quot;hours&quot;: 8, &quot;overnight&quot;: false, &quot;label&quot;: &quot;08:00–16:00&quot; } }
+  },
+  &quot;coverage&quot;: { &quot;2026-12-21&quot;: { &quot;M&quot;: 3, &quot;A&quot;: 2, &quot;N&quot;: 1 } },
+  &quot;warnings&quot;: [ { &quot;type&quot;: &quot;rest&quot;, &quot;date&quot;: &quot;2026-12-22&quot;, &quot;staffId&quot;: &quot;HSH-ST004&quot;, &quot;text&quot;: &quot;Dr. Kemi Ade has less than 8 hours’ rest before this shift.&quot; },
+                { &quot;type&quot;: &quot;gap&quot;,  &quot;date&quot;: &quot;2026-12-25&quot;, &quot;text&quot;: &quot;No one is rostered for the night shift on Thu 25 Dec.&quot; } ],
+  &quot;presets&quot;: [ { &quot;key&quot;: &quot;M&quot;, &quot;label&quot;: &quot;Morning&quot;, &quot;start&quot;: &quot;08:00&quot;, &quot;end&quot;: &quot;16:00&quot; }, { &quot;key&quot;: &quot;A&quot;, &quot;label&quot;: &quot;Afternoon&quot;, &quot;start&quot;: &quot;16:00&quot;, &quot;end&quot;: &quot;00:00&quot; }, { &quot;key&quot;: &quot;N&quot;, &quot;label&quot;: &quot;Night&quot;, &quot;start&quot;: &quot;00:00&quot;, &quot;end&quot;: &quot;08:00&quot; } ]
+}</code></pre>
+<p><code>staff</code> lists active staff only. <code>warnings</code> are the clash checks from story HA-04, recomputed on every read.</p>
+<h3>12.2 <code>PUT /roster/shifts</code> · roster ≥ 2 · Planned</h3>
+<p>One call sets or removes several shifts. It covers the shift dialog together with its "also apply to" days.</p>
+<pre><code>{
+  &quot;shifts&quot;: [
+    { &quot;date&quot;: &quot;2026-12-21&quot;, &quot;staffId&quot;: &quot;HSH-ST004&quot;, &quot;start&quot;: &quot;08:00&quot;, &quot;end&quot;: &quot;16:00&quot; },
+    { &quot;date&quot;: &quot;2026-12-22&quot;, &quot;staffId&quot;: &quot;HSH-ST004&quot;, &quot;start&quot;: &quot;08:00&quot;, &quot;end&quot;: &quot;16:00&quot; },
+    { &quot;date&quot;: &quot;2026-12-23&quot;, &quot;staffId&quot;: &quot;HSH-ST004&quot;, &quot;remove&quot;: true }
+  ]
+}</code></pre>
+<p>The whole set is applied together, or not at all.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td>"Choose a start and end time." · "The shift can’t start and end at the same time." · "A shift can be at most 16 hours."</td></tr><tr><td>409</td><td>"Kemi Ade is suspended and can’t be rostered."</td></tr></tbody></table>
+<p><strong>200</strong> the week's <code>GET /roster</code> response for the first date's week, warnings included, so the client can show them straight away.</p>
+<h3>12.3 <code>POST /roster/copy-week</code> · roster ≥ 2 · Planned</h3>
+<p><code>{ &quot;fromWeek&quot;: &quot;2026-12-14&quot;, &quot;toWeek&quot;: &quot;2026-12-21&quot;, &quot;overwrite&quot;: false }</code>. Without <code>overwrite</code>, only empty cells are filled. Suspended staff are skipped.</p>
+<p><strong>200</strong> the target week's roster, plus <code>&quot;copied&quot;: 34</code>.</p>
+<hr>
+<h2>13. Hospital settings</h2>
+<h3>13.1 <code>GET /settings/hospital</code> · settings ≥ 1 · Planned</h3>
+<h3>13.2 <code>PATCH /settings/hospital</code> · settings ≥ 2 · Planned</h3>
+<p>These cover hospital information (story HA-05). The fields are the same as <code>Hospital</code> (§16.2), minus <code>status</code>, <code>admins</code> and the dates. <code>code</code> can't change: sending it returns 409 "The hospital code can’t change. It’s part of every patient ID."</p>
+<p><strong>200</strong> <code>Hospital</code>.</p>
+<h3>13.3 Fees · read with settings ≥ 1 or finance ≥ 1, write with settings ≥ 2 · Planned</h3>
+<table><thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /settings/fees</code></td><td>–</td><td><code>{ registration: number, consultTypes: ConsultType[], labTestCount: number }</code></td></tr><tr><td><code>PUT /settings/fees/registration</code></td><td><code>{ &quot;amount&quot;: 2500 }</code></td><td><code>{ registration }</code></td></tr><tr><td><code>POST /settings/fees/consult-types</code></td><td><code>{ &quot;name&quot;: &quot;Specialist consultation&quot;, &quot;fee&quot;: 15000, &quot;description&quot;: &quot;&quot; }</code></td><td><code>ConsultType</code> (201)</td></tr><tr><td><code>PATCH /settings/fees/consult-types/{id}</code></td><td>any of <code>name</code>, <code>fee</code>, <code>description</code></td><td><code>ConsultType</code></td></tr><tr><td><code>PUT /settings/fees/consult-types/{id}/archived</code></td><td><code>{ &quot;archived&quot;: true }</code></td><td><code>ConsultType</code></td></tr><tr><td><code>GET /settings/fees/lab-tests</code></td><td><code>q</code>, <code>archived</code> (default <code>false</code>), paging</td><td><code>Page&lt;LabTestDef&gt;</code>, sorted by name</td></tr><tr><td><code>POST /settings/fees/lab-tests</code></td><td><code>{ &quot;name&quot;: &quot;Lipid profile&quot;, &quot;price&quot;: 8000, &quot;unit&quot;: &quot;mmol/L&quot;, &quot;range&quot;: &quot;TC &lt; 5.2&quot; }</code></td><td><code>LabTestDef</code> (201)</td></tr><tr><td><code>PATCH /settings/fees/lab-tests/{id}</code></td><td>any of <code>name</code>, <code>price</code>, <code>unit</code>, <code>range</code></td><td><code>LabTestDef</code></td></tr><tr><td><code>PUT /settings/fees/lab-tests/{id}/archived</code></td><td><code>{ &quot;archived&quot;: true }</code></td><td><code>LabTestDef</code></td></tr></tbody></table>
+<ul><li>"Remove" in the UI <strong>archives</strong> the item. Archived items drop out of booking and ordering, but old bills keep their names and prices.</li><li>A price change affects new bills only.</li><li>Doctors' test picker uses <code>GET /settings/fees/lab-tests?size=100</code> (consultation ≥ 3 may read it). The booking dialog's types come from <code>GET /settings/fees</code> (patients ≥ 2 may read it).</li></ul>
+<p>Errors: 400 "Enter a name." · "Enter a fee of at least ₦0." · 409 "A consultation type called Specialist consultation already exists." · 409 "Keep at least one active consultation type."</p>
+<h3>13.4 Roles · read with settings ≥ 1, write with settings ≥ 3 · Planned</h3>
+<p>The Roles tab (story HA-06).</p>
+<table><thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /settings/roles</code></td><td>–</td><td><code>(Role &amp; { staffCount: number })[]</code></td></tr><tr><td><code>POST /settings/roles</code></td><td><code>{ &quot;name&quot;: &quot;Triage nurse&quot;, &quot;description&quot;: &quot;&quot;, &quot;perms&quot;: { &quot;patients&quot;: 2, &quot;consultation&quot;: 1 } }</code></td><td><code>Role</code> (201)</td></tr><tr><td><code>PUT /settings/roles/{id}</code></td><td>same body</td><td><code>Role</code></td></tr><tr><td><code>DELETE /settings/roles/{id}</code></td><td>–</td><td>200, with <code>data</code> absent</td></tr><tr><td><code>GET /settings/modules</code></td><td>–</td><td><code>ModuleDef[]</code>: labels for each level, to build the permission checklist</td></tr></tbody></table>
+<ul><li>Modules missing from <code>perms</code> mean 0.</li><li>A change takes effect for affected staff on their next request, with no new sign-in needed.</li></ul>
+<p>Errors: 409 "The Global Admin role always has full access." · "The Global Admin role can’t be deleted." · "Staff still have this role. Move them to another role first." · "A role called Triage nurse already exists."</p>
+<h3>13.5 Users and accounts · settings ≥ 3 · Planned</h3>
+<p>The Users tab (story HA-06).</p>
+<table><thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns / notes</th></tr></thead><tbody><tr><td><code>GET /settings/users</code></td><td><code>q</code>, <code>status</code> (<code>Active</code> | <code>Invited</code> | <code>Disabled</code>), paging</td><td><code>Page&lt;{ id, name, email, photo, role: {id, name}, account: {status, lastSignIn} }&gt;</code></td></tr><tr><td><code>PUT /settings/users/{id}/role</code></td><td><code>{ &quot;roleId&quot;: &quot;H-001-lab&quot; }</code></td><td><code>Staff</code>. Same rule as staff edit: only a Global Admin can grant Global Admin.</td></tr><tr><td><code>PUT /settings/users/{id}/account</code></td><td><code>{ &quot;status&quot;: &quot;Disabled&quot; }</code> or <code>{ &quot;status&quot;: &quot;Active&quot; }</code></td><td><code>Staff</code>. Disabling ends their sessions. 409 "You can’t disable your own account."</td></tr><tr><td><code>POST /settings/users/{id}/invite</code></td><td>–</td><td>Resends the invite. 409 "This person has already accepted their invite. Send a password reset instead."</td></tr><tr><td><code>POST /settings/users/{id}/password-reset</code></td><td>–</td><td>Emails a reset link. 409 "This person hasn’t accepted their invite yet. Resend the invite instead."</td></tr></tbody></table>
+<p>Account <strong>Disabled</strong> blocks sign-in but leaves staff status alone, so the person stays on the roster. Staff <strong>Suspended</strong> (§11.5) does both.</p>
+<hr>
+<h2>14. Notifications</h2>
+<p>Notification shape:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;NT-000231&quot;,
+  &quot;type&quot;: &quot;lab&quot;,
+  &quot;text&quot;: &quot;Results ready for Amaka Obi&quot;,
+  &quot;link&quot;: { &quot;type&quot;: &quot;labTask&quot;, &quot;id&quot;: &quot;LB-00009&quot; },
+  &quot;at&quot;: &quot;2026-12-21T10:10:00Z&quot;,
+  &quot;read&quot;: false,
+  &quot;email&quot;: true
+}</code></pre>
+<ul><li><code>type</code> drives the icon and filter: <code>consult</code> | <code>pharmacy</code> | <code>lab</code> | <code>bill</code> | <code>roster</code> | <code>other</code>.</li><li><code>email: true</code> means the notification was also emailed, and the UI shows "also emailed".</li><li><code>link</code> uses the same targets as the dashboard (§4.1), and may be absent.</li></ul>
+<h3>14.1 <code>GET /notifications</code> · signed in (staff and Super Admins) · Planned</h3>
+<p>Query: <code>show</code> = <code>all</code> | <code>unread</code>, <code>type</code>, <code>page</code>, <code>size</code> (default 20, for "Show more"). Newest first.</p>
+<p><strong>200</strong> <code>Page&lt;Notification&gt;</code> + <code>&quot;unread&quot;: 3</code> + <code>&quot;types&quot;: [&quot;lab&quot;, &quot;bill&quot;]</code> (the types present, for the filter).</p>
+<p>The top-bar dropdown calls <code>?size=30</code>.</p>
+<h3>14.2 <code>GET /notifications/unread-count</code> · Planned</h3>
+<p><strong>200</strong> <code>{ &quot;unread&quot;: 3 }</code>. Use this for the bell dot, polled every 60 s or on window focus.</p>
+<h3>14.3 <code>POST /notifications/{id}/read</code> · Planned</h3>
+<h3>14.4 <code>POST /notifications/read-all</code> · Planned</h3>
+<p><strong>200</strong> <code>{ &quot;unread&quot;: 0 }</code> (or the remaining count). Opening a notification's link should also mark it read.</p>
+<p><strong>Who gets notified</strong> (sent by the server only):</p>
+<table><thead><tr><th>Event</th><th>Recipients</th><th>Also emailed</th></tr></thead><tbody><tr><td>A substitution is proposed</td><td>The prescribing doctor</td><td>Yes</td></tr><tr><td>A substitution is decided</td><td>The pharmacist who proposed it</td><td>No</td></tr><tr><td>Lab results are complete, or a critical result is entered</td><td>The requesting doctor</td><td>Yes</td></tr><tr><td>A refund is requested</td><td>Finance ≥ 3</td><td>Yes</td></tr><tr><td>A refund is approved or rejected</td><td>The person who requested it</td><td>No</td></tr><tr><td>A shift is set or removed for you</td><td>That staff member</td><td>No</td></tr><tr><td>A new prescription or lab request</td><td>The pharmacy or lab team</td><td>No</td></tr></tbody></table>
+<hr>
+<h2>15. Audit log</h2>
+<p><code>AuditEntry</code>:</p>
+<pre><code>{
+  &quot;id&quot;: &quot;AU-000981&quot;,
+  &quot;at&quot;: &quot;2026-12-21T09:02:00Z&quot;,
+  &quot;by&quot;: { &quot;id&quot;: &quot;HSH-ST002&quot;, &quot;name&quot;: &quot;Ngozi Eze&quot;, &quot;role&quot;: &quot;Receptionist&quot; },
+  &quot;hospitalId&quot;: &quot;H-001&quot;,
+  &quot;action&quot;: &quot;Payment recorded&quot;,
+  &quot;entity&quot;: &quot;Bill&quot;,
+  &quot;entityId&quot;: &quot;BL-00057&quot;,
+  &quot;patientId&quot;: &quot;HSH-000042&quot;,
+  &quot;patientName&quot;: &quot;Amaka Obi&quot;,
+  &quot;changes&quot;: [ { &quot;field&quot;: &quot;Amount&quot;, &quot;from&quot;: null, &quot;to&quot;: 5000 } ]
+}</code></pre>
+<p>The audit log is append-only and never edited.</p>
+<h3>15.1 <code>GET /audit</code> · settings ≥ 1 · Planned</h3>
+<p>Query: <code>q</code> (action, person or record ID), <code>entity</code>, <code>entityId</code>, <code>patientId</code>, <code>byId</code>, <code>from</code>, <code>to</code>, paging. Newest first.</p>
+<p><strong>200</strong> <code>Page&lt;AuditEntry&gt;</code>.</p>
+<hr>
+<h2>16. Platform (Super Admin)</h2>
+<p>Everything under <code>/platform/*</code> requires a Super Admin token (<code>kind: &quot;super&quot;</code>).</p>
+<h3>16.1 <code>GET /platform/dashboard</code> · dashboard ≥ 1 · Planned</h3>
+<p>Story SA-01.</p>
+<p>Query: <code>revenuePeriod</code> = <code>month</code> | <code>year</code> | <code>all</code> (for the donut).</p>
+<p><strong>200</strong></p>
+<pre><code>{
+  &quot;hospitals&quot;: { &quot;registered&quot;: 12, &quot;active&quot;: 9, &quot;pending&quot;: 2, &quot;suspended&quot;: 1, &quot;activePercent&quot;: 75 },
+  &quot;pendingActivation&quot;: [ { &quot;id&quot;: &quot;H-012&quot;, &quot;name&quot;: &quot;Lekki Women’s Clinic&quot; } ],
+  &quot;patients&quot;: { &quot;total&quot;: 18402, &quot;registeredToday&quot;: 37 },
+  &quot;revenueThisMonth&quot;: 412300,
+  &quot;commissionText&quot;: &quot;1.5% of each payment, up to ₦2,000&quot;,
+  &quot;revenueByHospital&quot;: [ { &quot;hospitalId&quot;: &quot;H-001&quot;, &quot;name&quot;: &quot;Harmony Specialist Hospital&quot;, &quot;code&quot;: &quot;HSH&quot;, &quot;value&quot;: 182000 } ],
+  &quot;topHospitals&quot;: [ ]
+}</code></pre>
+<p><code>topHospitals</code> holds the first 6 rows in the shape of §16.2's list rows, which fills the "Hospitals" panel.</p>
+<h3>16.2 Hospitals · Built</h3>
+<p>Hospital shape (<strong>Built</strong>):</p>
+<pre><code>{
+  &quot;id&quot;: &quot;H-001&quot;,
+  &quot;code&quot;: &quot;HSH&quot;,
+  &quot;name&quot;: &quot;Harmony Specialist Hospital&quot;,
+  &quot;reg&quot;: &quot;RC-123456&quot;,
+  &quot;type&quot;: &quot;Specialist hospital&quot;,
+  &quot;address&quot;: &quot;1 Hospital Road&quot;,
+  &quot;city&quot;: &quot;Ikeja&quot;,
+  &quot;state&quot;: &quot;Lagos&quot;,
+  &quot;phone&quot;: &quot;+234 1 000 0000&quot;,
+  &quot;email&quot;: &quot;info@hsh.ng&quot;,
+  &quot;website&quot;: &quot;https://hsh.ng&quot;,
+  &quot;beds&quot;: 120,
+  &quot;logo&quot;: &quot;data:image/png;base64,…&quot;,
+  &quot;currency&quot;: &quot;NGN&quot;,
+  &quot;status&quot;: &quot;Active&quot;,
+  &quot;createdAt&quot;: &quot;2026-12-19T10:00:00Z&quot;,
+  &quot;activatedAt&quot;: &quot;2026-12-19T10:05:00Z&quot;,
+  &quot;admins&quot;: [ { &quot;name&quot;: &quot;Tunde Bakare&quot;, &quot;email&quot;: &quot;tunde@hsh.ng&quot;, &quot;phone&quot;: &quot;+234 803 000 0000&quot;, &quot;title&quot;: &quot;Hospital Administrator&quot;, &quot;accountStatus&quot;: &quot;Active&quot; } ],
+  &quot;adminName&quot;: &quot;Tunde Bakare&quot;,
+  &quot;adminEmail&quot;: &quot;tunde@hsh.ng&quot;,
+  &quot;adminPhone&quot;: &quot;+234 803 000 0000&quot;,
+  &quot;stats&quot;: { &quot;staff&quot;: 14 }
+}</code></pre>
+<ul><li><code>adminName</code>, <code>adminEmail</code> and <code>adminPhone</code> mirror the first admin, for older screens.</li><li><code>admins[].accountStatus</code> is <code>Invited</code>, <code>Active</code> or <code>Disabled</code>. It is absent until activation creates the account (the UI shows "Not created"). It appears on <code>GET /{id}</code> and on writes, but not on the list.</li><li><code>stats.staff</code> counts <strong>active</strong> staff. Planned: <code>stats</code> will also carry <code>patients</code>, <code>collectedThisMonth</code>, <code>commissionThisMonth</code> and <code>consultationsCompleted</code> once those modules exist.</li><li><code>type</code> is one of: General hospital, Specialist hospital, Clinic, Teaching hospital, Maternity. <code>currency</code> is NGN, GHS, KES or USD.</li></ul>
+<h4><code>GET /platform/hospitals</code> · hospitals ≥ 1 · Built</h4>
+<p>Query: <code>q</code> (name, code or city), <code>status</code> (<code>Pending</code> | <code>Active</code> | <code>Suspended</code>), <code>page</code>, <code>size</code>. Sorted by name. <strong>200</strong> <code>Page&lt;Hospital&gt;</code>.</p>
+<h4><code>POST /platform/hospitals</code> · hospitals ≥ 2 · Built</h4>
+<p>The 2-step onboarding dialog (story SA-02), sent as one request.</p>
+<pre><code>{
+  &quot;name&quot;: &quot;Harmony Specialist Hospital&quot;,
+  &quot;code&quot;: &quot;hsh&quot;,
+  &quot;type&quot;: &quot;Specialist hospital&quot;,
+  &quot;reg&quot;: &quot;RC-123456&quot;,
+  &quot;beds&quot;: 120,
+  &quot;email&quot;: &quot;info@hsh.ng&quot;,
+  &quot;phone&quot;: &quot;+234 1 000 0000&quot;,
+  &quot;website&quot;: &quot;https://hsh.ng&quot;,
+  &quot;address&quot;: &quot;1 Hospital Road&quot;,
+  &quot;city&quot;: &quot;Ikeja&quot;,
+  &quot;state&quot;: &quot;Lagos&quot;,
+  &quot;currency&quot;: &quot;NGN&quot;,
+  &quot;logo&quot;: &quot;data:image/png;base64,…&quot;,
+  &quot;admins&quot;: [ { &quot;name&quot;: &quot;Tunde Bakare&quot;, &quot;email&quot;: &quot;tunde@hsh.ng&quot;, &quot;phone&quot;: &quot;+234 803 000 0000&quot;, &quot;title&quot;: &quot;Hospital Administrator&quot; } ]
+}</code></pre>
+<p>The server upper-cases <code>code</code> and trims or lower-cases emails. <code>currency</code> defaults to NGN. <code>website</code> and <code>logo</code> are optional.</p>
+<p><strong>201</strong> <code>Hospital</code> with <code>status: &quot;Pending&quot;</code>. No accounts or emails are created yet.</p>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td><code>data.name</code> "Enter the hospital’s name." · <code>data.code</code> "Enter a short code." / "Use 2 to 4 letters for the short code." · <code>data.type</code> "Choose the type of hospital." · <code>data.reg</code> "Enter the registration number." · <code>data.email</code> "Check the highlighted email address." · <code>data.phone</code> · <code>data.address</code> · <code>data.city</code> · <code>data.state</code> · <code>data.beds</code> "Beds can’t be negative." · <code>data.logo</code> "Use an image for the logo." / "Use a logo under 2 MB." · <code>data.admins</code> "Add at least one hospital admin." · <code>data[&quot;admins[0].name&quot;]</code> "Enter the admin’s name." · <code>data[&quot;admins[0].email&quot;]</code></td></tr><tr><td>400</td><td>"Each admin needs a different email."</td></tr><tr><td>409</td><td>"The code HSH is already used by another hospital."</td></tr><tr><td>409</td><td>"tunde@hsh.ng already has a T-Medical account."</td></tr></tbody></table>
+<h4><code>GET /platform/hospitals/{id}</code> · hospitals ≥ 1 · Built</h4>
+<p><strong>200</strong> <code>Hospital</code>. 404 "Hospital not found."</p>
+<h4><code>PATCH /platform/hospitals/{id}</code> · hospitals ≥ 2 · Built</h4>
+<p>The edit dialog (story SA-04). Send only the fields that changed, from the onboarding body minus <code>admins</code>. Send <code>&quot;logo&quot;: &quot;&quot;</code> to remove the logo.</p>
+<p><strong>200</strong> <code>Hospital</code>. Audit: "Hospital updated", with field changes.</p>
+<p>409 "The hospital code can’t change. It’s part of every patient ID."</p>
+<h4><code>PUT /platform/hospitals/{id}/status</code> · hospitals ≥ 3 · Built</h4>
+<p><code>{ &quot;status&quot;: &quot;Active&quot; }</code> or <code>{ &quot;status&quot;: &quot;Suspended&quot; }</code>.</p>
+<ul><li><strong>First activation:</strong> sets <code>activatedAt</code>, creates the hospital's default roles and fees, and creates one Global Admin account per <code>admins[]</code> contact. Each admin gets an invite email.</li><li><strong>Suspending:</strong> blocks sign-in for all of that hospital's staff on their next request.</li><li><strong>Reactivating:</strong> restores access. It creates nothing new.</li></ul>
+<table><thead><tr><th>Status</th><th>Message</th></tr></thead><tbody><tr><td>400</td><td>"A hospital can’t go back to Pending."</td></tr><tr><td>409</td><td>"Activate this hospital before suspending it."</td></tr><tr><td>409</td><td>"Someone else just changed this. Refresh and try again." (two people activating at once: only one succeeds)</td></tr></tbody></table>
+<p><strong>200</strong> <code>Hospital</code>. Audit: "Hospital activated" or "Hospital suspended".</p>
+<h3>16.3 Hospital detail tabs · Planned</h3>
+<p>Story SA-03.</p>
+<p><strong><code>GET /platform/hospitals/{id}/overview</code> · hospitals ≥ 1</strong> returns the summary cards for every tab in one call:</p>
+<pre><code>{
+  &quot;details&quot;:      { &quot;patients&quot;: 1830, &quot;activeStaff&quot;: 14, &quot;consultationsCompleted&quot;: 6120, &quot;collectedThisMonth&quot;: 2450000 },
+  &quot;patients&quot;:     { &quot;total&quot;: 1830, &quot;active&quot;: 1790, &quot;pendingPayment&quot;: 31, &quot;suspended&quot;: 9 },
+  &quot;staff&quot;:        { &quot;total&quot;: 16, &quot;activeAccounts&quot;: 13, &quot;doctors&quot;: 5, &quot;invitedOrDisabled&quot;: 3 },
+  &quot;transactions&quot;: { &quot;collectedThisMonth&quot;: 2450000, &quot;collectedAllTime&quot;: 18200000, &quot;commissionThisMonth&quot;: 36750, &quot;refundsThisMonth&quot;: 15000, &quot;commissionText&quot;: &quot;1.5% of each payment, up to ₦2,000&quot; },
+  &quot;activity&quot;:     { &quot;eventsThisMonth&quot;: 4210, &quot;lastActivityAt&quot;: &quot;2026-12-21T09:02:00Z&quot;, &quot;peopleActiveThisMonth&quot;: 12, &quot;recordViewsByTMedical&quot;: 4 }
+}</code></pre>
+<table><thead><tr><th>Tab</th><th>Endpoint</th><th>Area</th><th>Query</th><th>Rows</th></tr></thead><tbody><tr><td>Patients</td><td><code>GET /platform/hospitals/{id}/patients</code></td><td>patients ≥ 1</td><td><code>q</code> (name, ID or phone), <code>status</code></td><td><code>{ id, name, photo, sex, age, phone, registeredAt, status }</code>. List only, with no clinical data.</td></tr><tr><td>Staff</td><td><code>GET /platform/hospitals/{id}/staff</code></td><td>hospitals ≥ 1</td><td><code>q</code> (name, ID or email)</td><td><code>{ id, name, email, photo, title, role, departments, account: {status, lastSignIn} }</code></td></tr><tr><td>Transactions</td><td><code>GET /platform/hospitals/{id}/transactions</code></td><td>finance ≥ 1</td><td><code>q</code>, <code>billId</code>, <code>method</code></td><td><code>Transaction &amp; { patientName, platformFee }</code></td></tr><tr><td>Activity</td><td><code>GET /platform/hospitals/{id}/audit</code></td><td>hospitals ≥ 1</td><td><code>q</code></td><td><code>AuditEntry</code></td></tr></tbody></table>
+<p>Every tab returns <code>Page&lt;…&gt;</code>, newest first, except Patients and Staff, which are sorted by name.</p>
+<p><code>platformFee</code> is negative on refunds, because the commission is returned.</p>
+<h3>16.4 <code>GET /platform/patients/{id}</code> · patients ≥ 1 · Planned</h3>
+<p>The read-only patient record (story SA-05).</p>
+<p><strong>200</strong> <code>{ patient: Patient, history: HistoryEvent[], consultations: ConsultationRow[], bills: BillRow[], hospital: { id, name, code } }</code></p>
+<p>Every call writes the audit entry "Viewed patient record (Super Admin)" into the <strong>hospital's</strong> audit log. The UI shows "Opening a record is logged." Nothing on this screen can be changed.</p>
+<h3>16.5 Platform finance · finance ≥ 1 · Planned</h3>
+<p>Story SA-06.</p>
+<table><thead><tr><th>Endpoint</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /platform/finance</code></td><td><code>{ commissionLong: string, kpis: { month, year, allTime, hospitalCollectionsThisMonth }, byHospital: [ { hospital: {id, name, code, logo, status}, collectedThisMonth, month, year, allTime } ], topThisYear: [ { code, name, value } ] }</code></td></tr><tr><td><code>GET /platform/finance/series?granularity=daily|weekly|monthly</code></td><td><code>{ points: [ { label, tip, from, to, value } ] }</code>: commission in each bucket, after refunds</td></tr><tr><td><code>GET /platform/finance/export</code> (finance ≥ 2)</td><td>CSV. Columns: Transaction, Date, Hospital, Service, Type, Method, Amount (NGN), Commission (NGN)</td></tr></tbody></table>
+<h3>16.6 Platform settings · Planned</h3>
+<p>Story SA-07.</p>
+<table><thead><tr><th>Method &amp; path</th><th>Area</th><th>Body</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /platform/settings</code></td><td>settings ≥ 1</td><td>–</td><td><code>Platform</code> (<code>name</code>, <code>legalName</code>, <code>rcNumber</code>, <code>supportEmail</code>, <code>supportPhone</code>, <code>website</code>, <code>address</code>, <code>currency</code>, <code>timezone</code>, <code>commission</code>, <code>defaultRegFee</code>, <code>defaultGeneral</code>)</td></tr><tr><td><code>PATCH /platform/settings</code></td><td>settings ≥ 2</td><td>any <code>Platform</code> field except <code>commission</code></td><td><code>Platform</code></td></tr><tr><td><code>PUT /platform/settings/commission</code></td><td>settings ≥ 3</td><td><code>{ &quot;type&quot;: &quot;percent&quot;, &quot;rate&quot;: 1.5, &quot;cap&quot;: 2000, &quot;fixed&quot;: 0, &quot;appliesTo&quot;: &quot;All hospital payments&quot;, &quot;settlement&quot;: &quot;Weekly&quot; }</code></td><td><code>Platform</code></td></tr></tbody></table>
+<ul><li><strong>Commission:</strong> with <code>type: &quot;percent&quot;</code>, <code>rate</code> must be greater than 0 and at most 100, and <code>cap</code> must be 0 or more (0 means no cap). With <code>type: &quot;fixed&quot;</code>, <code>fixed</code> must be greater than 0.</li><li>A new commission applies to <strong>new transactions only</strong>. Past <code>platformFee</code> values never change.</li><li><code>appliesTo</code> is <code>All hospital payments</code> or <code>Online payments only</code>. <code>settlement</code> is <code>Daily</code>, <code>Weekly</code> or <code>Monthly</code>.</li><li>Error messages: 400 "Enter a rate between 0 and 100." · "Enter a fixed amount above ₦0."</li></ul>
+<h3>16.7 Platform users · settings ≥ 3 · Planned</h3>
+<p>Story SA-08.</p>
+<table><thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns / notes</th></tr></thead><tbody><tr><td><code>GET /platform/users</code></td><td><code>q</code>, <code>status</code>, paging</td><td><code>Page&lt;SuperAdmin &amp; { role: {id, name} }&gt;</code></td></tr><tr><td><code>POST /platform/users</code></td><td><code>{ &quot;name&quot;: &quot;…&quot;, &quot;email&quot;: &quot;…&quot;, &quot;phone&quot;: &quot;&quot;, &quot;roleId&quot;: &quot;PR-02&quot; }</code></td><td><code>SuperAdmin</code> (201), status Invited, with an invite emailed. 409 "Someone already uses that email."</td></tr><tr><td><code>PATCH /platform/users/{id}</code></td><td>any of <code>name</code>, <code>phone</code>, <code>roleId</code></td><td><code>SuperAdmin</code>. Email can't change. 409 "You can’t change your own role."</td></tr><tr><td><code>PUT /platform/users/{id}/status</code></td><td><code>{ &quot;status&quot;: &quot;Disabled&quot; }</code> or <code>{ &quot;status&quot;: &quot;Active&quot; }</code></td><td><code>SuperAdmin</code>. 409 "You can’t disable your own account." · "Keep at least one active Super Admin with full access."</td></tr><tr><td><code>POST /platform/users/{id}/invite</code> · <code>POST /platform/users/{id}/password-reset</code></td><td>–</td><td>The same rules as §13.5.</td></tr></tbody></table>
+<h3>16.8 Platform roles · settings ≥ 3 · Planned</h3>
+<table><thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns</th></tr></thead><tbody><tr><td><code>GET /platform/roles</code></td><td>–</td><td><code>(PlatformRole &amp; { userCount: number })[]</code></td></tr><tr><td><code>POST /platform/roles</code></td><td><code>{ &quot;name&quot;: &quot;Auditor&quot;, &quot;description&quot;: &quot;&quot;, &quot;perms&quot;: { &quot;dashboard&quot;: 1, &quot;finance&quot;: 1 } }</code></td><td><code>PlatformRole</code> (201)</td></tr><tr><td><code>PUT /platform/roles/{id}</code></td><td>same body</td><td><code>PlatformRole</code>. 409 "This role can’t be changed." (PR-01 is locked)</td></tr><tr><td><code>DELETE /platform/roles/{id}</code></td><td>–</td><td>409 "People still have this role. Move them to another role first."</td></tr></tbody></table>
+<p>The checklist ticks cascade (story SA-08): ticking a higher level ticks the lower ones. That logic lives in the UI. The server only stores a level per area.</p>
+<h3>16.9 <code>GET /platform/audit</code> · settings ≥ 1 · Planned</h3>
+<p>Query: <code>q</code>, <code>where</code> (<code>platform</code> or a hospital ID), <code>kind</code> (<code>super</code> for actions by Super Admins, <code>views</code> for record views), <code>from</code>, <code>to</code>, paging.</p>
+<p><strong>200</strong> <code>Page&lt;AuditEntry &amp; { hospitalName?: string }&gt;</code>.</p>
+<hr>
+<h2>17. Cache invalidation map</h2>
+<p>After a mutation succeeds, invalidate these TanStack Query keys (from <code>src/lib/query/query-keys.ts</code>):</p>
+<table><thead><tr><th>Mutation</th><th>Invalidate</th></tr></thead><tbody><tr><td>Sign in, sign out, or role change affecting yourself</td><td>everything (<code>queryClient.clear()</code> on sign-out)</td></tr><tr><td>Register, edit or suspend a patient</td><td><code>patients.all</code>, <code>bills.all</code>, <code>dashboard.all</code></td></tr><tr><td>Book, start, save or complete a consultation</td><td><code>consultations.all</code>, <code>bills.all</code>, <code>pharmacyTasks.all</code>, <code>labTasks.all</code>, <code>patients.detail(id)</code>, <code>dashboard.all</code></td></tr><tr><td>Any payment, verify, refund or bill cancellation</td><td><code>bills.all</code>, <code>transactions.all</code>, <code>finance.all</code>, <code>patients.all</code>, <code>consultations.all</code>, <code>pharmacyTasks.all</code>, <code>labTasks.all</code>, <code>dashboard.all</code></td></tr><tr><td>Pharmacy task actions</td><td><code>pharmacyTasks.all</code>, <code>bills.all</code>, <code>drugs.all</code>, <code>dashboard.all</code></td></tr><tr><td>Drug save or restock</td><td><code>drugs.all</code>, <code>dashboard.all</code></td></tr><tr><td>Lab actions</td><td><code>labTasks.all</code>, <code>bills.all</code>, <code>patients.all</code>, <code>consultations.counts</code>, <code>dashboard.all</code></td></tr><tr><td>Staff, account, role or fee changes</td><td><code>staff.all</code>, <code>settings.all</code></td></tr><tr><td>Roster changes</td><td><code>roster.all</code>, <code>staff.shifts</code>, <code>dashboard.all</code></td></tr><tr><td>Notification read</td><td><code>notifications.all</code></td></tr><tr><td>Any platform mutation</td><td><code>platform.all</code></td></tr></tbody></table>
+<p>Every mutation also writes audit rows, so invalidate <code>audit.all</code> while an audit screen is open.</p>
+<hr>
+<h2>18. Changelog</h2>
+<table><thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead><tbody><tr><td>1.1</td><td>21 Dec 2026</td><td>Built: patients (§5.1–5.6, 5.10, 5.11) and bills, payments, refunds, transactions and Paystack (§9). Fixed: consult type and lab test IDs are lower-case codes (<code>general</code>, <code>fbc</code>), not <code>CT-</code>/<code>LT-</code> numbers. Added messages: photo type, nested field errors, refund approval when less is left, "Registration bills can’t be cancelled…", 502/503 for Paystack, export row limit, date-range errors. Clarified: PATCH can't clear required fields, reactivating an unpaid patient, the webhook signature, credit after a double payment. Not built yet, marked in place: refund notifications, and the consultation, pharmacy and lab side effects of paying or cancelling a bill.</td></tr><tr><td>1.0</td><td>21 Dec 2026</td><td>First full contract. Built: auth (§3) and platform hospitals (§16.2). Compared with the frontend draft (<code>frontend/docs/api-contract.md</code>), this version makes these changes: list rows embed <code>patient</code>, <code>doctor</code> and <code>totals</code>; tab <code>view</code> and <code>/counts</code> endpoints were added; patient suspend was added; restock takes <code>batch</code>; rejecting a refund needs <code>note</code>; fees are edited item by item, with lab test search, paging and archiving; the roster takes bulk <code>PUT /roster/shifts</code>; staff tabs <code>work</code>, <code>shifts</code> and <code>activity</code> were added; the platform hospital <code>overview</code> endpoint covers all tab cards; online payments use initialize → verify with idempotent retry; notifications gained <code>type</code> and an unread count; hospital admins carry <code>accountStatus</code>; <code>stats.staff</code> counts active staff only.</td></tr></tbody></table></article></div></main>
+<script>{
+const doc=document.getElementById('doc');
+const slug=t=>t.toLowerCase().replace(/<[^>]+>/g,'').replace(/[^\w\s-]/g,'').trim().replace(/\s+/g,'-');
+doc.querySelectorAll('h2,h3,h4').forEach(h=>{h.id=slug(h.textContent.replace(/·\s*(Built|Planned)\s*$/,''));
+ h.innerHTML=h.innerHTML.replace(/·\s*(Built|Planned)\s*$/,(m,k)=>'<span class="tag '+(k==='Built'?'b':'p')+'">'+k+'</span>');});
+doc.querySelectorAll('table').forEach(t=>{const d=document.createElement('div');d.className='scroll';t.before(d);d.append(t);});
+doc.querySelectorAll('pre').forEach(p=>{const w=document.createElement('div');w.className='pre';p.before(w);w.append(p);
+ const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';w.append(b);
+ b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(p.textContent);b.textContent='Copied';}catch(e){b.textContent='Select and copy';}setTimeout(()=>b.textContent='Copy',1500);});});
+const toc=document.getElementById('toc');
+doc.querySelectorAll('h2').forEach(h=>{if(h.id==='contents')return;const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent.replace(/^\d+\.\s*/,'');toc.append(a);});
+if(location.hash){const t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView();}
+}</script></body></html>

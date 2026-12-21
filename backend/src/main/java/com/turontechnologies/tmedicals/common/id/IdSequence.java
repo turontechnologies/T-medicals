@@ -1,0 +1,33 @@
+package com.turontechnologies.tmedicals.common.id;
+
+/** Global id sequences. Each one is created in a Flyway migration. */
+public enum IdSequence {
+    HOSPITAL("seq_hospital", "H", 3),
+    SUPER_ADMIN("seq_super_admin", "SA", 3),
+    AUDIT("seq_audit", "AU", 6),
+    EMAIL("seq_email", "EM", 6),
+    BILL("seq_bill", "BL", 5),
+    TRANSACTION("seq_transaction", "TX", 5);
+
+    private final String dbName;
+    private final String prefix;
+    private final int width;
+
+    IdSequence(String dbName, String prefix, int width) {
+        this.dbName = dbName;
+        this.prefix = prefix;
+        this.width = width;
+    }
+
+    public String dbName() {
+        return dbName;
+    }
+
+    public String prefix() {
+        return prefix;
+    }
+
+    public int width() {
+        return width;
+    }
+}

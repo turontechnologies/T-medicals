@@ -1,24 +1,28 @@
 package com.turontechnologies.tmedicals.config;
 
+import com.turontechnologies.tmedicals.security.PrincipalLoader;
+import com.turontechnologies.tmedicals.security.SecurityErrorWriter;
+import com.turontechnologies.tmedicals.security.UserKind;
+import com.turontechnologies.tmedicals.security.jwt.JwtAuthenticationFilter;
+import com.turontechnologies.tmedicals.security.jwt.JwtService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Baseline security: stateless, CORS-enabled, everything authenticated except
- * health checks and API docs. The JWT filter is added in the {@code security}
- * package when authentication is implemented.
+ * Stateless JWT security. Everything needs a signed-in user except health checks, API docs and the
+ * endpoints people use while signed out. Module and level checks are made in the services.
  */
 @Configuration
 @EnableMethodSecurity
@@ -29,10 +33,19 @@ public class SecurityConfig {
         "/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"
     };
 
+    /** Relative to {@code app.api.base-path}. */
+    private static final List<String> PUBLIC_AUTH = List.of(
+            "/auth/login", "/auth/refresh", "/auth/accept-invite", "/auth/forgot-password", "/auth/reset-password");
+
     private final AppProperties appProperties;
+    private final JwtService jwtService;
+    private final PrincipalLoader principalLoader;
+    private final SecurityErrorWriter errorWriter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        String base = appProperties.api().basePath();
+        String[] publicAuth = PUBLIC_AUTH.stream().map(path -> base + path).toArray(String[]::new);
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -41,7 +54,14 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, publicAuth).permitAll()
+                        .requestMatchers(HttpMethod.POST, base + "/payments/paystack/webhook").permitAll()
+                        .requestMatchers(base + "/platform/**").hasRole(UserKind.SUPER.name())
                         .anyRequest().authenticated())
+                .exceptionHandling(e -> e.authenticationEntryPoint(errorWriter).accessDeniedHandler(errorWriter))
+                .addFilterBefore(
+                        new JwtAuthenticationFilter(jwtService, principalLoader),
+                        UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 
@@ -57,10 +77,5 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
-    }
-
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
     }
 }

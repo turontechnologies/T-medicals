@@ -1,0 +1,60 @@
+package com.turontechnologies.tmedicals.modules.fees.service;
+
+import com.turontechnologies.tmedicals.modules.fees.entity.ConsultType;
+import com.turontechnologies.tmedicals.modules.fees.entity.HospitalFees;
+import com.turontechnologies.tmedicals.modules.fees.entity.LabTestDef;
+import com.turontechnologies.tmedicals.modules.fees.repository.HospitalFeesRepository;
+import java.math.BigDecimal;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class FeesService {
+
+    private final HospitalFeesRepository fees;
+
+    /** The registration fee in naira. Joins the caller's transaction. */
+    @Transactional(readOnly = true)
+    public long registrationFee(String hospitalId) {
+        return fees.findById(hospitalId)
+                .map(f -> f.getRegistration().setScale(0, java.math.RoundingMode.HALF_UP).longValueExact())
+                .orElse(0L);
+    }
+
+    /** The starting price list for a new hospital ({@code defaultFees} in the frontend's core.ts). */
+    public void createDefaults(String hospitalId) {
+        fees.save(new HospitalFees(
+                hospitalId,
+                BigDecimal.valueOf(2000),
+                List.of(
+                        consult("general", "General", 5000),
+                        consult("specialist", "Specialist", 12000),
+                        consult("followup", "Follow-up", 3000)),
+                List.of(
+                        test("fbc", "Full Blood Count", 4500, "", "See panel"),
+                        test("mp", "Malaria Parasite", 2000, "", "Not seen"),
+                        test("wdl", "Widal Test", 2500, "titre", "< 1:80"),
+                        test("fbs", "Fasting Blood Sugar", 1500, "mmol/L", "3.9 – 5.6"),
+                        test("rbs", "Random Blood Sugar", 1500, "mmol/L", "< 7.8"),
+                        test("ua", "Urinalysis", 2000, "", "Negative"),
+                        test("lft", "Liver Function Test", 9000, "", "See panel"),
+                        test("eu", "Electrolytes, Urea & Creatinine", 8500, "", "See panel"),
+                        test("lip", "Lipid Profile", 9500, "mmol/L", "Total chol. < 5.2"),
+                        test("hb", "Haemoglobin", 1500, "g/dL", "12 – 16"),
+                        test("hbs", "Genotype", 3000, "", "—"),
+                        test("cxr", "Chest X-ray", 15000, "", "Report"),
+                        test("uss", "Abdominal Ultrasound", 18000, "", "Report"))));
+    }
+
+    private static ConsultType consult(String id, String name, long fee) {
+        return new ConsultType(id, name, BigDecimal.valueOf(fee), null, false);
+    }
+
+    private static LabTestDef test(String id, String name, long price, String unit, String range) {
+        return new LabTestDef(id, name, BigDecimal.valueOf(price), unit, range, false);
+    }
+}

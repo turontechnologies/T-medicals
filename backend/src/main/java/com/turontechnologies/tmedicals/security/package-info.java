@@ -1,11 +1,5 @@
 /**
- * Authentication &amp; authorization infrastructure.
- *
- * <p>Planned contents (not implemented yet):
- * <ul>
- *   <li>{@code jwt/JwtService} — issue/parse access &amp; refresh tokens (jjwt)</li>
- *   <li>{@code jwt/JwtAuthenticationFilter} — registered in {@code config.SecurityConfig}</li>
- *   <li>{@code CurrentUser} — helper to read the authenticated principal</li>
- * </ul>
+ * Authentication &amp; authorization infrastructure: access tokens, the request filter, the signed-in
+ * user and permission checks. Sign-in itself lives in {@code modules.auth}.
  */
 package com.turontechnologies.tmedicals.security;

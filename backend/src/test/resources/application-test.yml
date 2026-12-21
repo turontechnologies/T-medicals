@@ -14,3 +14,6 @@ app:
   security:
     jwt:
       secret: test-secret-key-that-is-at-least-32-bytes-long-000000
+  paystack:                  # fake keys: tests replace the Paystack client with a mock
+    secret-key: sk_test_tmedicals_fake
+    public-key: pk_test_tmedicals_fake

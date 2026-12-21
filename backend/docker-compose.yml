@@ -1,4 +1,4 @@
-# Local infrastructure only (database). Run the app itself with ./mvnw spring-boot:run.
+# Local infrastructure only (database and a mail inbox). Run the app itself with ./mvnw spring-boot:run.
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -7,9 +7,35 @@ services:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "1433:1433"
+      - "${DB_PORT:-1433}:1433"
     volumes:
       - tmedicals-sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Creates the empty database on first start, then exits. Flyway creates the tables.
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: tmedicals-sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - /opt/mssql-tools18/bin/sqlcmd -C -b -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -Q "IF DB_ID('tmedicals') IS NULL CREATE DATABASE tmedicals"
+
+  # Catches every email the API sends. Read them at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: tmedicals-mailpit
+    ports:
+      - "${MAIL_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
   tmedicals-sqlserver-data:

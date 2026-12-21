@@ -1,0 +1,1828 @@
+# T-Medical API contract
+
+**Version:** 1.1 (21 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+
+This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
+
+Each endpoint is marked:
+
+- **Built**: live on the API now, with tests.
+- **Planned**: this is the agreed shape. Build the screen against it. If the shape has to change, the backend will bump the version above and list the change in the changelog at the end.
+
+---
+
+## Contents
+
+1. [Conventions](#1-conventions)
+2. [Shared shapes](#2-shared-shapes)
+3. [Auth](#3-auth) (Built)
+4. [Dashboard](#4-dashboard)
+5. [Patients](#5-patients) (mostly Built)
+6. [Consultations](#6-consultations)
+7. [Pharmacy](#7-pharmacy)
+8. [Laboratory](#8-laboratory)
+9. [Bills, payments and refunds](#9-bills-payments-and-refunds) (Built)
+10. [Finance reports](#10-finance-reports)
+11. [Staff](#11-staff)
+12. [Roster](#12-roster)
+13. [Hospital settings](#13-hospital-settings)
+14. [Notifications](#14-notifications)
+15. [Audit log](#15-audit-log)
+16. [Platform (Super Admin)](#16-platform-super-admin)
+17. [Cache invalidation map](#17-cache-invalidation-map)
+18. [Changelog](#18-changelog)
+
+---
+
+## 1. Conventions
+
+### 1.1 Base URL and headers
+
+| | |
+|---|---|
+| Base URL | `{NEXT_PUBLIC_API_BASE_URL}`, e.g. `http://localhost:8080/api/v1`. Every path below is relative to it. |
+| Auth header | `Authorization: Bearer <accessToken>` on everything except the public auth endpoints. |
+| Body | `Content-Type: application/json; charset=utf-8`. CSV exports respond with `text/csv`. |
+| Interactive docs | Swagger UI at `/swagger-ui.html` and OpenAPI JSON at `/v3/api-docs` (dev and staging only). |
+
+### 1.2 Response envelope
+
+Every JSON response uses one envelope (`types/api.ts`):
+
+```json
+{
+  "success": true,
+  "message": "Hospital onboarded.",
+  "data": { },
+  "timestamp": "2026-12-21T09:14:03.118Z"
+}
+```
+
+- `message` is optional on success. When present, it is a ready-made toast, so show it as is.
+- On failure, `success` is `false`, `message` is the user-facing sentence to show, and `data` is usually absent.
+
+### 1.3 Errors
+
+| Status | Meaning | What the client does |
+|---|---|---|
+| 400 | Validation failed. `message` is `"Check the highlighted fields."` and `data` is `{ "<field>": "<message>" }`. Nested fields use dots and indexes, e.g. `admins[0].email`. A rule broken by a single value (e.g. "Use 2 to 4 letters for the short code.") also comes as 400, with only `message`. | Show `data` messages under the matching inputs. Otherwise show `message`. |
+| 401 | No token, a bad token or an expired token, and failed sign-ins. | Refresh once (§3.2). If that fails, sign out. On `/auth/login`, show `message`. |
+| 403 | Signed in, but not allowed: missing permission, wrong kind of user, or account disabled. | Show `message`, e.g. "Your role can’t record payments. Ask your hospital admin for access." |
+| 404 | The record does not exist, or it belongs to another hospital. These two cases are deliberately indistinguishable. | Show the screen's "not found" empty state. |
+| 405 | Wrong HTTP method. | This is a client bug. |
+| 409 | A business-rule or state conflict, e.g. "This bill is already paid." Also returned when two people edit the same record at once: "Someone else just changed this. Refresh and try again." | Show `message`. On the concurrent-edit message, refetch. |
+| 500 | "Something went wrong on our side. Try again in a moment." | Show it. The details are in the server log. |
+
+Every message is written for the end user, in sentence case, with curly apostrophes (’). Show it verbatim. Don't build your own text from status codes.
+
+### 1.4 Lists and paging
+
+List endpoints take `?page=0&size=20` (page is zero-based; size is clamped to 1–100) and return:
+
+```json
+{
+  "content": [ ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 134,
+  "totalPages": 7,
+  "last": false
+}
+```
+
+The server applies each list's default order, so the client sends no `sort` parameter. Short reference lists (roles, consultation types, a drug picker) return a plain array, and each endpoint says which it returns.
+
+**Search** (`q`) is case-insensitive and matches "contains". Spaces are ignored when matching phone numbers and IDs. `%` and `_` are treated as ordinary characters.
+
+**Tabs with counts.** Where a screen shows tab counts (e.g. "Queue (4)"), the list endpoint takes a `view` parameter, and a separate `/counts` endpoint returns every tab's count in a single call.
+
+### 1.5 Values
+
+| Kind | Format |
+|---|---|
+| Instant (`*At`) | ISO-8601 UTC string, e.g. `"2026-12-21T09:14:03Z"`. |
+| Date (`dob`, `expiry`, `employedAt`, roster days) | `"YYYY-MM-DD"`. |
+| "Today", "this week", "this month" | Worked out by the server in the hospital's timezone (`Africa/Lagos`, UTC+1). Weeks start on Monday. |
+| Money | Whole Naira as integers (`2000` means ₦2,000). There are no kobo and no floats. The client formats with `toLocaleString("en-NG")`. |
+| Enums | Sent and received as the **display label** in `domain.ts`, e.g. `"Pending payment"`, `"Partially Paid"`, `"Bank transfer"`, `"Counter / Reception"`. Query-string filters use the same labels, URL-encoded. |
+| Missing values | Fields with no value are **left out** of responses (so an optional `?` field in TypeScript simply isn't there). Fields typed `T \| null` in `domain.ts` (e.g. `lastSignIn`, `FieldChange.from`, `Bill.refund`) are always present and may be `null`. |
+| Images and files | Sent inline as data URLs (`data:image/png;base64,…`) or `https://` URLs. Limits: photos and logos 2 MB, lab result files 5 MB. |
+
+### 1.6 IDs
+
+The server issues every ID. A client never sends one when creating a record.
+
+| Record | Format | Example |
+|---|---|---|
+| Hospital | `H-` + 3 digits | `H-001` |
+| Super Admin | `SA-` + 3 digits | `SA-001` |
+| Staff | `{CODE}-ST` + 3 digits, counted per hospital | `HSH-ST001` |
+| Patient | `{CODE}-` + 6 digits, counted per hospital | `HSH-000042` |
+| Consultation · Rx task · Lab task | `CN-` · `RX-` · `LB-` + 5 digits | `CN-00057` |
+| Bill · Transaction | `BL-` · `TX-` + 5 digits | `BL-00057` |
+| Role | `{hospitalId}-{slug}` for default roles, `{hospitalId}-R` + 3 digits for custom ones | `H-001-doctor` |
+| Platform role | `PR-` + 2 digits | `PR-01` |
+| Drug | `DR-` + 5 digits | `DR-00012` |
+| Consult type · Lab test | A lower-case code, unique within the hospital | `general` · `fbc` |
+| Notification · Audit | `NT-` · `AU-` + 6 digits | `AU-000981` |
+
+Treat IDs as opaque strings. Don't parse them.
+
+### 1.7 Permissions
+
+A hospital staff member's `perms` (on `/auth/me`) gives a level per module:
+
+| Level | Meaning |
+|---|---|
+| 0 | No access. Hide the module. |
+| 1 | View. |
+| 2 | Create and edit. |
+| 3 | Full: approve, delete, configure. |
+
+The modules are `patients`, `consultation`, `pharmacy`, `laboratory`, `finance`, `staff`, `roster` and `settings`. Each endpoint below lists the level it needs as `module ≥ n`. The UI should hide or disable what the level doesn't allow. The server checks again regardless, and refuses with 403 "Your role can’t {action}. Ask your hospital admin for access."
+
+Super Admins have `perms` per area (`dashboard`, `hospitals`, `patients`, `finance`, `settings`), at the same levels. When a Super Admin lacks the level, the refusal reads "Your role can’t {action}. Ask a Super Admin for access." A hospital staff member calling `/platform/*` gets 403 "Only T-Medical admins can do this." A Super Admin calling a hospital endpoint gets 403 "Only hospital staff can do this."
+
+**Tenancy:** hospital endpoints take the hospital from the access token, never from the URL or body. A record from another hospital returns 404.
+
+### 1.8 Who did it
+
+Whenever a record says who acted (`by`, `createdBy`, `recordedBy`, `requestedBy`, `decidedBy`), the server sets it from the access token as an `ActorRef`. The client never sends it.
+
+### 1.9 Writes return the result
+
+Every create and update returns the full updated resource, with the same shape as its GET, including derived fields such as `totals`, `status` and `stockStatus`. So the client can update its cache from the response. §17 lists what else to refetch.
+
+### 1.10 Audit and email are automatic
+
+Every state change writes an audit entry in the same database transaction. Invites, password links and notification emails are queued in that transaction too, and only go out once it commits, so a failed request sends nothing. The client never calls an "audit" or "send email" endpoint.
+
+---
+
+## 2. Shared shapes
+
+Responses reuse these shapes. They are written in TypeScript to line up with `domain.ts`.
+
+```ts
+type ActorRef = { id: string; name: string; role: string };
+type FieldChange = { field: string; from: unknown | null; to: unknown | null };
+
+/** Patient summary on rows that show a patient (bills, queue, tasks). */
+type PatientRef = {
+  id: string; name: string; sex: string; dob: string; age: number;
+  phone: string; photo?: string; allergies: string[];
+};
+
+/** Staff summary (doctor on a consultation, people on the roster). */
+type StaffRef = { id: string; name: string; title: string; photo?: string };
+
+/** Derived bill money, always computed by the server (business-rules.md §4). */
+type BillTotals = {
+  total: number;     // sum of line amounts
+  paid: number;      // successful payments
+  refunded: number;  // successful refunds
+  net: number;       // paid - refunded
+  balance: number;   // max(0, total - net); 0 when cancelled
+  credit: number;    // max(0, net - total): overpaid
+  status: BillStatus;
+};
+
+type Page<T> = {
+  content: T[]; page: number; size: number;
+  totalElements: number; totalPages: number; last: boolean;
+};
+```
+
+---
+
+## 3. Auth
+
+**Built.** Every endpoint in this section is live.
+
+### 3.1 `POST /auth/login` · public · Built
+
+```json
+{ "email": "tunde@hsh.ng", "password": "••••••••" }
+```
+
+**200**
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9…",
+  "refreshToken": "8f0c…e1.Qm9v…",
+  "me": { "kind": "staff", "id": "HSH-ST001" }
+}
+```
+
+`me` has the same shape as `GET /auth/me` (§3.4), so the app can render straight away.
+
+| Status | Message |
+|---|---|
+| 400 | `data.email` "Enter a valid email address." · `data.password` "Enter your password." |
+| 401 | "That email or password isn’t right." (also returned for Invited accounts that have no password yet) |
+| 403 | "Your account is disabled. Ask your admin for help." (account Disabled, or staff Suspended) |
+| 403 | "Your hospital’s T-Medical workspace isn’t active. Contact T-Medical support." (staff of a Pending or Suspended hospital) |
+
+Side effects: sets `lastSignIn` and writes the audit entry "Signed in".
+
+### 3.2 `POST /auth/refresh` · public · Built
+
+```json
+{ "refreshToken": "8f0c…e1.Qm9v…" }
+```
+
+**200**: `{ "accessToken": "…", "refreshToken": "…" }`
+
+- The access token lasts **15 minutes**. The refresh token lasts **7 days** and can be used **only once**: each refresh returns a new pair, and the client must store the new refresh token.
+- If an already-used refresh token is presented again, the server treats it as theft and ends that session. The response is 401.
+- If two tabs refresh at the same moment, one succeeds and the other gets 401. Share a single in-flight refresh across tabs (for example a promise in the Axios interceptor, plus `BroadcastChannel` to pass the new pair).
+- 401 "Your session has ended. Sign in again." covers an expired, reused or revoked token, and an account that was disabled.
+
+### 3.3 `POST /auth/logout` · signed in · Built
+
+No body. **200**, with `data` absent. Ends the current session, so its refresh token stops working, and writes the audit entry "Signed out". The access token keeps working until it expires (at most 15 minutes), so the client should delete it.
+
+### 3.4 `GET /auth/me` · signed in · Built
+
+**Staff (200)**
+
+```json
+{
+  "kind": "staff",
+  "id": "HSH-ST001",
+  "hospitalId": "H-001",
+  "name": "Tunde Bakare",
+  "title": "Hospital Administrator",
+  "roleId": "H-001-admin",
+  "role": "Global Admin",
+  "perms": { "patients": 3, "consultation": 3, "pharmacy": 3, "laboratory": 3, "finance": 3, "staff": 3, "roster": 3, "settings": 3 },
+  "departments": ["Administration"],
+  "sex": "Male",
+  "licence": "",
+  "email": "tunde@hsh.ng",
+  "phone": "+234 803 000 0000",
+  "employedAt": "2026-12-20",
+  "status": "Active",
+  "account": { "status": "Active", "lastSignIn": "2026-12-21T08:02:11Z" },
+  "hospital": { "name": "Harmony Specialist Hospital", "code": "HSH", "logo": "data:image/png;base64,…" }
+}
+```
+
+`dob`, `address`, `photo` and `nok` appear only when set.
+
+**Super Admin (200)**
+
+```json
+{
+  "kind": "super",
+  "id": "SA-001",
+  "name": "Local Admin",
+  "email": "admin@tmedical.ng",
+  "phone": "",
+  "roleId": "PR-01",
+  "role": "Super Admin",
+  "perms": { "dashboard": 3, "hospitals": 3, "patients": 3, "finance": 3, "settings": 3 },
+  "status": "Active",
+  "lastSignIn": "2026-12-21T08:00:00Z",
+  "createdAt": "2026-12-19T10:00:00Z"
+}
+```
+
+Call this on load and after any change to your own role. `perms` always reflects the current role, because the server reloads it on every request.
+
+### 3.5 `POST /auth/accept-invite` · public · Built
+
+### 3.6 `POST /auth/reset-password` · public · Built
+
+Both take the same body:
+
+```json
+{ "token": "<from the email link>", "password": "at-least-8-chars" }
+```
+
+The email links are `{FRONTEND_URL}/accept-invite?token=…` and `{FRONTEND_URL}/reset-password?token=…`. Read `token` from the query string.
+
+**200**, with `data` absent. Accepting an invite moves the account from Invited to Active. Either action ends every other session for that account. The user then signs in with the new password.
+
+| Status | Message |
+|---|---|
+| 400 | `data.password` "Use at least 8 characters." · `data.token` "This link is incomplete." |
+| 400 | "Use a shorter password (72 characters at most)." |
+| 400 | "This link has expired or was already used. Ask for a new one." |
+
+Invite links last 7 days and reset links last 1 hour. Each link works once, and sending a new link cancels older ones.
+
+### 3.7 `POST /auth/forgot-password` · public · Built
+
+`{ "email": "…" }` → **always 200**, whether or not the account exists. Show "If that email has an account, we’ve sent a link." An Invited account gets its invite again instead of a reset link.
+
+---
+
+## 4. Dashboard
+
+### 4.1 `GET /dashboard` · staff · Planned
+
+This is the hospital home screen (story HA-01). It returns only the parts the caller's role can see, so the client renders whatever comes back.
+
+**200**
+
+```json
+{
+  "greetingName": "Tunde",
+  "hospitalName": "Harmony Specialist Hospital",
+  "tiles": [
+    { "key": "registered",  "label": "Patients registered today", "value": 6,  "sub": "2 awaiting fee payment", "href": "/patients" },
+    { "key": "queue",       "label": "In the queue",              "value": 4,  "sub": "3 for you or any doctor", "href": "/consultation" },
+    { "key": "seen",        "label": "Seen today",                "value": 11, "sub": "1 in progress now", "href": "/consultation" },
+    { "key": "dispense",    "label": "Ready to dispense",         "value": 2,  "sub": "1 awaiting payment", "href": "/pharmacy" },
+    { "key": "lab",         "label": "Lab work to do",            "value": 3,  "sub": "2 awaiting payment", "href": "/laboratory" },
+    { "key": "collected",   "label": "Collected today",           "value": 184500, "money": true, "sub": "23 payments", "href": "/finance" }
+  ],
+  "queue": [
+    { "id": "CN-00057", "patient": { "id": "HSH-000042", "name": "Amaka Obi", "sex": "Female", "dob": "1990-04-02", "age": 36, "phone": "0803…", "allergies": [] },
+      "doctor": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" },
+      "type": { "id": "general", "name": "General" },
+      "status": "Waiting", "queuedAt": "2026-12-21T08:41:00Z" }
+  ],
+  "attention": [
+    { "tone": "violet",  "text": "Pharmacy asks to swap Amoxicillin for Azithromycin (Amaka Obi)", "link": { "type": "pharmacyTask", "id": "RX-00012" } },
+    { "tone": "success", "text": "Results ready for Amaka Obi", "link": { "type": "labTask", "id": "LB-00009" } },
+    { "tone": "warning", "text": "3 drugs low, out of stock or expired", "link": { "type": "inventory" } },
+    { "tone": "danger",  "text": "Refund of ₦5,000 on BL-00031 needs approval", "link": { "type": "bill", "id": "BL-00031" } },
+    { "tone": "warning", "text": "4 bills from today still to be paid", "link": { "type": "transactions" } }
+  ],
+  "recentActivity": [
+    { "id": "AU-000981", "at": "2026-12-21T09:02:00Z", "action": "Payment recorded", "entity": "Bill", "entityId": "BL-00057",
+      "by": { "id": "HSH-ST002", "name": "Ngozi Eze", "role": "Receptionist" }, "patient": { "id": "HSH-000042", "name": "Amaka Obi" } }
+  ],
+  "onDuty": {
+    "count": 7,
+    "bands": [
+      { "band": "M", "label": "Morning", "people": [ { "staff": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" }, "start": "08:00", "end": "16:00", "label": "08:00–16:00" } ] }
+    ]
+  }
+}
+```
+
+The server includes each part only when the caller's permissions allow it:
+
+| Part | Included when |
+|---|---|
+| Tile `registered` | patients ≥ 1 |
+| Tiles `queue` and `seen`, plus `queue` | consultation ≥ 1 (doctors see only their own patients and unassigned ones) |
+| Tile `dispense` | pharmacy ≥ 1 |
+| Tile `lab` | laboratory ≥ 1 |
+| Tile `collected` | finance ≥ 1 |
+| `attention` | Substitution requests and results ready (consultation ≥ 3, the doctor's own) · stock alerts (pharmacy ≥ 1) · refunds to approve (finance ≥ 3) · today's unpaid bills (finance ≥ 2). At most 8 items. |
+| `recentActivity` | Always. The last 8 audit entries for the hospital, excluding "Bill created" and "Viewed …". |
+| `onDuty` | Always. Today's roster, grouped by shift band. |
+
+`queue` holds at most 6 rows: consultations "In progress" first, then "Waiting" from the longest wait.
+
+**`link.type`** is one of `patient`, `consultation`, `pharmacyTask`, `labTask`, `bill`, `inventory`, `transactions`, `roster` or `staff`. The client maps it to a route. The server never sends hash URLs.
+
+---
+
+## 5. Patients
+
+Patient shape (`Patient` in `domain.ts`), plus derived fields:
+
+```json
+{
+  "id": "HSH-000042",
+  "hospitalId": "H-001",
+  "status": "Active",
+  "name": "Amaka Obi",
+  "sex": "Female",
+  "dob": "1990-04-02",
+  "age": 36,
+  "phone": "0803 123 4567",
+  "email": "amaka@example.com",
+  "address": "12 Allen Avenue, Ikeja",
+  "nok": { "name": "Chidi Obi", "relationship": "Spouse", "phone": "0802…", "email": "", "address": "" },
+  "blood": "O+",
+  "genotype": "AA",
+  "allergies": ["Penicillin"],
+  "conditions": [],
+  "medications": [],
+  "hmo": { "provider": "AXA Mansard", "number": "AXA-55102" },
+  "photo": "data:image/jpeg;base64,…",
+  "credit": 0,
+  "createdAt": "2026-12-20T10:00:00Z",
+  "createdBy": { "id": "HSH-ST002", "name": "Ngozi Eze", "role": "Receptionist" },
+  "registeredAt": "2026-12-20T10:03:00Z",
+  "registrationBillId": "BL-00040",
+  "lastVisitAt": "2026-12-21T09:30:00Z"
+}
+```
+
+- `nok` and `hmo` are `null` when none is recorded. `allergies`, `conditions` and `medications` are always arrays, possibly empty.
+- `registeredAt` is set once the registration fee is fully paid, which also moves the status from "Pending payment" to "Active".
+- `lastVisitAt` is the most recent completed consultation. It is absent if there has been none.
+- `credit` is money held for the patient after a cancelled lab test (§8.6).
+- `suspendedReason` is present only while the status is "Suspended".
+
+### 5.1 `GET /patients` · patients ≥ 1 · Built
+
+Query: `q` (name, patient ID or phone), `status` (`Active` | `Pending payment` | `Suspended`), `sex` (`Female` | `Male`), `page`, `size`.
+
+**200** `Page<PatientRow>`, newest registration first.
+
+```ts
+type PatientRow = Pick<Patient, "id" | "name" | "sex" | "dob" | "phone" | "photo" | "status" | "registrationBillId">
+  & { age: number; hmo: Hmo | null; lastVisitAt?: string; allergies: string[]; registrationBalance: number };
+```
+
+`registrationBalance` is what is still owed on the registration bill, so the "Take fee" button knows the amount without another request.
+
+### 5.2 `POST /patients` · patients ≥ 2 · Built
+
+This is the register-patient dialog (RC-01). Its steps are Personal → Medical → Insurance and next of kin. The client sends everything in one request at the end.
+
+```json
+{
+  "name": "Amaka Obi",
+  "sex": "Female",
+  "dob": "1990-04-02",
+  "phone": "0803 123 4567",
+  "email": "amaka@example.com",
+  "address": "12 Allen Avenue, Ikeja",
+  "photo": "data:image/jpeg;base64,…",
+  "blood": "O+",
+  "genotype": "AA",
+  "allergies": ["Penicillin"],
+  "conditions": [],
+  "medications": [],
+  "hmo": { "provider": "AXA Mansard", "number": "AXA-55102" },
+  "nok": { "name": "Chidi Obi", "relationship": "Spouse", "phone": "0802…" }
+}
+```
+
+The required fields are `name`, `sex`, `dob` and `phone`. Everything else is optional. Send `hmo: null` for a self-pay patient.
+
+**201** `{ "patient": Patient, "bill": Bill }`. The patient comes back with status "Pending payment", and `bill` is the registration bill (§9) carrying the hospital's current registration fee. The client then opens the payment dialog on `bill.id`.
+
+| Status | Message |
+|---|---|
+| 400 | `data.name` "Enter the patient’s name." · `data.sex` "Choose sex." · `data.dob` "Enter a date of birth in the past." · `data.phone` "Enter a phone number." (also when it has fewer than 7 digits) · `data.email` "Check the email address." · `data.photo` "Use a photo under 2 MB." or "Use a JPG or PNG photo." (it must be a `data:image/…` URL) · `data["nok.phone"]`, `data["hmo.number"]` and similar when a nested field is missing |
+| 409 | "A patient with this phone number and name is already registered (HSH-000042)." |
+
+Duplicates are matched on the phone number's digits (spaces and dashes ignored) and the name (case ignored), within the hospital. The patient ID is counted per hospital: `HSH-000001`, `HSH-000002`, …
+
+If the hospital's registration fee is ₦0, the bill is already "Fully Paid" and the patient comes back "Active".
+
+Audit: "Patient registered" and "Bill created".
+
+### 5.3 `GET /patients/{id}` · patients ≥ 1 · Built
+
+**200** `Patient` (as above) with a `can` object, so the profile screen knows which sections to show:
+
+```json
+{
+  "patient": { },
+  "can": { "edit": true, "suspend": true, "notes": true, "prescriptions": true, "lab": true, "bills": true, "activity": true, "book": true }
+}
+```
+
+| Section | Shown when |
+|---|---|
+| `notes` | consultation ≥ 3 |
+| `prescriptions` | consultation ≥ 3 or pharmacy ≥ 1 |
+| `lab` | consultation ≥ 3 or laboratory ≥ 1 |
+| `bills` | finance ≥ 1 or patients ≥ 2 |
+| `activity` | patients ≥ 3 or finance ≥ 3 |
+| `edit`, `suspend` | patients ≥ 3 |
+| `book` | patients ≥ 2, and the patient is Active |
+
+The section endpoints below apply the same rules, and refuse with 403 when the section isn't allowed.
+
+### 5.4 `PATCH /patients/{id}` · patients ≥ 3 · Built
+
+The edit-patient dialog (RC-05). Send only the fields that changed, using the same fields as §5.2. Send `null` to clear `hmo`, `nok`, `photo`, `blood` or `genotype`.
+
+**200** `Patient`. Audit: "Patient updated", with one `FieldChange` per changed field (nothing is logged when nothing changed). The photo is logged as `{ "field": "Photo", "from": null, "to": "changed" }` or `"removed"`, never the image.
+
+`name`, `sex`, `dob` and `phone` can't be cleared: sending `null` for one returns 400 with the same `data` messages as §5.2. Changing the name or phone can return the same 409 duplicate message as §5.2.
+
+### 5.5 `PUT /patients/{id}/status` · patients ≥ 3 · Built
+
+```json
+{ "status": "Suspended", "reason": "Duplicate record of HSH-000011" }
+```
+
+`status` is `Active` or `Suspended`, and `reason` is required when suspending. A suspended patient can't be booked. Booking one returns 409 "This patient is suspended."
+
+| Status | Message |
+|---|---|
+| 400 | `data.reason` "Give a reason." |
+| 409 | "Finish this patient’s registration payment first." (a "Pending payment" patient can't be activated by hand) |
+
+Reactivating a Suspended patient who never paid the registration fee puts them back to "Pending payment". Asking for the status a patient already has changes nothing and returns **200**.
+
+**200** `Patient`. Audit: "Patient suspended" or "Patient reactivated".
+
+### 5.6 `GET /patients/{id}/history` · patients ≥ 1 · Built
+
+The timeline on the profile, newest first. **200** `HistoryEvent[]` (not paged):
+
+```json
+[
+  { "at": "2026-12-21T09:30:00Z", "kind": "consultation", "title": "Consultation with Dr. Kemi Ade: Uncomplicated malaria",
+    "by": { "id": "HSH-ST004", "name": "Dr. Kemi Ade" }, "ref": { "type": "consultation", "id": "CN-00057" } },
+  { "at": "2026-12-21T10:10:00Z", "kind": "lab-result", "title": "Results: Malaria parasite (MP), Full blood count (FBC)",
+    "ref": { "type": "labTask", "id": "LB-00009" } }
+]
+```
+
+`kind` is `registration` | `consultation` | `prescription` | `dispensing` | `lab-request` | `lab-result`. Events the caller can't see are left out: consultation events need `notes`, prescription and dispensing events need `prescriptions`, and lab events need `lab` (§5.3).
+
+`ref` is a link, not an embedded record. Open it with the matching GET. The registration event links to its bill: `"ref": { "type": "bill", "id": "BL-00040" }`.
+
+**Built so far:** the `registration` event. The other kinds appear as the consultation, pharmacy and lab modules are built. The response shape won't change.
+
+### 5.7 `GET /patients/{id}/consultations` · consultation ≥ 3 · Planned
+
+`Page<ConsultationRow>` (§6.1) for this patient, newest first. This feeds the "Visits" table and the doctor's side history panel.
+
+### 5.8 `GET /patients/{id}/prescriptions` · `prescriptions` section · Planned
+
+`Page<PharmacyTaskRow>` (§7.1).
+
+### 5.9 `GET /patients/{id}/lab-tasks` · `lab` section · Planned
+
+`Page<LabTaskRow>` (§8.1), plus each test's latest result. This gives the profile's results table.
+
+### 5.10 `GET /patients/{id}/bills` · `bills` section · Built
+
+`Page<BillRow>` (§9.1), newest first.
+
+### 5.11 `GET /patients/{id}/activity` · `activity` section · Built
+
+`Page<AuditEntry>` (§15) for this patient, newest first. It includes actions on the patient's bills, such as payments and refunds.
+
+---
+
+## 6. Consultations
+
+Consultation shape (`Consultation` in `domain.ts`), with refs expanded:
+
+```json
+{
+  "id": "CN-00057",
+  "hospitalId": "H-001",
+  "patient": { "id": "HSH-000042", "name": "Amaka Obi", "sex": "Female", "dob": "1990-04-02", "age": 36, "phone": "0803…", "allergies": ["Penicillin"] },
+  "patientId": "HSH-000042",
+  "type": { "id": "general", "name": "General", "fee": 5000 },
+  "typeId": "general",
+  "doctor": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" },
+  "doctorId": "HSH-ST004",
+  "status": "Completed",
+  "bookedAt": "2026-12-21T08:30:00Z",
+  "bookedBy": { "id": "HSH-ST002", "name": "Ngozi Eze", "role": "Receptionist" },
+  "queuedAt": "2026-12-21T08:41:00Z",
+  "startedAt": "2026-12-21T09:05:00Z",
+  "completedAt": "2026-12-21T09:30:00Z",
+  "billId": "BL-00057",
+  "bill": { "total": 5000, "paid": 5000, "refunded": 0, "net": 5000, "balance": 0, "credit": 0, "status": "Fully Paid" },
+  "vitals": { "bp": "120/80", "temp": 37.9, "pulse": 88, "weight": 64 },
+  "complaint": "Fever and headache for 3 days",
+  "history": "…",
+  "exam": "…",
+  "diagnosis": "Uncomplicated malaria",
+  "notes": "…",
+  "followUp": "Return in 3 days if no better",
+  "outcome": ["Pharmacy", "Laboratory"],
+  "pharmacyTaskId": "RX-00012",
+  "labTaskId": "LB-00009",
+  "amendments": [
+    { "at": "2026-12-21T11:00:00Z", "by": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "role": "Doctor" },
+      "changes": [ { "field": "Diagnosis", "from": "Uncomplicated malaria", "to": "Severe malaria" } ] }
+  ],
+  "draft": { "rx": [], "tests": [], "labNote": "", "step": 3, "savedAt": "2026-12-21T09:20:00Z" },
+  "can": { "start": false, "continue": false, "amend": true, "pay": false }
+}
+```
+
+- `doctor` is `null` for "any doctor" bookings until someone starts the consultation. Starting assigns the doctor who started it.
+- The status runs **Awaiting payment → Waiting → In progress → Completed**. The move to Waiting happens on its own, when the bill is fully paid (`queuedAt` is set then).
+- `draft` holds the in-progress prescription and tests from the wizard. It is shown only to the doctor working on the consultation, and only before completion.
+- Clinical fields (`vitals` through `followUp`, `amendments`, `draft`) are left out unless the caller has consultation ≥ 3.
+- `can` reflects the caller's options. `start` means consultation ≥ 3 and the status is Waiting. `continue` means it's your consultation and it's In progress. `amend` means it's Completed and either your own or you have the see-all permission. `pay` means it's Awaiting payment and you have finance ≥ 2.
+
+**Who sees what.** Doctors (consultation 3 without the see-all permission) see their own consultations and unassigned ones. Admins and anyone with patients ≥ 3 see all of them.
+
+### 6.1 `GET /consultations` · consultation ≥ 1 · Planned
+
+Query:
+
+- `view` = `queue` (Waiting and In progress) | `awaiting-payment` | `completed-today` | `all`
+- `doctorId` (or the literal `none`, for unassigned)
+- `q` (patient name or ID)
+- `from`, `to` (dates, for `all`)
+- `page`, `size`
+
+The order follows the view: `queue` puts In progress first, then the longest wait. `awaiting-payment` puts the newest booking first. `completed-today` puts the latest finish first.
+
+**200** `Page<ConsultationRow>`:
+
+```ts
+type ConsultationRow = Pick<Consultation, "id" | "status" | "bookedAt" | "queuedAt" | "startedAt" | "completedAt" | "outcome" | "billId" | "diagnosis">
+  & { patient: PatientRef; doctor: StaffRef | null; type: { id: string; name: string }; balance: number; can: { start: boolean; continue: boolean; pay: boolean } };
+```
+
+`diagnosis` is present only for consultation ≥ 3.
+
+### 6.2 `GET /consultations/counts` · consultation ≥ 1 · Planned
+
+Query: `doctorId` (optional). **200**:
+
+```json
+{ "queue": 4, "awaitingPayment": 2, "completedToday": 11, "resultsReady": [ { "labTaskId": "LB-00009", "patient": { "id": "HSH-000042", "name": "Amaka Obi" } } ] }
+```
+
+`resultsReady` lists lab tasks completed in the last 3 days for the calling doctor's own consultations. It feeds the "Results ready" callout.
+
+### 6.3 `POST /consultations` · consultation ≥ 2 or patients ≥ 2 · Planned
+
+The book-consultation dialog (RC-03).
+
+```json
+{ "patientId": "HSH-000042", "typeId": "general", "doctorId": "HSH-ST004" }
+```
+
+Leave out `doctorId`, or send `null`, for "Any doctor". The dialog's patient search uses `GET /patients?q=&status=Active&size=8`, and its doctor list uses §6.8.
+
+**201** `{ "consultation": Consultation, "bill": Bill }`. The consultation comes back as "Awaiting payment", and `bill` is the consultation bill at the type's current fee. The client opens the payment dialog on `bill.id`.
+
+| Status | Message |
+|---|---|
+| 409 | "Finish this patient’s registration payment first." |
+| 409 | "This patient is suspended." |
+| 409 | "This patient already has an open consultation (CN-00051)." |
+| 400 | "Choose an active consultation type." · "Choose an active doctor." |
+
+### 6.4 `GET /consultations/{id}` · consultation ≥ 1 · Planned
+
+**200** `Consultation`. Opening it does not change anything.
+
+### 6.5 `POST /consultations/{id}/start` · consultation ≥ 3 · Planned
+
+No body. **200** `Consultation` with status "In progress", `startedAt` set and the doctor assigned to the caller.
+
+| Status | Message |
+|---|---|
+| 409 | "This consultation isn’t paid yet, so it can’t start." |
+| 409 | "Dr. Kemi Ade has already started this consultation." |
+| 403 | "This consultation is booked with another doctor." |
+
+### 6.6 `PATCH /consultations/{id}` · consultation ≥ 3 (assigned doctor) · Planned
+
+The wizard's **Save draft**, and **amendments** after completion. The wizard steps are Vitals → Complaint and history → Examination → Diagnosis → Prescription → Lab.
+
+```json
+{
+  "vitals": { "bp": "120/80", "temp": 37.9, "pulse": 88, "weight": 64 },
+  "complaint": "…", "history": "…", "exam": "…", "diagnosis": "…", "notes": "…", "followUp": "…",
+  "draft": { "rx": [ { "drugId": "DR-00012", "qty": 21, "dose": "500 mg", "freq": "Three times daily", "duration": "7 days" } ],
+             "tests": ["mp"], "labNote": "Rule out malaria", "step": 4 }
+}
+```
+
+- **In progress:** this saves the fields and the draft. Only the assigned doctor can do it. **200** `Consultation`.
+- **Completed:** this records an **amendment**. Only the clinical fields (`complaint` through `followUp`, plus `vitals`) may change. `draft` is refused with 400. The server adds an entry to `amendments` with one `FieldChange` per field. Orders can't be amended.
+- Any other status returns 409 "Start the consultation first."
+
+Audit: "Consultation saved" or "Consultation amended".
+
+### 6.7 `POST /consultations/{id}/complete` · consultation ≥ 3 (assigned doctor) · Planned
+
+```json
+{
+  "notes": { "vitals": {}, "complaint": "…", "history": "…", "exam": "…", "diagnosis": "Uncomplicated malaria", "notes": "…", "followUp": "…" },
+  "prescription": [ { "drugId": "DR-00012", "qty": 21, "dose": "500 mg", "freq": "Three times daily", "duration": "7 days" } ],
+  "tests": ["mp", "fbc"],
+  "labNote": "Rule out malaria"
+}
+```
+
+**200** `{ "consultation": Consultation, "pharmacyTask"?: PharmacyTask, "labTask"?: LabTask }`
+
+What the server does, all in one transaction:
+
+1. Saves the notes and sets the status to Completed. `outcome` becomes `["Pharmacy"]`, `["Laboratory"]`, both, or `[]`.
+2. If there is a prescription, creates an RX task and its Pharmacy bill (qty × the drug's current price).
+3. If there are tests, creates an LB task and its Laboratory bill (each test's current price).
+4. Notifies the pharmacy and lab teams, and emails the patient each bill.
+
+| Status | Message |
+|---|---|
+| 400 | "Add a diagnosis or assessment before finishing." |
+| 400 | "Choose a drug for every prescription line." · "Enter a quantity of at least 1." |
+| 409 | "Amoxicillin clashes with the patient’s allergy to Penicillin." (the client also warns about this earlier) |
+| 409 | "This consultation is already completed." |
+
+### 6.8 `GET /consultations/doctors` · consultation ≥ 1 or patients ≥ 2 · Planned
+
+**200** `StaffRef[]`: active staff with consultation 3 in the Consultation department. Used for the booking dialog and the queue's doctor filter.
+
+---
+
+## 7. Pharmacy
+
+Pharmacy task shape (`PharmacyTask`), with refs:
+
+```json
+{
+  "id": "RX-00012",
+  "patient": { },
+  "patientId": "HSH-000042",
+  "consultationId": "CN-00057",
+  "doctor": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" },
+  "doctorId": "HSH-ST004",
+  "status": "Processing",
+  "createdAt": "2026-12-21T09:30:00Z",
+  "completedAt": null,
+  "items": [
+    { "drugId": "DR-00012", "name": "Amoxicillin 500 mg", "dose": "500 mg", "freq": "Three times daily", "duration": "7 days",
+      "qty": 21, "billQty": 21, "dispensed": 0, "stock": 340, "unit": "capsule",
+      "sub": null }
+  ],
+  "dispensings": [ { "at": "…", "by": { }, "lines": [ { "name": "Amoxicillin 500 mg", "qty": 10 } ] } ],
+  "billId": "BL-00058",
+  "bill": { "total": 4200, "paid": 4200, "refunded": 0, "net": 4200, "balance": 0, "credit": 0, "status": "Fully Paid" },
+  "cancelled": null
+}
+```
+
+- `status` is derived (business-rules.md §6): Cancelled, then Completed (everything dispensed), then "Awaiting doctor" (a substitution is pending), then Pending (bill not fully paid), then "Partially Fulfilled" (some dispensed), then Processing (paid and ready).
+- `items[].stock` is the drug's current quantity, which the dispense dialog needs.
+- `sub` is `null`, or a `Substitution` (`{drugId, name, reason, status, by, at, decidedBy?, decidedAt?}`).
+
+`{i}` in the paths below is the item's zero-based index.
+
+### 7.1 `GET /pharmacy/tasks` · pharmacy ≥ 1 · Planned
+
+Query: `view` = `pending` (awaiting payment) | `ready` (Processing or Partially Fulfilled) | `awaiting-doctor` | `completed-today` | `history`, plus `q` (patient or drug name) and paging.
+
+**200** `Page<PharmacyTaskRow>`:
+
+```ts
+type PharmacyTaskRow = Pick<PharmacyTask, "id" | "status" | "createdAt" | "completedAt" | "consultationId" | "billId">
+  & { patient: PatientRef; doctor: StaffRef; drugs: string[]; billTotal: number; billStatus: BillStatus };
+```
+
+### 7.2 `GET /pharmacy/tasks/counts` · pharmacy ≥ 1 · Planned
+
+**200** `{ "pending": 1, "ready": 2, "awaitingDoctor": 0, "completedToday": 5 }`. This also feeds the sidebar badge, which shows `ready`.
+
+### 7.3 `GET /pharmacy/tasks/{id}` · pharmacy ≥ 1, or consultation ≥ 3 for the doctor's own · Planned
+
+**200** `PharmacyTask`.
+
+### 7.4 `PUT /pharmacy/tasks/{id}/items/{i}/bill-quantity` · pharmacy ≥ 2 · Planned
+
+```json
+{ "billQty": 14, "reason": "Patient already has 7 at home" }
+```
+
+This changes how many are billed (story PH-01). The bill line changes with it, and an adjustment entry is added to the bill.
+
+| Status | Message |
+|---|---|
+| 400 | "Give a reason for the change." |
+| 409 | "You can’t bill fewer than already dispensed." · "You can’t bill more than was prescribed." |
+| 409 | "This would put the bill below what’s been paid. Request a refund instead." |
+
+**200** `PharmacyTask`.
+
+### 7.5 `POST /pharmacy/tasks/{id}/items/{i}/substitution` · pharmacy ≥ 2 · Planned
+
+```json
+{ "drugId": "DR-00019", "reason": "Amoxicillin out of stock" }
+```
+
+**200** `PharmacyTask` with the item's `sub.status` set to "Pending". The doctor gets an in-app notification and an email. Until the doctor answers, the task shows "Awaiting doctor".
+
+| Status | Message |
+|---|---|
+| 400 | "Choose a different drug." · "Give a reason." |
+| 409 | "This item already has a substitution waiting for the doctor." |
+
+### 7.6 `POST /pharmacy/tasks/{id}/items/{i}/substitution/decision` · consultation ≥ 3 (the prescribing doctor) · Planned
+
+`{ "approve": true }`. If approved, the item switches to the new drug and the bill line is repriced. Either way the pharmacist is notified. **200** `PharmacyTask`.
+
+409 "There’s no substitution waiting on this item."
+
+### 7.7 `POST /pharmacy/tasks/{id}/dispense` · pharmacy ≥ 2 · Planned
+
+```json
+{ "quantities": { "0": 10, "1": 6 } }
+```
+
+The keys are item indexes. A partial dispense is allowed (story PH-01). Stock goes down in the same transaction.
+
+| Status | Message |
+|---|---|
+| 409 | "Drugs can only be dispensed after the bill is fully paid." |
+| 409 | "Wait for the doctor to answer the substitution request." |
+| 409 | "Only 11 of Amoxicillin 500 mg left to dispense." |
+| 409 | "Only 4 capsule of Amoxicillin 500 mg in stock." |
+| 400 | "Enter a quantity to dispense." |
+
+**200** `PharmacyTask`. Audit: "Drugs dispensed".
+
+### 7.8 `POST /pharmacy/tasks/{id}/cancel` · pharmacy ≥ 2 · Planned
+
+`{ "reason": "Patient declined" }`. **200** `PharmacyTask`. If the bill was paid, the response hints that a refund is needed: `"message": "Cancelled. Request a refund for the ₦4,200 paid."`
+
+409 "Some drugs were already dispensed."
+
+### 7.9 `GET /pharmacy/drugs` · pharmacy ≥ 1, or consultation ≥ 3 for the prescription picker · Planned
+
+Query: `q` (name), `category`, `stock` (`In stock` | `Low stock` | `Out of stock` | `Expiring soon` | `Expired`), paging. Pass `size=100&inStock=true` for the doctor's picker.
+
+**200** `Page<Drug & { stockStatus: StockStatus }>`, sorted by name.
+
+`stockStatus` follows business-rules.md §6: expired first, then out of stock (qty 0), then low stock (qty ≤ reorder), then expiring soon (≤ 90 days), otherwise in stock.
+
+### 7.10 `GET /pharmacy/drugs/summary` · pharmacy ≥ 1 · Planned
+
+**200** `{ "total": 84, "lowStock": 3, "outOfStock": 1, "expiringSoon": 2, "expired": 0, "categories": ["Antibiotics", "Analgesics"] }`. This feeds the inventory header chips and the category filter.
+
+### 7.11 `POST /pharmacy/drugs` · `PUT /pharmacy/drugs/{id}` · pharmacy ≥ 3 · Planned
+
+```json
+{ "name": "Amoxicillin 500 mg", "category": "Antibiotics", "unit": "capsule", "price": 200, "qty": 500, "reorder": 50, "expiry": "2027-11-30" }
+```
+
+`qty` is accepted only on create. To change stock later, use restock (§7.12), which keeps an audit trail.
+
+400 field messages: "Enter the drug name." · "Enter a price of at least 1." · "Reorder level can’t be negative." · "Enter the expiry date."
+
+409 "A drug called Amoxicillin 500 mg already exists."
+
+**201/200** `Drug & { stockStatus }`.
+
+### 7.12 `POST /pharmacy/drugs/{id}/restock` · pharmacy ≥ 3 · Planned
+
+The receive-stock dialog (story PH-03).
+
+```json
+{ "qty": 200, "expiry": "2028-01-31", "batch": "AMX-2412-B" }
+```
+
+`qty` (≥ 1) and `expiry` are required. `batch` is optional. The drug's `expiry` becomes the new batch's date. **200** `Drug & { stockStatus }`. Audit: "Stock received", with Quantity before and after, and the batch.
+
+---
+
+## 8. Laboratory
+
+Lab task shape (`LabTask`), with refs:
+
+```json
+{
+  "id": "LB-00009",
+  "patient": { },
+  "patientId": "HSH-000042",
+  "consultationId": "CN-00057",
+  "doctor": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" },
+  "status": "Processing",
+  "createdAt": "2026-12-21T09:30:00Z",
+  "paidAt": "2026-12-21T09:40:00Z",
+  "startedAt": "2026-12-21T09:45:00Z",
+  "startedBy": { },
+  "clinicalNote": "Rule out malaria",
+  "tests": [
+    { "testId": "mp", "name": "Malaria Parasite", "price": 2000, "unit": "", "range": "Not seen", "status": "Done",
+      "result": { "value": "Seen (++)", "flag": "Abnormal", "comment": "", "file": null, "by": { }, "at": "…" },
+      "previous": [] }
+  ],
+  "billId": "BL-00059",
+  "bill": { "total": 4500, "paid": 4500, "refunded": 0, "net": 4500, "balance": 0, "credit": 0, "status": "Fully Paid" }
+}
+```
+
+- `status` runs Pending → Processing → Completed, or ends as Cancelled. The list shows **"Ready to start"** for a task that is Pending but already has `paidAt`.
+- `result.file` is `{ name, size, url }`. The server stores the file and returns a short-lived URL for it.
+
+### 8.1 `GET /lab/tasks` · laboratory ≥ 1 · Planned
+
+Query: `view` = `pending` | `processing` | `completed-today` | `history` (as in story LB-01), plus `q` (patient or test name) and paging. In `pending`, paid tasks come first, then the oldest.
+
+**200** `Page<LabTaskRow>`:
+
+```ts
+type LabTaskRow = Pick<LabTask, "id" | "status" | "createdAt" | "paidAt" | "completedAt" | "consultationId" | "billId">
+  & { patient: PatientRef; doctor: StaffRef; tests: string[]; billTotal: number; billStatus: BillStatus; readyToStart: boolean };
+```
+
+### 8.2 `GET /lab/tasks/counts` · laboratory ≥ 1 · Planned
+
+**200** `{ "pending": 3, "processing": 1, "completedToday": 4, "history": 120 }`. The sidebar badge shows paid pending tasks plus processing ones.
+
+### 8.3 `GET /lab/tasks/{id}` · laboratory ≥ 1, or consultation ≥ 3 for the doctor's own · Planned
+
+**200** `LabTask`.
+
+### 8.4 `POST /lab/tasks/{id}/start` · laboratory ≥ 2 · Planned
+
+No body. **200** `LabTask` (Processing).
+
+409 "Investigations can’t start until the bill is fully paid." · "This request is already being processed."
+
+### 8.5 `PUT /lab/tasks/{id}/tests/{i}/result` · laboratory ≥ 2 · Planned
+
+```json
+{
+  "value": "Seen (++)",
+  "flag": "Abnormal",
+  "comment": "Repeat in 48h",
+  "file": { "name": "mp-slide.jpg", "dataUrl": "data:image/jpeg;base64,…" },
+  "reason": "Wrong sample keyed in"
+}
+```
+
+- `flag` is one of `Normal` | `High` | `Low` | `Abnormal` | `Critical`.
+- `file` is optional, at most 5 MB, and may be an image or a PDF. Send `"file": null` to remove one.
+- `reason` is **required when replacing** a result that is already recorded. The old result moves to `previous[]`, along with `replacedAt`, `replacedBy` and `reason`.
+
+| Status | Message |
+|---|---|
+| 409 | "Start processing first." |
+| 400 | "Enter a result." · "Give a reason for changing a recorded result." · "Use a file under 5 MB." |
+| 409 | "This test was cancelled." |
+
+**200** `LabTask`. A "Critical" flag also notifies the doctor straight away.
+
+### 8.6 `POST /lab/tasks/{id}/tests/{i}/cancel` · laboratory ≥ 2 · Planned
+
+This is "can’t do test" (story LB-02).
+
+```json
+{ "reason": "Reagent out of stock", "resolution": "refund" }
+```
+
+`resolution` is `refund` or `credit`, and only matters when the bill has been paid:
+
+- `refund` raises a refund request for the test's price, which finance then approves (§9.6).
+- `credit` adds the price to the patient's `credit` straight away.
+
+Either way, the test's bill line is zeroed and noted as an adjustment. **200** `LabTask`.
+
+409 "This test already has a result."
+
+### 8.7 `POST /lab/tasks/{id}/complete` · laboratory ≥ 2 · Planned
+
+No body. **200** `LabTask` (Completed). The doctor gets an in-app notification and an email: "Results ready for Amaka Obi".
+
+409 "Record a result for every test, or cancel the ones you can’t do."
+
+---
+
+## 9. Bills, payments and refunds
+
+Bill shape (`Bill` + totals + transactions):
+
+```json
+{
+  "id": "BL-00057",
+  "hospitalId": "H-001",
+  "patient": { "id": "HSH-000042", "name": "Amaka Obi", "photo": "…" },
+  "patientId": "HSH-000042",
+  "service": "Consultation",
+  "ref": { "type": "consultation", "id": "CN-00057" },
+  "lines": [ { "desc": "General consultation", "qty": 1, "unit": 5000, "amount": 5000 } ],
+  "createdAt": "2026-12-21T08:30:00Z",
+  "createdBy": { },
+  "adjustments": [ { "at": "…", "by": { }, "line": "Amoxicillin 500 mg", "from": 4200, "to": 2800, "reason": "…" } ],
+  "cancelled": null,
+  "refund": null,
+  "totals": { "total": 5000, "paid": 5000, "refunded": 0, "net": 5000, "balance": 0, "credit": 0, "status": "Fully Paid" },
+  "partialAllowed": false,
+  "transactions": [ ],
+  "can": { "pay": false, "payOffline": true, "requestRefund": true, "decideRefund": false, "cancel": false }
+}
+```
+
+- `refund` is `null`, or `{ amount, reason, status: "Requested" | "Approved" | "Rejected", requestedBy, at, decidedBy?, decidedAt?, note? }`.
+- `cancelled` is `null`, or `{ by, at, reason }`.
+- `totals.status` is derived: Cancelled, then Refunded (net 0 after refunds), then "Fully Paid", then "Partially Paid", then Failed (only failed attempts), otherwise Unpaid.
+- `partialAllowed` is `true` only for Pharmacy and Laboratory bills. Registration and Consultation bills must be paid in full.
+- Lines from cancelled lab tests or reduced quantities appear with `amount: 0` (the UI strikes them through).
+
+Transaction shape (`Transaction`):
+
+```json
+{
+  "id": "TX-00102",
+  "billId": "BL-00057",
+  "hospitalId": "H-001",
+  "patientId": "HSH-000042",
+  "patientName": "Amaka Obi",
+  "service": "Consultation",
+  "type": "Payment",
+  "amount": 5000,
+  "method": "Bank transfer",
+  "reference": "FBN-77281",
+  "status": "Successful",
+  "at": "2026-12-21T08:40:00Z",
+  "recordedBy": { "id": "HSH-ST002", "name": "Ngozi Eze", "role": "Receptionist" }
+}
+```
+
+`amount` is always positive; `type` says whether it is a payment or a refund. `platformFee` appears only on Super Admin endpoints (§16.6).
+
+### 9.1 `GET /bills` · finance ≥ 1 · Built
+
+Query: `q` (bill ID, patient name or patient ID), `service`, `status` (any `BillStatus`, or `Refund requested`), `from`, `to` (by `createdAt`), paging. Newest first.
+
+`from` and `to` are calendar days (`2026-12-01`) in the hospital's timezone, and both are included. URL-encode values with spaces: `status=Fully%20Paid`. An unknown status returns 400 "Choose a bill status from the list."; `to` before `from` returns 400 "The end date is before the start date."
+
+**200** `Page<BillRow>`:
+
+```ts
+type BillRow = Pick<Bill, "id" | "service" | "createdAt" | "patientId"> & { patient: { id: string; name: string; photo?: string }; totals: BillTotals; refundStatus?: "Requested" | "Approved" | "Rejected" };
+```
+
+### 9.2 `GET /bills/export` · finance ≥ 1 · Built
+
+This takes the same filters as §9.1, without paging, and returns `text/csv` (UTF-8 with a byte-order mark, so Excel shows ₦ and names correctly) with `Content-Disposition: attachment; filename="bills-2026-12-01-to-2026-12-21.csv"`. Without dates the file is `bills.csv`. The columns are, in order: Bill reference, Patient, Patient ID, Service, Amount billed, Amount paid (net of refunds), Balance, Status, Date created (`2026-12-21 09:30`, hospital time).
+
+An export holds up to 10,000 rows. More than that returns 400 "Narrow the dates: an export can hold up to 10,000 rows." Download it with a normal `fetch` carrying the `Authorization` header, then save the blob.
+
+### 9.3 `GET /bills/{id}` · finance ≥ 1, patients ≥ 2, pharmacy ≥ 1 or laboratory ≥ 1 · Built
+
+**200** `Bill` (above), with `transactions` newest first.
+
+### 9.4 `POST /bills/{id}/payments` · finance ≥ 2 · Built
+
+This records an **offline** payment: Cash, Bank transfer or POS (story RC-02).
+
+```json
+{ "amount": 5000, "method": "Bank transfer", "reference": "FBN-77281" }
+```
+
+`reference` is required for Bank transfer and POS.
+
+| Status | Message |
+|---|---|
+| 400 | `data.amount` "Enter the amount received." · `data.reference` "Add the reference so Finance can match this payment." · `data.method` "Choose how the patient paid." |
+| 409 | "This bill was cancelled." · "This bill is already paid." |
+| 409 | "That’s more than the ₦3,000 still owed." |
+| 409 | "Consultation bills must be paid in full." |
+| 400 | "Online payments are only recorded after the provider confirms them." (`method: "Online"` is refused here) |
+
+**200** `{ "bill": Bill, "transaction": Transaction, "receipt": Receipt }`.
+
+When the bill becomes fully paid, the server moves things on by itself, in the same transaction: a Pending-payment patient becomes Active, an Awaiting-payment consultation becomes Waiting, a pharmacy task becomes ready, and a lab task gets `paidAt`. If the patient has an email address, they also get an emailed receipt for every payment.
+
+**Built so far:** the patient step. The consultation, pharmacy and lab steps arrive with those modules.
+
+The `message` on success is "Payment recorded." Two cashiers paying the same bill at once can't both take the last balance: the second gets the 409 for whatever is left.
+
+```ts
+type Receipt = {
+  hospital: { name: string; address: string; phone: string; logo?: string };
+  transactionId: string; billId: string; at: string;
+  patient: { id: string; name: string };
+  service: BillService; lines: BillLine[]; amount: number; method: PaymentMethod; reference: string;
+  balanceAfter: number; recordedBy: { name: string };
+};
+```
+
+### 9.5 Online payments (Paystack) · any staff who can open the bill · Built
+
+The flow is **initialize → Paystack popup → verify**. The server is the only party that decides whether a payment happened.
+
+**a) `POST /payments/online/initialize`**
+
+```json
+{ "billId": "BL-00057", "amount": 5000, "email": "amaka@example.com" }
+```
+
+**200**
+
+```json
+{ "reference": "TMP-BL-00057-8f3a2c", "accessCode": "0peioxfhpn", "publicKey": "pk_test_…", "amount": 5000, "email": "amaka@example.com",
+  "label": "Consultation bill BL-00057", "merchant": "Harmony Specialist Hospital" }
+```
+
+The same amount rules apply as in §9.4, with the same 409 messages. `email` is optional and falls back to the patient's email on file, or to a T-Medical payments address when there is none. Open the Paystack inline popup with `accessCode`, `publicKey` and `reference`. The amount goes to Paystack in kobo, and the server does that conversion.
+
+| Status | Message |
+|---|---|
+| 404 | "Bill not found." |
+| 503 | "Online payments aren’t set up yet." (no Paystack keys on this server; hide the Online option) |
+| 502 | "We couldn’t reach Paystack. Try again in a moment." |
+
+**b) `POST /payments/online/verify`**
+
+```json
+{ "reference": "TMP-BL-00057-8f3a2c" }
+```
+
+The server asks Paystack to verify the reference and checks that the amount, currency and status match what initialize created. Only then does it record the payment.
+
+**200** `{ "bill": Bill, "transaction": Transaction, "receipt": Receipt }`, message "Payment received.". Calling it again for the same reference returns the same result and asks Paystack nothing, so it is safe to retry. The transaction's `recordedBy.name` is "Online (verified)".
+
+If the bill was paid some other way while the popup was open, the online payment is still recorded (the money was taken), and the bill shows it as `totals.credit` for Finance to refund.
+
+| Status | Message |
+|---|---|
+| 402 | "The payment didn’t go through. No money was taken." (Paystack reports it failed or abandoned. A Failed transaction is recorded.) |
+| 202 | "We’re still waiting for Paystack to confirm this payment." (still pending. Poll verify every 3 s, up to 30 s.) |
+| 404 | "We couldn’t find that payment." |
+| 409 | "Paystack reported a different amount for this payment. Contact T-Medical support." (nothing is recorded; this should never happen) |
+| 502 | "We couldn’t reach Paystack. Try again in a moment." |
+
+The 202 body is `{ "success": true, "message": "…", "data": { "status": "Pending" } }`. The 402 body has `success: false`.
+
+**c) `POST /payments/paystack/webhook`** (called by Paystack, not the client; no sign-in). The server checks the `x-paystack-signature` header (HMAC-SHA512 of the body with the secret key) and answers 401 if it doesn't match. On `charge.success`, the server asks Paystack to verify the reference and records the payment through the same idempotent path, so a closed browser tab never loses a payment. Other events, and references the server didn't create, get 200 and are ignored.
+
+Backend setup: set `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY`, and point the Paystack dashboard's webhook URL at `{API}/api/v1/payments/paystack/webhook`.
+
+**Popup cancelled:** call nothing. Show "Online payment cancelled."
+
+### 9.6 Refunds (story AC-02) · Built
+
+**`POST /bills/{id}/refund` · finance ≥ 2**
+
+```json
+{ "amount": 5000, "reason": "Doctor unavailable, patient left" }
+```
+
+The dialog's amount options are the full net paid and each line amount that is below it. Both come from `Bill`.
+
+| Status | Message |
+|---|---|
+| 400 | "Give a reason." · "Enter an amount of at least ₦1." |
+| 409 | "You can refund at most ₦5,000." |
+| 409 | "This bill already has a refund waiting for approval." |
+| 409 | "Nothing has been paid on this bill." |
+
+**200** `Bill` with `refund.status` set to "Requested". Everyone with finance ≥ 3 is notified (**not built yet**: arrives with notifications, §14).
+
+**`POST /bills/{id}/refund/decision` · finance ≥ 3**
+
+```json
+{ "approve": false, "note": "Patient was seen, consultation done" }
+```
+
+`note` is **required when rejecting**, and optional when approving.
+
+- **Approve:** records a Refund transaction (method Cash) for `refund.amount`. **200** `{ "bill": Bill, "transaction": Transaction }`.
+- **Reject:** **200** `{ "bill": Bill }`.
+
+Either way, the person who asked for the refund is notified (**not built yet**, §14).
+
+| Status | Message |
+|---|---|
+| 400 | "Give a reason for rejecting." |
+| 409 | "There’s no refund waiting on this bill." |
+| 403 | "You can’t approve your own refund request." |
+| 409 | "Only ₦500 is left paid on this bill now. Reject this refund and ask for a new one." (approving after other refunds left less than the amount asked) |
+
+`can.decideRefund` is already `false` for the person who asked, so the UI can hide the buttons.
+
+### 9.7 `POST /bills/{id}/cancel` · finance ≥ 3 · Built
+
+`{ "reason": "Booked twice by mistake" }` → **200** `Bill` (Cancelled). The linked consultation, pharmacy task or lab task is cancelled too, if it hasn't started (**not built yet**: arrives with those modules).
+
+400 `data.reason` "Give a reason." · 409 "This bill has payments. Refund them instead of cancelling." · "This bill is already cancelled." · "Registration bills can’t be cancelled. Suspend the patient instead."
+
+### 9.8 `GET /transactions` · finance ≥ 1 · Built
+
+Query: `q` (transaction ID, bill ID, payment reference or patient name), `billId`, `method`, `service`, `type` (`Payment` | `Refund`), `from`, `to`, paging. Newest first.
+
+**200** `Page<Transaction>`.
+
+### 9.9 `GET /transactions/export` · finance ≥ 1 · Built
+
+This takes the same filters as §9.8 and returns CSV, with the same format, file naming (`transactions-….csv`) and 10,000-row limit as §9.2. The columns are: Transaction reference, Type, Bill reference, Patient, Service, Amount (refunds are negative), Method, Payment reference, Status, Date, Recorded by.
+
+### 9.10 `GET /transactions/{id}/receipt` · same access as the bill · Built
+
+**200** `Receipt` (§9.4), used for the reprint button.
+
+---
+
+## 10. Finance reports
+
+### 10.1 `GET /finance/summary` · finance ≥ 1 · Planned
+
+The finance overview (story HA-07).
+
+Query: `period` = `today` | `week` | `month` | `year` | `custom`. For `custom`, also send `from` and `to`.
+
+**200**
+
+```json
+{
+  "from": "2026-12-01",
+  "to": "2026-12-21",
+  "kpis": {
+    "collected":   { "amount": 1845000, "count": 230 },
+    "online":      { "amount": 412000,  "percent": 22 },
+    "offline":     { "amount": 1433000 },
+    "refunded":    { "amount": 15000,   "count": 3 },
+    "outstanding": { "amount": 62000,   "bills": 9 }
+  },
+  "byService": [
+    { "service": "Consultation", "amount": 820000 },
+    { "service": "Pharmacy", "amount": 610000 },
+    { "service": "Laboratory", "amount": 330000 },
+    { "service": "Registration", "amount": 70000 }
+  ],
+  "recent": [ ],
+  "refundsAwaiting": [ { "billId": "BL-00031", "amount": 5000 } ]
+}
+```
+
+- `outstanding` is always **as of now**, whatever the period. The UI tags it "Today".
+- `byService` is net of refunds and sorted by amount, largest first.
+- `recent` holds the last 8 transactions in the period.
+- `refundsAwaiting` is present only for finance ≥ 3.
+
+### 10.2 `GET /finance/series` · finance ≥ 1 · Planned
+
+Query: `granularity` = `daily` (last 30 days) | `weekly` (last 12 weeks) | `monthly` (last 12 months).
+
+**200** `{ "points": [ { "label": "21 Dec", "tip": "21 Dec 2026", "from": "2026-12-21", "to": "2026-12-21", "value": 184500 } ] }`
+
+Points are oldest first. `value` is collected minus refunded in that bucket.
+
+---
+
+## 11. Staff
+
+Staff shape (`Staff`), with role and next of kin:
+
+```json
+{
+  "id": "HSH-ST004",
+  "hospitalId": "H-001",
+  "name": "Dr. Kemi Ade",
+  "title": "Medical Officer",
+  "roleId": "H-001-doctor",
+  "role": { "id": "H-001-doctor", "name": "Doctor" },
+  "departments": ["Consultation"],
+  "sex": "Female",
+  "licence": "MDCN/12345",
+  "email": "kemi@hsh.ng",
+  "phone": "0803…",
+  "employedAt": "2021-03-01",
+  "status": "Active",
+  "account": { "status": "Active", "lastSignIn": "2026-12-21T07:55:00Z" },
+  "dob": "1988-06-12",
+  "address": "…",
+  "nok": { "name": "…", "relationship": "Sibling", "phone": "…", "email": "", "address": "" },
+  "photo": "…",
+  "can": { "edit": true, "suspend": true }
+}
+```
+
+`departments` is derived from the role (as `deptForRole` does), so the client never sends it. `can.suspend` is false on your own record.
+
+### 11.1 `GET /staff` · staff ≥ 1 · Planned
+
+Query: `q` (name, staff ID or email), `roleId`, `department`, `status` (`Active` | `Suspended`), paging. Sorted by name.
+
+**200** `Page<Staff>`, without `nok`, `dob` and `address`.
+
+### 11.2 `GET /staff/{id}` · staff ≥ 1 · Planned
+
+**200** `Staff` (Overview tab).
+
+### 11.3 `POST /staff` · staff ≥ 2 · Planned
+
+The add-staff dialog (story HA-02). Step 1 covers personal details, contact and employment. Step 2 covers role and next of kin. The client sends one request at the end.
+
+```json
+{
+  "name": "Dr. Kemi Ade",
+  "title": "Medical Officer",
+  "email": "kemi@hsh.ng",
+  "phone": "0803…",
+  "sex": "Female",
+  "dob": "1988-06-12",
+  "employedAt": "2021-03-01",
+  "licence": "MDCN/12345",
+  "address": "…",
+  "photo": "data:image/jpeg;base64,…",
+  "roleId": "H-001-doctor",
+  "nok": { "name": "…", "relationship": "Sibling", "phone": "…", "email": "", "address": "" }
+}
+```
+
+The required fields are `name`, `title`, `email`, `phone`, `sex`, `employedAt` and `roleId`.
+
+**201** `Staff`, with `account.status` set to "Invited". An invite email goes out (link to `/accept-invite`), so a toast can say "Kemi Ade added. An invite was sent to kemi@hsh.ng."
+
+| Status | Message |
+|---|---|
+| 400 | `data.email` "Check the email address." · `data.roleId` "Choose a role." · `data.employedAt` "Enter the employment date." |
+| 409 | "Someone already uses that email." (checked across the whole platform, because the email is the sign-in) |
+| 403 | "Only a Global Admin can give someone the Global Admin role." |
+
+**Tip:** to show "Someone already uses that email" on step 1 before submitting, call `GET /staff/email-available?email=…`, which returns `{ "available": false }`.
+
+### 11.4 `PATCH /staff/{id}` · staff ≥ 2 · Planned
+
+Send only the fields that changed (the same fields as §11.3). Changing `roleId` updates `departments`. **200** `Staff`. Audit: "Staff updated", with one change per field.
+
+### 11.5 `PUT /staff/{id}/status` · staff ≥ 2 · Planned
+
+`{ "status": "Suspended" }` or `{ "status": "Active" }`.
+
+- **Suspending** also disables sign-in, ends that person's sessions straight away, and removes their future roster shifts.
+- **Reactivating** sets the account back to Active, or to Invited if they never signed in.
+
+409 "You can’t suspend yourself." **200** `Staff`.
+
+### 11.6 `GET /staff/{id}/work` · staff ≥ 1 · Planned
+
+The Work tab. Its content depends on what the person does.
+
+**200**
+
+```json
+{
+  "kind": "consultations",
+  "title": "Consultations",
+  "stats": [ { "label": "Seen today", "value": 6 }, { "label": "Waiting now", "value": 2 }, { "label": "Patients all time", "value": 310 } ],
+  "rows": { "content": [ ], "page": 0, "size": 10, "totalElements": 310, "totalPages": 31, "last": false }
+}
+```
+
+| `kind` | Who | Row shape |
+|---|---|---|
+| `consultations` | consultation 3 in the Consultation department | `{ id, patient: PatientRef, at, diagnosis, status }` |
+| `dispensings` | pharmacy ≥ 2 | `{ id, patient, drugs: string[], at, status }` |
+| `labResults` | laboratory ≥ 2 | `{ id, patient, tests: string[], at, status }` |
+| `registrations` | everyone else | `{ id, patient, at, status }` (patients this person registered). Its stats also show payments taken and money collected today. |
+
+Query: `page`, `size`.
+
+### 11.7 `GET /staff/{id}/shifts` · staff ≥ 1 · Planned
+
+Query: `from` and `to` (by default, from 7 days ago to 13 days ahead).
+
+**200** `{ "hoursThisWeek": 40, "upcoming14Days": 9, "days": [ { "date": "2026-12-21", "shift": { "start": "08:00", "end": "16:00", "band": "M", "bandLabel": "Morning", "label": "08:00–16:00", "hours": 8 } } ] }`
+
+`shift` is `null` on days off.
+
+### 11.8 `GET /staff/{id}/activity` · staff ≥ 1 · Planned
+
+**200** `Page<AuditEntry>` of actions this person took, newest first.
+
+---
+
+## 12. Roster
+
+### 12.1 `GET /roster` · roster ≥ 1 · Planned
+
+Query: `week`, the Monday as `YYYY-MM-DD` (by default, this week); `department` (optional).
+
+**200**
+
+```json
+{
+  "week": "2026-12-21",
+  "days": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"],
+  "staff": [ { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer", "departments": ["Consultation"], "photo": "…" } ],
+  "shifts": {
+    "2026-12-21": { "HSH-ST004": { "start": "08:00", "end": "16:00", "band": "M", "hours": 8, "overnight": false, "label": "08:00–16:00" } }
+  },
+  "coverage": { "2026-12-21": { "M": 3, "A": 2, "N": 1 } },
+  "warnings": [ { "type": "rest", "date": "2026-12-22", "staffId": "HSH-ST004", "text": "Dr. Kemi Ade has less than 8 hours’ rest before this shift." },
+                { "type": "gap",  "date": "2026-12-25", "text": "No one is rostered for the night shift on Thu 25 Dec." } ],
+  "presets": [ { "key": "M", "label": "Morning", "start": "08:00", "end": "16:00" }, { "key": "A", "label": "Afternoon", "start": "16:00", "end": "00:00" }, { "key": "N", "label": "Night", "start": "00:00", "end": "08:00" } ]
+}
+```
+
+`staff` lists active staff only. `warnings` are the clash checks from story HA-04, recomputed on every read.
+
+### 12.2 `PUT /roster/shifts` · roster ≥ 2 · Planned
+
+One call sets or removes several shifts. It covers the shift dialog together with its "also apply to" days.
+
+```json
+{
+  "shifts": [
+    { "date": "2026-12-21", "staffId": "HSH-ST004", "start": "08:00", "end": "16:00" },
+    { "date": "2026-12-22", "staffId": "HSH-ST004", "start": "08:00", "end": "16:00" },
+    { "date": "2026-12-23", "staffId": "HSH-ST004", "remove": true }
+  ]
+}
+```
+
+The whole set is applied together, or not at all.
+
+| Status | Message |
+|---|---|
+| 400 | "Choose a start and end time." · "The shift can’t start and end at the same time." · "A shift can be at most 16 hours." |
+| 409 | "Kemi Ade is suspended and can’t be rostered." |
+
+**200** the week's `GET /roster` response for the first date's week, warnings included, so the client can show them straight away.
+
+### 12.3 `POST /roster/copy-week` · roster ≥ 2 · Planned
+
+`{ "fromWeek": "2026-12-14", "toWeek": "2026-12-21", "overwrite": false }`. Without `overwrite`, only empty cells are filled. Suspended staff are skipped.
+
+**200** the target week's roster, plus `"copied": 34`.
+
+---
+
+## 13. Hospital settings
+
+### 13.1 `GET /settings/hospital` · settings ≥ 1 · Planned
+
+### 13.2 `PATCH /settings/hospital` · settings ≥ 2 · Planned
+
+These cover hospital information (story HA-05). The fields are the same as `Hospital` (§16.2), minus `status`, `admins` and the dates. `code` can't change: sending it returns 409 "The hospital code can’t change. It’s part of every patient ID."
+
+**200** `Hospital`.
+
+### 13.3 Fees · read with settings ≥ 1 or finance ≥ 1, write with settings ≥ 2 · Planned
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `GET /settings/fees` | – | `{ registration: number, consultTypes: ConsultType[], labTestCount: number }` |
+| `PUT /settings/fees/registration` | `{ "amount": 2500 }` | `{ registration }` |
+| `POST /settings/fees/consult-types` | `{ "name": "Specialist consultation", "fee": 15000, "description": "" }` | `ConsultType` (201) |
+| `PATCH /settings/fees/consult-types/{id}` | any of `name`, `fee`, `description` | `ConsultType` |
+| `PUT /settings/fees/consult-types/{id}/archived` | `{ "archived": true }` | `ConsultType` |
+| `GET /settings/fees/lab-tests` | `q`, `archived` (default `false`), paging | `Page<LabTestDef>`, sorted by name |
+| `POST /settings/fees/lab-tests` | `{ "name": "Lipid profile", "price": 8000, "unit": "mmol/L", "range": "TC < 5.2" }` | `LabTestDef` (201) |
+| `PATCH /settings/fees/lab-tests/{id}` | any of `name`, `price`, `unit`, `range` | `LabTestDef` |
+| `PUT /settings/fees/lab-tests/{id}/archived` | `{ "archived": true }` | `LabTestDef` |
+
+- "Remove" in the UI **archives** the item. Archived items drop out of booking and ordering, but old bills keep their names and prices.
+- A price change affects new bills only.
+- Doctors' test picker uses `GET /settings/fees/lab-tests?size=100` (consultation ≥ 3 may read it). The booking dialog's types come from `GET /settings/fees` (patients ≥ 2 may read it).
+
+Errors: 400 "Enter a name." · "Enter a fee of at least ₦0." · 409 "A consultation type called Specialist consultation already exists." · 409 "Keep at least one active consultation type."
+
+### 13.4 Roles · read with settings ≥ 1, write with settings ≥ 3 · Planned
+
+The Roles tab (story HA-06).
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `GET /settings/roles` | – | `(Role & { staffCount: number })[]` |
+| `POST /settings/roles` | `{ "name": "Triage nurse", "description": "", "perms": { "patients": 2, "consultation": 1 } }` | `Role` (201) |
+| `PUT /settings/roles/{id}` | same body | `Role` |
+| `DELETE /settings/roles/{id}` | – | 200, with `data` absent |
+| `GET /settings/modules` | – | `ModuleDef[]`: labels for each level, to build the permission checklist |
+
+- Modules missing from `perms` mean 0.
+- A change takes effect for affected staff on their next request, with no new sign-in needed.
+
+Errors: 409 "The Global Admin role always has full access." · "The Global Admin role can’t be deleted." · "Staff still have this role. Move them to another role first." · "A role called Triage nurse already exists."
+
+### 13.5 Users and accounts · settings ≥ 3 · Planned
+
+The Users tab (story HA-06).
+
+| Method & path | Body | Returns / notes |
+|---|---|---|
+| `GET /settings/users` | `q`, `status` (`Active` \| `Invited` \| `Disabled`), paging | `Page<{ id, name, email, photo, role: {id, name}, account: {status, lastSignIn} }>` |
+| `PUT /settings/users/{id}/role` | `{ "roleId": "H-001-lab" }` | `Staff`. Same rule as staff edit: only a Global Admin can grant Global Admin. |
+| `PUT /settings/users/{id}/account` | `{ "status": "Disabled" }` or `{ "status": "Active" }` | `Staff`. Disabling ends their sessions. 409 "You can’t disable your own account." |
+| `POST /settings/users/{id}/invite` | – | Resends the invite. 409 "This person has already accepted their invite. Send a password reset instead." |
+| `POST /settings/users/{id}/password-reset` | – | Emails a reset link. 409 "This person hasn’t accepted their invite yet. Resend the invite instead." |
+
+Account **Disabled** blocks sign-in but leaves staff status alone, so the person stays on the roster. Staff **Suspended** (§11.5) does both.
+
+---
+
+## 14. Notifications
+
+Notification shape:
+
+```json
+{
+  "id": "NT-000231",
+  "type": "lab",
+  "text": "Results ready for Amaka Obi",
+  "link": { "type": "labTask", "id": "LB-00009" },
+  "at": "2026-12-21T10:10:00Z",
+  "read": false,
+  "email": true
+}
+```
+
+- `type` drives the icon and filter: `consult` | `pharmacy` | `lab` | `bill` | `roster` | `other`.
+- `email: true` means the notification was also emailed, and the UI shows "also emailed".
+- `link` uses the same targets as the dashboard (§4.1), and may be absent.
+
+### 14.1 `GET /notifications` · signed in (staff and Super Admins) · Planned
+
+Query: `show` = `all` | `unread`, `type`, `page`, `size` (default 20, for "Show more"). Newest first.
+
+**200** `Page<Notification>` + `"unread": 3` + `"types": ["lab", "bill"]` (the types present, for the filter).
+
+The top-bar dropdown calls `?size=30`.
+
+### 14.2 `GET /notifications/unread-count` · Planned
+
+**200** `{ "unread": 3 }`. Use this for the bell dot, polled every 60 s or on window focus.
+
+### 14.3 `POST /notifications/{id}/read` · Planned
+
+### 14.4 `POST /notifications/read-all` · Planned
+
+**200** `{ "unread": 0 }` (or the remaining count). Opening a notification's link should also mark it read.
+
+**Who gets notified** (sent by the server only):
+
+| Event | Recipients | Also emailed |
+|---|---|---|
+| A substitution is proposed | The prescribing doctor | Yes |
+| A substitution is decided | The pharmacist who proposed it | No |
+| Lab results are complete, or a critical result is entered | The requesting doctor | Yes |
+| A refund is requested | Finance ≥ 3 | Yes |
+| A refund is approved or rejected | The person who requested it | No |
+| A shift is set or removed for you | That staff member | No |
+| A new prescription or lab request | The pharmacy or lab team | No |
+
+---
+
+## 15. Audit log
+
+`AuditEntry`:
+
+```json
+{
+  "id": "AU-000981",
+  "at": "2026-12-21T09:02:00Z",
+  "by": { "id": "HSH-ST002", "name": "Ngozi Eze", "role": "Receptionist" },
+  "hospitalId": "H-001",
+  "action": "Payment recorded",
+  "entity": "Bill",
+  "entityId": "BL-00057",
+  "patientId": "HSH-000042",
+  "patientName": "Amaka Obi",
+  "changes": [ { "field": "Amount", "from": null, "to": 5000 } ]
+}
+```
+
+The audit log is append-only and never edited.
+
+### 15.1 `GET /audit` · settings ≥ 1 · Planned
+
+Query: `q` (action, person or record ID), `entity`, `entityId`, `patientId`, `byId`, `from`, `to`, paging. Newest first.
+
+**200** `Page<AuditEntry>`.
+
+---
+
+## 16. Platform (Super Admin)
+
+Everything under `/platform/*` requires a Super Admin token (`kind: "super"`).
+
+### 16.1 `GET /platform/dashboard` · dashboard ≥ 1 · Planned
+
+Story SA-01.
+
+Query: `revenuePeriod` = `month` | `year` | `all` (for the donut).
+
+**200**
+
+```json
+{
+  "hospitals": { "registered": 12, "active": 9, "pending": 2, "suspended": 1, "activePercent": 75 },
+  "pendingActivation": [ { "id": "H-012", "name": "Lekki Women’s Clinic" } ],
+  "patients": { "total": 18402, "registeredToday": 37 },
+  "revenueThisMonth": 412300,
+  "commissionText": "1.5% of each payment, up to ₦2,000",
+  "revenueByHospital": [ { "hospitalId": "H-001", "name": "Harmony Specialist Hospital", "code": "HSH", "value": 182000 } ],
+  "topHospitals": [ ]
+}
+```
+
+`topHospitals` holds the first 6 rows in the shape of §16.2's list rows, which fills the "Hospitals" panel.
+
+### 16.2 Hospitals · Built
+
+Hospital shape (**Built**):
+
+```json
+{
+  "id": "H-001",
+  "code": "HSH",
+  "name": "Harmony Specialist Hospital",
+  "reg": "RC-123456",
+  "type": "Specialist hospital",
+  "address": "1 Hospital Road",
+  "city": "Ikeja",
+  "state": "Lagos",
+  "phone": "+234 1 000 0000",
+  "email": "info@hsh.ng",
+  "website": "https://hsh.ng",
+  "beds": 120,
+  "logo": "data:image/png;base64,…",
+  "currency": "NGN",
+  "status": "Active",
+  "createdAt": "2026-12-19T10:00:00Z",
+  "activatedAt": "2026-12-19T10:05:00Z",
+  "admins": [ { "name": "Tunde Bakare", "email": "tunde@hsh.ng", "phone": "+234 803 000 0000", "title": "Hospital Administrator", "accountStatus": "Active" } ],
+  "adminName": "Tunde Bakare",
+  "adminEmail": "tunde@hsh.ng",
+  "adminPhone": "+234 803 000 0000",
+  "stats": { "staff": 14 }
+}
+```
+
+- `adminName`, `adminEmail` and `adminPhone` mirror the first admin, for older screens.
+- `admins[].accountStatus` is `Invited`, `Active` or `Disabled`. It is absent until activation creates the account (the UI shows "Not created"). It appears on `GET /{id}` and on writes, but not on the list.
+- `stats.staff` counts **active** staff. Planned: `stats` will also carry `patients`, `collectedThisMonth`, `commissionThisMonth` and `consultationsCompleted` once those modules exist.
+- `type` is one of: General hospital, Specialist hospital, Clinic, Teaching hospital, Maternity. `currency` is NGN, GHS, KES or USD.
+
+#### `GET /platform/hospitals` · hospitals ≥ 1 · Built
+
+Query: `q` (name, code or city), `status` (`Pending` | `Active` | `Suspended`), `page`, `size`. Sorted by name. **200** `Page<Hospital>`.
+
+#### `POST /platform/hospitals` · hospitals ≥ 2 · Built
+
+The 2-step onboarding dialog (story SA-02), sent as one request.
+
+```json
+{
+  "name": "Harmony Specialist Hospital",
+  "code": "hsh",
+  "type": "Specialist hospital",
+  "reg": "RC-123456",
+  "beds": 120,
+  "email": "info@hsh.ng",
+  "phone": "+234 1 000 0000",
+  "website": "https://hsh.ng",
+  "address": "1 Hospital Road",
+  "city": "Ikeja",
+  "state": "Lagos",
+  "currency": "NGN",
+  "logo": "data:image/png;base64,…",
+  "admins": [ { "name": "Tunde Bakare", "email": "tunde@hsh.ng", "phone": "+234 803 000 0000", "title": "Hospital Administrator" } ]
+}
+```
+
+The server upper-cases `code` and trims or lower-cases emails. `currency` defaults to NGN. `website` and `logo` are optional.
+
+**201** `Hospital` with `status: "Pending"`. No accounts or emails are created yet.
+
+| Status | Message |
+|---|---|
+| 400 | `data.name` "Enter the hospital’s name." · `data.code` "Enter a short code." / "Use 2 to 4 letters for the short code." · `data.type` "Choose the type of hospital." · `data.reg` "Enter the registration number." · `data.email` "Check the highlighted email address." · `data.phone` · `data.address` · `data.city` · `data.state` · `data.beds` "Beds can’t be negative." · `data.logo` "Use an image for the logo." / "Use a logo under 2 MB." · `data.admins` "Add at least one hospital admin." · `data["admins[0].name"]` "Enter the admin’s name." · `data["admins[0].email"]` |
+| 400 | "Each admin needs a different email." |
+| 409 | "The code HSH is already used by another hospital." |
+| 409 | "tunde@hsh.ng already has a T-Medical account." |
+
+#### `GET /platform/hospitals/{id}` · hospitals ≥ 1 · Built
+
+**200** `Hospital`. 404 "Hospital not found."
+
+#### `PATCH /platform/hospitals/{id}` · hospitals ≥ 2 · Built
+
+The edit dialog (story SA-04). Send only the fields that changed, from the onboarding body minus `admins`. Send `"logo": ""` to remove the logo.
+
+**200** `Hospital`. Audit: "Hospital updated", with field changes.
+
+409 "The hospital code can’t change. It’s part of every patient ID."
+
+#### `PUT /platform/hospitals/{id}/status` · hospitals ≥ 3 · Built
+
+`{ "status": "Active" }` or `{ "status": "Suspended" }`.
+
+- **First activation:** sets `activatedAt`, creates the hospital's default roles and fees, and creates one Global Admin account per `admins[]` contact. Each admin gets an invite email.
+- **Suspending:** blocks sign-in for all of that hospital's staff on their next request.
+- **Reactivating:** restores access. It creates nothing new.
+
+| Status | Message |
+|---|---|
+| 400 | "A hospital can’t go back to Pending." |
+| 409 | "Activate this hospital before suspending it." |
+| 409 | "Someone else just changed this. Refresh and try again." (two people activating at once: only one succeeds) |
+
+**200** `Hospital`. Audit: "Hospital activated" or "Hospital suspended".
+
+### 16.3 Hospital detail tabs · Planned
+
+Story SA-03.
+
+**`GET /platform/hospitals/{id}/overview` · hospitals ≥ 1** returns the summary cards for every tab in one call:
+
+```json
+{
+  "details":      { "patients": 1830, "activeStaff": 14, "consultationsCompleted": 6120, "collectedThisMonth": 2450000 },
+  "patients":     { "total": 1830, "active": 1790, "pendingPayment": 31, "suspended": 9 },
+  "staff":        { "total": 16, "activeAccounts": 13, "doctors": 5, "invitedOrDisabled": 3 },
+  "transactions": { "collectedThisMonth": 2450000, "collectedAllTime": 18200000, "commissionThisMonth": 36750, "refundsThisMonth": 15000, "commissionText": "1.5% of each payment, up to ₦2,000" },
+  "activity":     { "eventsThisMonth": 4210, "lastActivityAt": "2026-12-21T09:02:00Z", "peopleActiveThisMonth": 12, "recordViewsByTMedical": 4 }
+}
+```
+
+| Tab | Endpoint | Area | Query | Rows |
+|---|---|---|---|---|
+| Patients | `GET /platform/hospitals/{id}/patients` | patients ≥ 1 | `q` (name, ID or phone), `status` | `{ id, name, photo, sex, age, phone, registeredAt, status }`. List only, with no clinical data. |
+| Staff | `GET /platform/hospitals/{id}/staff` | hospitals ≥ 1 | `q` (name, ID or email) | `{ id, name, email, photo, title, role, departments, account: {status, lastSignIn} }` |
+| Transactions | `GET /platform/hospitals/{id}/transactions` | finance ≥ 1 | `q`, `billId`, `method` | `Transaction & { patientName, platformFee }` |
+| Activity | `GET /platform/hospitals/{id}/audit` | hospitals ≥ 1 | `q` | `AuditEntry` |
+
+Every tab returns `Page<…>`, newest first, except Patients and Staff, which are sorted by name.
+
+`platformFee` is negative on refunds, because the commission is returned.
+
+### 16.4 `GET /platform/patients/{id}` · patients ≥ 1 · Planned
+
+The read-only patient record (story SA-05).
+
+**200** `{ patient: Patient, history: HistoryEvent[], consultations: ConsultationRow[], bills: BillRow[], hospital: { id, name, code } }`
+
+Every call writes the audit entry "Viewed patient record (Super Admin)" into the **hospital's** audit log. The UI shows "Opening a record is logged." Nothing on this screen can be changed.
+
+### 16.5 Platform finance · finance ≥ 1 · Planned
+
+Story SA-06.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /platform/finance` | `{ commissionLong: string, kpis: { month, year, allTime, hospitalCollectionsThisMonth }, byHospital: [ { hospital: {id, name, code, logo, status}, collectedThisMonth, month, year, allTime } ], topThisYear: [ { code, name, value } ] }` |
+| `GET /platform/finance/series?granularity=daily\|weekly\|monthly` | `{ points: [ { label, tip, from, to, value } ] }`: commission in each bucket, after refunds |
+| `GET /platform/finance/export` (finance ≥ 2) | CSV. Columns: Transaction, Date, Hospital, Service, Type, Method, Amount (NGN), Commission (NGN) |
+
+### 16.6 Platform settings · Planned
+
+Story SA-07.
+
+| Method & path | Area | Body | Returns |
+|---|---|---|---|
+| `GET /platform/settings` | settings ≥ 1 | – | `Platform` (`name`, `legalName`, `rcNumber`, `supportEmail`, `supportPhone`, `website`, `address`, `currency`, `timezone`, `commission`, `defaultRegFee`, `defaultGeneral`) |
+| `PATCH /platform/settings` | settings ≥ 2 | any `Platform` field except `commission` | `Platform` |
+| `PUT /platform/settings/commission` | settings ≥ 3 | `{ "type": "percent", "rate": 1.5, "cap": 2000, "fixed": 0, "appliesTo": "All hospital payments", "settlement": "Weekly" }` | `Platform` |
+
+- **Commission:** with `type: "percent"`, `rate` must be greater than 0 and at most 100, and `cap` must be 0 or more (0 means no cap). With `type: "fixed"`, `fixed` must be greater than 0.
+- A new commission applies to **new transactions only**. Past `platformFee` values never change.
+- `appliesTo` is `All hospital payments` or `Online payments only`. `settlement` is `Daily`, `Weekly` or `Monthly`.
+- Error messages: 400 "Enter a rate between 0 and 100." · "Enter a fixed amount above ₦0."
+
+### 16.7 Platform users · settings ≥ 3 · Planned
+
+Story SA-08.
+
+| Method & path | Body | Returns / notes |
+|---|---|---|
+| `GET /platform/users` | `q`, `status`, paging | `Page<SuperAdmin & { role: {id, name} }>` |
+| `POST /platform/users` | `{ "name": "…", "email": "…", "phone": "", "roleId": "PR-02" }` | `SuperAdmin` (201), status Invited, with an invite emailed. 409 "Someone already uses that email." |
+| `PATCH /platform/users/{id}` | any of `name`, `phone`, `roleId` | `SuperAdmin`. Email can't change. 409 "You can’t change your own role." |
+| `PUT /platform/users/{id}/status` | `{ "status": "Disabled" }` or `{ "status": "Active" }` | `SuperAdmin`. 409 "You can’t disable your own account." · "Keep at least one active Super Admin with full access." |
+| `POST /platform/users/{id}/invite` · `POST /platform/users/{id}/password-reset` | – | The same rules as §13.5. |
+
+### 16.8 Platform roles · settings ≥ 3 · Planned
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `GET /platform/roles` | – | `(PlatformRole & { userCount: number })[]` |
+| `POST /platform/roles` | `{ "name": "Auditor", "description": "", "perms": { "dashboard": 1, "finance": 1 } }` | `PlatformRole` (201) |
+| `PUT /platform/roles/{id}` | same body | `PlatformRole`. 409 "This role can’t be changed." (PR-01 is locked) |
+| `DELETE /platform/roles/{id}` | – | 409 "People still have this role. Move them to another role first." |
+
+The checklist ticks cascade (story SA-08): ticking a higher level ticks the lower ones. That logic lives in the UI. The server only stores a level per area.
+
+### 16.9 `GET /platform/audit` · settings ≥ 1 · Planned
+
+Query: `q`, `where` (`platform` or a hospital ID), `kind` (`super` for actions by Super Admins, `views` for record views), `from`, `to`, paging.
+
+**200** `Page<AuditEntry & { hospitalName?: string }>`.
+
+---
+
+## 17. Cache invalidation map
+
+After a mutation succeeds, invalidate these TanStack Query keys (from `src/lib/query/query-keys.ts`):
+
+| Mutation | Invalidate |
+|---|---|
+| Sign in, sign out, or role change affecting yourself | everything (`queryClient.clear()` on sign-out) |
+| Register, edit or suspend a patient | `patients.all`, `bills.all`, `dashboard.all` |
+| Book, start, save or complete a consultation | `consultations.all`, `bills.all`, `pharmacyTasks.all`, `labTasks.all`, `patients.detail(id)`, `dashboard.all` |
+| Any payment, verify, refund or bill cancellation | `bills.all`, `transactions.all`, `finance.all`, `patients.all`, `consultations.all`, `pharmacyTasks.all`, `labTasks.all`, `dashboard.all` |
+| Pharmacy task actions | `pharmacyTasks.all`, `bills.all`, `drugs.all`, `dashboard.all` |
+| Drug save or restock | `drugs.all`, `dashboard.all` |
+| Lab actions | `labTasks.all`, `bills.all`, `patients.all`, `consultations.counts`, `dashboard.all` |
+| Staff, account, role or fee changes | `staff.all`, `settings.all` |
+| Roster changes | `roster.all`, `staff.shifts`, `dashboard.all` |
+| Notification read | `notifications.all` |
+| Any platform mutation | `platform.all` |
+
+Every mutation also writes audit rows, so invalidate `audit.all` while an audit screen is open.
+
+---
+
+## 18. Changelog
+
+| Version | Date | Change |
+|---|---|---|
+| 1.1 | 21 Dec 2026 | Built: patients (§5.1–5.6, 5.10, 5.11) and bills, payments, refunds, transactions and Paystack (§9). Fixed: consult type and lab test IDs are lower-case codes (`general`, `fbc`), not `CT-`/`LT-` numbers. Added messages: photo type, nested field errors, refund approval when less is left, "Registration bills can’t be cancelled…", 502/503 for Paystack, export row limit, date-range errors. Clarified: PATCH can't clear required fields, reactivating an unpaid patient, the webhook signature, credit after a double payment. Not built yet, marked in place: refund notifications, and the consultation, pharmacy and lab side effects of paying or cancelling a bill. |
+| 1.0 | 21 Dec 2026 | First full contract. Built: auth (§3) and platform hospitals (§16.2). Compared with the frontend draft (`frontend/docs/api-contract.md`), this version makes these changes: list rows embed `patient`, `doctor` and `totals`; tab `view` and `/counts` endpoints were added; patient suspend was added; restock takes `batch`; rejecting a refund needs `note`; fees are edited item by item, with lab test search, paging and archiving; the roster takes bulk `PUT /roster/shifts`; staff tabs `work`, `shifts` and `activity` were added; the platform hospital `overview` endpoint covers all tab cards; online payments use initialize → verify with idempotent retry; notifications gained `type` and an unread count; hospital admins carry `accountStatus`; `stats.staff` counts active staff only. |
