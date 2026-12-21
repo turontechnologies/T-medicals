@@ -78,6 +78,7 @@ public class PatientService {
     private final CurrentUser currentUser;
     private final HospitalCalendar calendar;
     private final JsonMapper json;
+    private final List<PatientHistorySource> historySources;
 
     /* ---------- Reading ---------- */
 
@@ -117,7 +118,10 @@ public class PatientService {
             events.add(new HistoryEvent(p.getRegisteredAt(), "registration", "Registered", p.getCreatedBy().ref(),
                     p.getRegistrationBillId() == null ? null : new HistoryEvent.Ref("bill", p.getRegistrationBillId())));
         }
-        // Consultation, prescription and lab events join here as those modules are built.
+        PatientView.Can can = can(currentUser.get(), p);
+        for (PatientHistorySource source : historySources) {
+            source.events(p.getHospitalId(), p.getId()).stream().filter(e -> visible(e, can)).forEach(events::add);
+        }
         events.sort((a, b) -> b.at().compareTo(a.at()));
         return events;
     }
@@ -308,6 +312,16 @@ public class PatientService {
                 patients >= 3, patients >= 3, consult >= 3, consult >= 3 || pharmacy >= 1, consult >= 3 || lab >= 1,
                 finance >= 1 || patients >= 2, patients >= 3 || finance >= 3,
                 patients >= 2 && p.getStatus() == PatientStatus.ACTIVE);
+    }
+
+    /** Each kind of event needs the profile section it belongs to (contract §5.6). */
+    private static boolean visible(HistoryEvent e, PatientView.Can can) {
+        return switch (e.kind()) {
+            case "consultation" -> can.notes();
+            case "prescription", "dispensing" -> can.prescriptions();
+            case "lab-request", "lab-result" -> can.lab();
+            default -> true;
+        };
     }
 
     private static ForbiddenException denied(String what) {

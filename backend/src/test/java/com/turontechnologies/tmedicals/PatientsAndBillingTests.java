@@ -64,43 +64,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Patients (contract §5) and bills, payments, refunds and Paystack (§9), driven over HTTP. */
-class PatientsAndBillingTests extends ApiTestBase {
-
-    private static final String API = "/api/v1";
-    private static final String PASSWORD = "correct horse battery";
-    private static final AtomicInteger HOSPITALS = new AtomicInteger();
-    private static final AtomicInteger PEOPLE = new AtomicInteger(500);
-
-    @Autowired MockMvc mvc;
-    @Autowired JsonMapper json;
-    @Autowired SuperAdminRepository superAdmins;
-    @Autowired PlatformRoleRepository platformRoles;
-    @Autowired RoleRepository roles;
-    @Autowired StaffRepository staff;
-    @Autowired AuditEntryRepository audit;
-    @Autowired PasswordEncoder passwords;
-    @Autowired BillingService billing;
-    @Autowired PlatformTransactionManager txManager;
-
-    private String code;
-    private String hospitalId;
-    private String admin; // Global Admin: every module at level 3
-
-    @BeforeEach
-    void hospital() throws Exception {
-        int n = HOSPITALS.incrementAndGet();
-        code = "P" + (char) ('A' + n / 26) + (char) ('A' + n % 26);
-        String adminEmail = "padmin%d@hospital.test".formatted(n);
-        String superToken = superAdmin();
-        hospitalId = data(send(post(API + "/platform/hospitals"), superToken, hospitalBody(code, adminEmail))
-                        .andExpect(status().isCreated()))
-                .get("id").asString();
-        send(put(API + "/platform/hospitals/" + hospitalId + "/status"), superToken, Map.of("status", "Active"))
-                .andExpect(status().isOk());
-        send(post(API + "/auth/accept-invite"), null, Map.of("token", emailedToken(), "password", PASSWORD))
-                .andExpect(status().isOk());
-        admin = token(adminEmail);
-    }
+class PatientsAndBillingTests extends HospitalApiTestBase {
 
     /* ---------- Registering patients ---------- */
 
@@ -477,38 +441,10 @@ class PatientsAndBillingTests extends ApiTestBase {
     }
 
     /* ---------- Helpers ---------- */
-
-    private Map<String, Object> patient(String name, String phone) {
-        Map<String, Object> p = new HashMap<>();
-        p.put("name", name);
-        p.put("sex", "Female");
-        p.put("dob", "1990-04-02");
-        p.put("phone", phone);
-        p.put("allergies", List.of("Penicillin"));
-        p.put("nok", Map.of("name", "Chidi Obi", "relationship", "Spouse", "phone", "0802 000 0000"));
-        return p;
-    }
-
-    private ResultActions register(String token, Object body) throws Exception {
-        return send(post(API + "/patients"), token, body);
-    }
-
-    private String patientId(ResultActions registered) throws Exception {
-        return data(registered.andExpect(status().isCreated())).get("patient").get("id").asString();
-    }
-
-    /** A patient whose registration fee is paid, so they are Active. */
-    private String paidPatient(String name, String phone) throws Exception {
-        JsonNode created = data(register(admin, patient(name, phone)).andExpect(status().isCreated()));
-        pay(admin, created.get("bill").get("id").asString(), 2000, "Cash", null).andExpect(status().isOk());
-        return created.get("patient").get("id").asString();
-    }
-
     private String registrationBill(String patientId) throws Exception {
         return data(send(get(API + "/patients/" + patientId), admin, null)).get("patient").get("registrationBillId")
                 .asString();
     }
-
     /** Pharmacy bills are raised by the pharmacy module, which isn't built yet, so make one directly. */
     private String pharmacyBill(String patientId, long... prices) {
         List<BillLine> lines = java.util.Arrays.stream(prices).mapToObj(p -> BillLine.of("Drug " + p, 1, p)).toList();
@@ -516,103 +452,20 @@ class PatientsAndBillingTests extends ApiTestBase {
                 .create(hospitalId, patientId, BillService.PHARMACY, RefType.PHARMACY, "PH-TEST", lines)
                 .getId());
     }
-
-    private ResultActions pay(String token, String bill, long amount, String method, String reference)
-            throws Exception {
-        Map<String, Object> body = new HashMap<>(Map.of("amount", amount, "method", method));
-        if (reference != null) body.put("reference", reference);
-        return send(post(API + "/bills/" + bill + "/payments"), token, body);
-    }
-
     private ResultActions refund(String token, String bill, long amount, String reason) throws Exception {
         return send(post(API + "/bills/" + bill + "/refund"), token, Map.of("amount", amount, "reason", reason));
     }
-
     private ResultActions decide(String token, String bill, boolean approve, String note) throws Exception {
         Map<String, Object> body = new HashMap<>(Map.of("approve", approve));
         if (note != null) body.put("note", note);
         return send(post(API + "/bills/" + bill + "/refund/decision"), token, body);
     }
-
-    private ResultActions cancel(String token, String bill) throws Exception {
-        return send(post(API + "/bills/" + bill + "/cancel"), token, Map.of("reason", "Booked twice"));
-    }
-
     private ResultActions verifyOnline(String reference) throws Exception {
         return send(post(API + "/payments/online/verify"), admin, Map.of("reference", reference));
     }
-
-    private List<String> actions(String patientId) {
-        return audit.findByHospitalIdAndPatientId(hospitalId, patientId,
-                        org.springframework.data.domain.PageRequest.of(0, 100))
-                .map(e -> e.getAction())
-                .getContent();
-    }
-
     private String sign(byte[] body) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA512");
         mac.init(new SecretKeySpec("sk_test_tmedicals_fake".getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
         return HexFormat.of().formatHex(mac.doFinal(body));
-    }
-
-    /** A staff member of this hospital with exactly these permissions, signed in. */
-    private String staffToken(Map<Module, Integer> perms) throws Exception {
-        int k = PEOPLE.incrementAndGet();
-        Role role = roles.save(new Role("R-" + code + k, hospitalId, "Role " + k, "", false, perms));
-        String email = "staff%d@hospital.test".formatted(k);
-        Staff s = new Staff(code + "-ST" + k, hospitalId, "Staff " + k, "Officer", role, Set.of(), email, "0800",
-                LocalDate.of(2020, 1, 1));
-        s.setPassword(passwords.encode(PASSWORD));
-        staff.save(s);
-        return token(email);
-    }
-
-    private String token(String email) throws Exception {
-        return data(send(post(API + "/auth/login"), null, Map.of("email", email, "password", PASSWORD))
-                        .andExpect(status().isOk()))
-                .get("accessToken").asString();
-    }
-
-    private String superAdmin() throws Exception {
-        int k = PEOPLE.incrementAndGet();
-        PlatformRole role = platformRoles.save(
-                new PlatformRole("PR-P" + k, "Role P" + k, null, false, Map.of(PlatformArea.HOSPITALS, 3)));
-        SuperAdmin a = new SuperAdmin("SA-P" + k, "Super " + k, "psuper%d@tmedical.test".formatted(k), "", role);
-        a.setPassword(passwords.encode(PASSWORD));
-        return token(superAdmins.save(a).getEmail());
-    }
-
-    private Map<String, Object> hospitalBody(String code, String adminEmail) {
-        return Map.ofEntries(
-                Map.entry("name", "Hospital " + code), Map.entry("code", code), Map.entry("type", "Clinic"),
-                Map.entry("reg", "REG/1"), Map.entry("beds", 10), Map.entry("email", "info@hospital.test"),
-                Map.entry("phone", "0800"), Map.entry("address", "1 Road"), Map.entry("city", "Lagos"),
-                Map.entry("state", "Lagos"),
-                Map.entry("admins", List.of(Map.of("name", "Ada Admin", "email", adminEmail, "phone", "0800"))));
-    }
-
-    private String emailedToken() {
-        ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender, timeout(3000)).send(mail.capture());
-        var m = Pattern.compile("/accept-invite\\?token=(\\S+)").matcher(mail.getValue().getText());
-        assertThat(m.find()).isTrue();
-        org.mockito.Mockito.clearInvocations(mailSender);
-        return m.group(1);
-    }
-
-    private ResultActions sendRaw(MockHttpServletRequestBuilder request, String token, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body));
-    }
-
-    private JsonNode data(ResultActions result) throws Exception {
-        return json.readTree(result.andReturn().getResponse().getContentAsString()).get("data");
-    }
-
-    private ResultActions send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
-        if (token != null) request.header("Authorization", "Bearer " + token);
-        if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
-        return mvc.perform(request);
     }
 }

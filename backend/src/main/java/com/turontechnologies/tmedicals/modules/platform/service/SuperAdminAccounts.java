@@ -52,7 +52,7 @@ public class SuperAdminAccounts implements AccountProvider {
         SuperAdmin a = admins.findById(id).orElseThrow();
         var perms = a.getRole().getPerms().entrySet().stream()
                 .collect(Collectors.toUnmodifiableMap(e -> e.getKey().label(), java.util.Map.Entry::getValue));
-        return new AuthenticatedUser(id, UserKind.SUPER, null, a.getName(), a.getRole().getName(), perms, sessionId);
+        return new AuthenticatedUser(id, UserKind.SUPER, null, a.getName(), a.getRole().getName(), perms, sessionId, false);
     }
 
     @Override

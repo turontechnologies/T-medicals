@@ -19,6 +19,8 @@ public interface StaffRepository extends JpaRepository<Staff, String> {
             """)
     List<HospitalCount> countByHospital(Collection<String> ids, StaffStatus status);
 
+    List<Staff> findByHospitalIdAndStatus(String hospitalId, StaffStatus status);
+
     List<Staff> findByHospitalIdAndEmailIn(String hospitalId, Collection<String> emails);
 
     interface HospitalCount {

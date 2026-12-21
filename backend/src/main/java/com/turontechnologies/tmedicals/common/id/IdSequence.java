@@ -7,7 +7,8 @@ public enum IdSequence {
     AUDIT("seq_audit", "AU", 6),
     EMAIL("seq_email", "EM", 6),
     BILL("seq_bill", "BL", 5),
-    TRANSACTION("seq_transaction", "TX", 5);
+    TRANSACTION("seq_transaction", "TX", 5),
+    CONSULTATION("seq_consultation", "CN", 5);
 
     private final String dbName;
     private final String prefix;

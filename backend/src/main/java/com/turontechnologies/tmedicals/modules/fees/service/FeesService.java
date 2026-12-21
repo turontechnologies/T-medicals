@@ -25,6 +25,19 @@ public class FeesService {
                 .orElse(0L);
     }
 
+    /** A consultation type that can be booked now: not archived. Fee in naira. */
+    public record BookableType(String id, String name, long fee) {}
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<BookableType> bookableConsultType(String hospitalId, String typeId) {
+        return fees.findById(hospitalId).stream()
+                .flatMap(f -> f.getConsultTypes().stream())
+                .filter(t -> t.id().equals(typeId) && !t.archived())
+                .findFirst()
+                .map(t -> new BookableType(t.id(), t.name(),
+                        t.fee().setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()));
+    }
+
     /** The starting price list for a new hospital ({@code defaultFees} in the frontend's core.ts). */
     public void createDefaults(String hospitalId) {
         fees.save(new HospitalFees(

@@ -30,6 +30,7 @@ import com.turontechnologies.tmedicals.modules.billing.entity.BillTotals;
 import com.turontechnologies.tmedicals.modules.billing.entity.PaymentMethod;
 import com.turontechnologies.tmedicals.modules.billing.entity.PaymentTransaction;
 import com.turontechnologies.tmedicals.modules.billing.entity.RefType;
+import com.turontechnologies.tmedicals.modules.billing.event.BillCancelled;
 import com.turontechnologies.tmedicals.modules.billing.event.BillFullyPaid;
 import com.turontechnologies.tmedicals.modules.billing.repository.BillRepository;
 import com.turontechnologies.tmedicals.modules.billing.repository.BillSpecs;
@@ -108,6 +109,21 @@ public class BillingService {
         currentUser.require(Module.FINANCE, 1, "view bills");
         Page<Bill> page = bills.findAll(filter.spec(currentUser.hospitalId(), calendar), pageable);
         return PageResponse.from(new PageImpl<>(views.rows(page.getContent()), pageable, page.getTotalElements()));
+    }
+
+    /** The totals of each of these bills, for list rows. Bills of other hospitals are left out. */
+    @Transactional(readOnly = true)
+    public Map<String, BillTotals> totals(String hospitalId, Collection<String> billIds) {
+        if (billIds.isEmpty()) return Map.of();
+        return bills.findAllById(Set.copyOf(billIds)).stream()
+                .filter(b -> b.getHospitalId().equals(hospitalId))
+                .collect(Collectors.toMap(Bill::getId, Bill::totals));
+    }
+
+    /** The full bill as the caller sees it. For modules that raise a bill and return it. */
+    @Transactional(readOnly = true)
+    public BillResponse view(Bill bill) {
+        return views.full(bill, currentUser.get());
     }
 
     /** What is still owed on each of these bills, for list rows. Bills of other hospitals are left out. */
@@ -239,6 +255,8 @@ public class BillingService {
             throw new ConflictException("This bill has payments. Refund them instead of cancelling.");
         }
         bill.cancel(currentUser.actor(), calendar.now(), reason.trim());
+        events.publishEvent(new BillCancelled(bill.getId(), bill.getHospitalId(), bill.getPatientId(),
+                bill.getService(), bill.getRefType(), bill.getRefId(), reason.trim(), bill.getCancelledAt()));
         audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Bill cancelled", ENTITY, bill.getId(),
                 List.of(new FieldChange("Reason", null, reason.trim())));
         return views.full(bill, currentUser.get());

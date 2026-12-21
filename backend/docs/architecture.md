@@ -35,6 +35,8 @@ com.turontechnologies.tmedicals
    Where a module needs to react to another (a paid registration bill makes the patient Active), the first publishes
    an event such as `BillFullyPaid` inside its transaction and the other listens with `@EventListener`, so both
    changes commit or roll back together and neither module depends on the other's internals.
+   Billing publishes `BillFullyPaid` and `BillCancelled`; patients and consultations listen. Where the patients
+   module shows another module's data (the history timeline), that module provides a `PatientHistorySource` bean.
 6. **Schema changes go through Flyway** (`src/main/resources/db/migration`). Hibernate only validates.
 7. **Configuration goes in `AppProperties`**, bound from `app.*` in `application.yml`. Secrets only via env vars.
 8. **All routes are under `/api/v1`.**

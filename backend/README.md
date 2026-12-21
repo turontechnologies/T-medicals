@@ -44,9 +44,12 @@ Lost the email? `POST /auth/forgot-password` with the address sends a new invita
 | Bills | `GET /bills`, `/bills/export`, `/bills/{id}`, `POST /bills/{id}/payments`, `/refund`, `/refund/decision`, `/cancel` |
 | Transactions | `GET /transactions`, `/transactions/export`, `/transactions/{id}/receipt` |
 | Online payments | `POST /payments/online/initialize`, `/payments/online/verify`, `/payments/paystack/webhook` (Paystack) |
+| Consultations | `GET`/`POST /consultations`, `GET /consultations/counts`, `/doctors`, `GET`/`PATCH /consultations/{id}`, `POST /consultations/{id}/start`, `/complete`, `GET /patients/{id}/consultations` |
 
 Activating a hospital the first time creates its default roles and price list, plus an invited Global Admin account for
 each admin contact. Registering a patient raises their registration bill; paying it in full makes them Active.
+Booking a consultation raises its bill; paying it puts the patient in the doctor's queue, and cancelling it
+cancels the visit. Completing with prescriptions or lab tests answers 501 until pharmacy and lab are built.
 Online payments need `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` (see `.env.example`); without them the rest of
 billing works and online payments answer 503. `docs/api-contract.md` marks every endpoint Built or Planned.
 

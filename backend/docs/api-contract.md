@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.1 (21 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.2 (21 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -539,11 +539,11 @@ The timeline on the profile, newest first. **200** `HistoryEvent[]` (not paged):
 
 `ref` is a link, not an embedded record. Open it with the matching GET. The registration event links to its bill: `"ref": { "type": "bill", "id": "BL-00040" }`.
 
-**Built so far:** the `registration` event. The other kinds appear as the consultation, pharmacy and lab modules are built. The response shape won't change.
+**Built so far:** `registration` and `consultation` events (one per completed consultation). The pharmacy and lab kinds appear as those modules are built. The response shape won't change.
 
-### 5.7 `GET /patients/{id}/consultations` · consultation ≥ 3 · Planned
+### 5.7 `GET /patients/{id}/consultations` · consultation ≥ 3 · Built
 
-`Page<ConsultationRow>` (§6.1) for this patient, newest first. This feeds the "Visits" table and the doctor's side history panel.
+Query: `page`, `size`. `Page<ConsultationRow>` (§6.1) for this patient, newest booking first, filtered by the same who-sees-what rule as §6.1. This feeds the "Visits" table and the doctor's side history panel.
 
 ### 5.8 `GET /patients/{id}/prescriptions` · `prescriptions` section · Planned
 
@@ -583,6 +583,7 @@ Consultation shape (`Consultation` in `domain.ts`), with refs expanded:
   "queuedAt": "2026-12-21T08:41:00Z",
   "startedAt": "2026-12-21T09:05:00Z",
   "completedAt": "2026-12-21T09:30:00Z",
+  "cancelledAt": null,
   "billId": "BL-00057",
   "bill": { "total": 5000, "paid": 5000, "refunded": 0, "net": 5000, "balance": 0, "credit": 0, "status": "Fully Paid" },
   "vitals": { "bp": "120/80", "temp": 37.9, "pulse": 88, "weight": 64 },
@@ -606,13 +607,15 @@ Consultation shape (`Consultation` in `domain.ts`), with refs expanded:
 
 - `doctor` is `null` for "any doctor" bookings until someone starts the consultation. Starting assigns the doctor who started it.
 - The status runs **Awaiting payment → Waiting → In progress → Completed**. The move to Waiting happens on its own, when the bill is fully paid (`queuedAt` is set then).
+- **Cancelled** (new in 1.2, not in `domain.ts` yet): cancelling the consultation bill (§9.7) before the patient is seen cancels the consultation and sets `cancelledAt`. A cancelled consultation shows only under `view=all`, and the patient can be booked again. Add `"Cancelled"` to `ConsultationStatus` on the client.
+- `type` holds the name and fee **at booking**. Later fee changes don't rewrite past visits.
 - `draft` holds the in-progress prescription and tests from the wizard. It is shown only to the doctor working on the consultation, and only before completion.
 - Clinical fields (`vitals` through `followUp`, `amendments`, `draft`) are left out unless the caller has consultation ≥ 3.
 - `can` reflects the caller's options. `start` means consultation ≥ 3 and the status is Waiting. `continue` means it's your consultation and it's In progress. `amend` means it's Completed and either your own or you have the see-all permission. `pay` means it's Awaiting payment and you have finance ≥ 2.
 
-**Who sees what.** Doctors (consultation 3 without the see-all permission) see their own consultations and unassigned ones. Admins and anyone with patients ≥ 3 see all of them.
+**Who sees what** (`seesAllConsults` in `core.ts`). These callers see every consultation: the locked Global Admin role, anyone with consultation below 3 (front desk, cashiers), and anyone with settings 3. Everyone else, meaning doctors with consultation 3, sees their own consultations plus unassigned ones that aren't Completed. A consultation the caller can't see answers **404** "Consultation not found." on every endpoint, and lists and counts leave it out.
 
-### 6.1 `GET /consultations` · consultation ≥ 1 · Planned
+### 6.1 `GET /consultations` · consultation ≥ 1 · Built
 
 Query:
 
@@ -633,7 +636,7 @@ type ConsultationRow = Pick<Consultation, "id" | "status" | "bookedAt" | "queued
 
 `diagnosis` is present only for consultation ≥ 3.
 
-### 6.2 `GET /consultations/counts` · consultation ≥ 1 · Planned
+### 6.2 `GET /consultations/counts` · consultation ≥ 1 · Built
 
 Query: `doctorId` (optional). **200**:
 
@@ -641,9 +644,9 @@ Query: `doctorId` (optional). **200**:
 { "queue": 4, "awaitingPayment": 2, "completedToday": 11, "resultsReady": [ { "labTaskId": "LB-00009", "patient": { "id": "HSH-000042", "name": "Amaka Obi" } } ] }
 ```
 
-`resultsReady` lists lab tasks completed in the last 3 days for the calling doctor's own consultations. It feeds the "Results ready" callout.
+`resultsReady` lists lab tasks completed in the last 3 days for the calling doctor's own consultations. It feeds the "Results ready" callout. **Not built yet:** it is always `[]` until the lab module exists. The counts follow the same who-sees-what rule as the list.
 
-### 6.3 `POST /consultations` · consultation ≥ 2 or patients ≥ 2 · Planned
+### 6.3 `POST /consultations` · consultation ≥ 2 or patients ≥ 2 · Built
 
 The book-consultation dialog (RC-03).
 
@@ -660,13 +663,15 @@ Leave out `doctorId`, or send `null`, for "Any doctor". The dialog's patient sea
 | 409 | "Finish this patient’s registration payment first." |
 | 409 | "This patient is suspended." |
 | 409 | "This patient already has an open consultation (CN-00051)." |
-| 400 | "Choose an active consultation type." · "Choose an active doctor." |
+| 400 | `data.typeId` "Choose an active consultation type." · `data.doctorId` "Choose an active doctor." |
 
-### 6.4 `GET /consultations/{id}` · consultation ≥ 1 · Planned
+The bill has one line, `"<type name> consultation"`, qty 1 at the type's fee. Audit: "Consultation booked". A Global Admin can book with their own account. Paying the bill uses §9.3 as usual.
+
+### 6.4 `GET /consultations/{id}` · consultation ≥ 1 · Built
 
 **200** `Consultation`. Opening it does not change anything.
 
-### 6.5 `POST /consultations/{id}/start` · consultation ≥ 3 · Planned
+### 6.5 `POST /consultations/{id}/start` · consultation ≥ 3 · Built
 
 No body. **200** `Consultation` with status "In progress", `startedAt` set and the doctor assigned to the caller.
 
@@ -675,8 +680,11 @@ No body. **200** `Consultation` with status "In progress", `startedAt` set and t
 | 409 | "This consultation isn’t paid yet, so it can’t start." |
 | 409 | "Dr. Kemi Ade has already started this consultation." |
 | 403 | "This consultation is booked with another doctor." |
+| 409 | "This consultation was cancelled." · "This consultation is already completed." |
 
-### 6.6 `PATCH /consultations/{id}` · consultation ≥ 3 (assigned doctor) · Planned
+Starting your own consultation again returns it unchanged. Audit: "Consultation started".
+
+### 6.6 `PATCH /consultations/{id}` · consultation ≥ 3 (assigned doctor) · Built
 
 The wizard's **Save draft**, and **amendments** after completion. The wizard steps are Vitals → Complaint and history → Examination → Diagnosis → Prescription → Lab.
 
@@ -692,10 +700,13 @@ The wizard's **Save draft**, and **amendments** after completion. The wizard ste
 - **In progress:** this saves the fields and the draft. Only the assigned doctor can do it. **200** `Consultation`.
 - **Completed:** this records an **amendment**. Only the clinical fields (`complaint` through `followUp`, plus `vitals`) may change. `draft` is refused with 400. The server adds an entry to `amendments` with one `FieldChange` per field. Orders can't be amended.
 - Any other status returns 409 "Start the consultation first."
+- A field left out is unchanged. Send `""` to empty a text field and `{}` to empty vitals. Text is trimmed.
+- An amendment lists only fields whose value really changed. If nothing changed, no amendment is added. Amending is open to the doctor who saw the patient and to callers who see every consultation (403 "Only the doctor who saw this patient can amend these notes." otherwise). `draft` on a completed consultation gives 400 `data.draft` "Orders can’t be changed after the consultation is completed."
+- `draft.savedAt` is set by the server.
 
 Audit: "Consultation saved" or "Consultation amended".
 
-### 6.7 `POST /consultations/{id}/complete` · consultation ≥ 3 (assigned doctor) · Planned
+### 6.7 `POST /consultations/{id}/complete` · consultation ≥ 3 (assigned doctor) · Built
 
 ```json
 {
@@ -722,9 +733,13 @@ What the server does, all in one transaction:
 | 409 | "Amoxicillin clashes with the patient’s allergy to Penicillin." (the client also warns about this earlier) |
 | 409 | "This consultation is already completed." |
 
-### 6.8 `GET /consultations/doctors` · consultation ≥ 1 or patients ≥ 2 · Planned
+Field errors come back as 400 "Check the highlighted fields." with `data.diagnosis`, or `data["prescription[0].drugId"]` and `data["prescription[0].qty"]` for each bad line.
 
-**200** `StaffRef[]`: active staff with consultation 3 in the Consultation department. Used for the booking dialog and the queue's doctor filter.
+**Built so far (1.2):** completing **without** orders. It saves the notes, sets `outcome: []`, clears the draft, updates the patient's `lastVisitAt` and records "Consultation completed". A request with a non-empty `prescription` or `tests` is checked for the 400s above, then refused with **501** "Sending prescriptions and lab requests isn’t available yet. Finish without them for now." Steps 2–4, the allergy check and the `pharmacyTask` / `labTask` fields arrive with the pharmacy and lab modules. The request shape won't change. Until then, keep the wizard's orders in the draft (§6.6).
+
+### 6.8 `GET /consultations/doctors` · consultation ≥ 1 or patients ≥ 2 · Built
+
+**200** `StaffRef[]`: active staff with consultation 3 in the Consultation department, sorted by name. Used for the booking dialog and the queue's doctor filter.
 
 ---
 
@@ -1188,7 +1203,7 @@ Either way, the person who asked for the refund is notified (**not built yet**, 
 
 ### 9.7 `POST /bills/{id}/cancel` · finance ≥ 3 · Built
 
-`{ "reason": "Booked twice by mistake" }` → **200** `Bill` (Cancelled). The linked consultation, pharmacy task or lab task is cancelled too, if it hasn't started (**not built yet**: arrives with those modules).
+`{ "reason": "Booked twice by mistake" }` → **200** `Bill` (Cancelled). The linked consultation is cancelled too if the patient hasn't been seen yet (Awaiting payment or Waiting). **Built** for consultations. Pharmacy and lab tasks arrive with those modules.
 
 400 `data.reason` "Give a reason." · 409 "This bill has payments. Refund them instead of cancelling." · "This bill is already cancelled." · "Registration bills can’t be cancelled. Suspend the patient instead."
 
@@ -1824,5 +1839,6 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2 | 21 Dec 2026 | Built: consultations (§6.1–6.8) and the patient's Visits table (§5.7). The history timeline now has `consultation` events. Fixed: "who sees what" now matches `seesAllConsults` in `core.ts` (Global Admin, consultation below 3, or settings 3), and hidden consultations return 404. Added: the `Cancelled` status and `cancelledAt` (a cancelled bill cancels a consultation not yet seen); field-keyed 400s for booking and completing; the amendment, draft and repeat-start rules. Not built yet, marked in place: creating pharmacy and lab tasks when completing (501 for now), `resultsReady`, and doctor notifications. |
 | 1.1 | 21 Dec 2026 | Built: patients (§5.1–5.6, 5.10, 5.11) and bills, payments, refunds, transactions and Paystack (§9). Fixed: consult type and lab test IDs are lower-case codes (`general`, `fbc`), not `CT-`/`LT-` numbers. Added messages: photo type, nested field errors, refund approval when less is left, "Registration bills can’t be cancelled…", 502/503 for Paystack, export row limit, date-range errors. Clarified: PATCH can't clear required fields, reactivating an unpaid patient, the webhook signature, credit after a double payment. Not built yet, marked in place: refund notifications, and the consultation, pharmacy and lab side effects of paying or cancelling a bill. |
 | 1.0 | 21 Dec 2026 | First full contract. Built: auth (§3) and platform hospitals (§16.2). Compared with the frontend draft (`frontend/docs/api-contract.md`), this version makes these changes: list rows embed `patient`, `doctor` and `totals`; tab `view` and `/counts` endpoints were added; patient suspend was added; restock takes `batch`; rejecting a refund needs `note`; fees are edited item by item, with lab test search, paging and archiving; the roster takes bulk `PUT /roster/shifts`; staff tabs `work`, `shifts` and `activity` were added; the platform hospital `overview` endpoint covers all tab cards; online payments use initialize → verify with idempotent retry; notifications gained `type` and an unread count; hospital admins carry `accountStatus`; `stats.staff` counts active staff only. |

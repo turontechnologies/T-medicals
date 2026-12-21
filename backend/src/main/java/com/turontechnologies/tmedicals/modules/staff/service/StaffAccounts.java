@@ -60,7 +60,8 @@ public class StaffAccounts implements AccountProvider {
         var perms = s.getRole().getPerms().entrySet().stream()
                 .collect(Collectors.toUnmodifiableMap(e -> e.getKey().label(), Map.Entry::getValue));
         return new AuthenticatedUser(
-                id, UserKind.STAFF, s.getHospitalId(), s.getName(), s.getRole().getName(), perms, sessionId);
+                id, UserKind.STAFF, s.getHospitalId(), s.getName(), s.getRole().getName(), perms, sessionId,
+                s.getRole().isLocked());
     }
 
     @Override

@@ -9,6 +9,7 @@ import java.util.Map;
  *
  * @param hospitalId null for platform admins
  * @param perms      level by module or area label, e.g. {@code {"patients": 2}}
+ * @param fullAccess the hospital's locked Global Admin role, which always sees everything
  */
 public record AuthenticatedUser(
         String id,
@@ -17,7 +18,8 @@ public record AuthenticatedUser(
         String name,
         String role,
         Map<String, Integer> perms,
-        String sessionId) {
+        String sessionId,
+        boolean fullAccess) {
 
     public int level(String key) {
         return perms.getOrDefault(key, 0);
