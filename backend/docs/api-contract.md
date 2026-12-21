@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.2 (21 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.3 (21 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -546,15 +546,15 @@ The timeline on the profile, newest first. **200** `HistoryEvent[]` (not paged):
 
 `ref` is a link, not an embedded record. Open it with the matching GET. The registration event links to its bill: `"ref": { "type": "bill", "id": "BL-00040" }`.
 
-**Built so far:** `registration` and `consultation` events (one per completed consultation). The pharmacy and lab kinds appear as those modules are built. The response shape won't change.
+**Built so far:** `registration`, `consultation` (one per completed consultation), `prescription` (one per prescription, titled "Prescription: <drug names>") and `dispensing` (one per hand-over, "Dispensed: Amoxicillin 500 mg × 10"). Both pharmacy kinds link with `"ref": { "type": "pharmacyTask", "id": "RX-00012" }`. The lab kinds appear with the lab module. The response shape won't change.
 
 ### 5.7 `GET /patients/{id}/consultations` · consultation ≥ 3 · Built
 
 Query: `page`, `size`. `Page<ConsultationRow>` (§6.1) for this patient, newest booking first, filtered by the same who-sees-what rule as §6.1. This feeds the "Visits" table and the doctor's side history panel.
 
-### 5.8 `GET /patients/{id}/prescriptions` · `prescriptions` section · Planned
+### 5.8 `GET /patients/{id}/prescriptions` · `prescriptions` section · Built
 
-`Page<PharmacyTaskRow>` (§7.1).
+Query: `page`, `size`. `Page<PharmacyTaskRow>` (§7.1) for this patient, newest first. Needs consultation ≥ 3 or pharmacy ≥ 1, the same as the `prescriptions` section.
 
 ### 5.9 `GET /patients/{id}/lab-tasks` · `lab` section · Planned
 
@@ -742,7 +742,12 @@ What the server does, all in one transaction:
 
 Field errors come back as 400 "Check the highlighted fields." with `data.diagnosis`, or `data["prescription[0].drugId"]` and `data["prescription[0].qty"]` for each bad line.
 
-**Built so far (1.2):** completing **without** orders. It saves the notes, sets `outcome: []`, clears the draft, updates the patient's `lastVisitAt` and records "Consultation completed". A request with a non-empty `prescription` or `tests` is checked for the 400s above, then refused with **501** "Sending prescriptions and lab requests isn’t available yet. Finish without them for now." Steps 2–4, the allergy check and the `pharmacyTask` / `labTask` fields arrive with the pharmacy and lab modules. The request shape won't change. Until then, keep the wizard's orders in the draft (§6.6).
+**Built so far (1.3):**
+
+- Steps 1 and 2, with the allergy check. Completing saves the notes, clears the draft, updates the patient's `lastVisitAt` and records "Consultation completed". With a prescription, it also creates the RX task and its Pharmacy bill: one line per drug, `"Amoxicillin 500 mg × 21"` at the drug's current price. `outcome` becomes `["Pharmacy"]` and `consultation.pharmacyTaskId` is set. The response carries `pharmacyTask` (§7), or `null` when nothing was prescribed.
+- A `drugId` that isn't on this hospital's drug list gives 400 `data["prescription[i].drugId"]` "Choose a drug for every prescription line."
+- The allergy check compares each drug's name with the patient's allergies. A drug clashes when its name contains the allergy, or when the allergy is a known class and the drug belongs to it: penicillin → amoxicillin, sulfa → co-trimoxazole, plus aspirin and codeine. This is the same rule as `clash` in the consultation screen. On a clash, nothing is saved.
+- **Not built yet:** step 3. A request with a non-empty `tests` is refused with **501** "Sending lab requests isn’t available yet. Finish without tests for now." Nothing is saved. Keep the tests in the draft until the lab module exists. Step 4's notifications are not built either. The request shape won't change.
 
 ### 6.8 `GET /consultations/doctors` · consultation ≥ 1 or patients ≥ 2 · Built
 
@@ -752,40 +757,69 @@ Field errors come back as 400 "Check the highlighted fields." with `data.diagnos
 
 ## 7. Pharmacy
 
+**Built.** Every endpoint in this section is live, except where an item says "not built yet".
+
 Pharmacy task shape (`PharmacyTask`), with refs:
 
 ```json
 {
   "id": "RX-00012",
+  "hospitalId": "H-001",
   "patient": { },
   "patientId": "HSH-000042",
   "consultationId": "CN-00057",
   "doctor": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" },
   "doctorId": "HSH-ST004",
-  "status": "Processing",
+  "status": "Partially Fulfilled",
   "createdAt": "2026-12-21T09:30:00Z",
-  "completedAt": null,
   "items": [
     { "drugId": "DR-00012", "name": "Amoxicillin 500 mg", "dose": "500 mg", "freq": "Three times daily", "duration": "7 days",
-      "qty": 21, "billQty": 21, "dispensed": 0, "stock": 340, "unit": "capsule",
+      "qty": 21, "billQty": 21, "dispensed": 10, "stock": 330, "unit": "capsule",
       "sub": null }
   ],
-  "dispensings": [ { "at": "…", "by": { }, "lines": [ { "name": "Amoxicillin 500 mg", "qty": 10 } ] } ],
+  "dispensings": [ { "at": "2026-12-21T10:02:00Z", "by": { "id": "HSH-ST006", "name": "Bisi Ola", "role": "Pharmacist" },
+                     "lines": [ { "name": "Amoxicillin 500 mg", "qty": 10 } ] } ],
   "billId": "BL-00058",
   "bill": { "total": 4200, "paid": 4200, "refunded": 0, "net": 4200, "balance": 0, "credit": 0, "status": "Fully Paid" },
-  "cancelled": null
+  "cancelled": null,
+  "can": { "adjust": true, "substitute": false, "decide": false, "dispense": true, "cancel": false }
 }
 ```
 
-- `status` is derived (business-rules.md §6): Cancelled, then Completed (everything dispensed), then "Awaiting doctor" (a substitution is pending), then Pending (bill not fully paid), then "Partially Fulfilled" (some dispensed), then Processing (paid and ready).
-- `items[].stock` is the drug's current quantity, which the dispense dialog needs.
-- `sub` is `null`, or a `Substitution` (`{drugId, name, reason, status, by, at, decidedBy?, decidedAt?}`).
+- `status` follows `pharmStatus` in `core.ts`, and the first rule that matches wins:
+  1. Cancelled.
+  2. "Awaiting doctor": a substitution is pending.
+  3. Completed: every item has `dispensed ≥ billQty`.
+  4. "Partially Fulfilled": something has been dispensed.
+  5. Processing: the bill is fully paid.
+  6. Pending.
+- `completedAt` appears once the task is Completed.
+- `items[i].qty` is what the doctor prescribed, and it never changes. `billQty` is what the patient pays for. `stock` and `unit` are the drug's current stock, for the dispense dialog.
+- `sub` is `null`, or a `Substitution`: `{ drugId, name, reason, status: "Pending" | "Approved" | "Rejected", by, at, decidedBy?, decidedAt? }`. An answered substitution stays on the item for the record.
+- `cancelled` is `null`, or `{ by, at, reason }`.
+- `can` lists what the caller may do now:
+  - `adjust`: pharmacy ≥ 2 and the task is still open.
+  - `substitute`: as `adjust`, and nothing is paid on the bill yet.
+  - `decide`: you are the prescribing doctor and a substitution is waiting.
+  - `dispense`: as `adjust`, the bill is fully paid, and no substitution is waiting.
+  - `cancel`: as `adjust`, and nothing has been dispensed.
+- **Who sees what.** Anyone with pharmacy ≥ 1 sees every task. A doctor (consultation ≥ 3) sees the tasks they prescribed. Anything else answers 404 "Prescription not found."
+- A task that is Cancelled or Completed can't change. Writes answer 409 "This prescription was cancelled." or "This prescription is already completed."
 
-`{i}` in the paths below is the item's zero-based index.
+`{i}` in the paths below is the item's zero-based index. An index that doesn't exist answers 404.
 
-### 7.1 `GET /pharmacy/tasks` · pharmacy ≥ 1 · Planned
+### 7.1 `GET /pharmacy/tasks` · pharmacy ≥ 1 · Built
 
-Query: `view` = `pending` (awaiting payment) | `ready` (Processing or Partially Fulfilled) | `awaiting-doctor` | `completed-today` | `history`, plus `q` (patient or drug name) and paging.
+Query: `view`, `q` (patient name, patient ID or drug name), `page`, `size`.
+
+| `view` | Statuses | Order |
+|---|---|---|
+| `open` (default) | everything not Completed or Cancelled: the prototype's first tab | oldest first |
+| `pending` | Pending (awaiting payment) | oldest first |
+| `ready` | Processing, Partially Fulfilled | oldest first |
+| `awaiting-doctor` | Awaiting doctor | oldest first |
+| `completed-today` | Completed since midnight, hospital time | latest finish first |
+| `history` | Completed, Cancelled: the prototype's History tab | newest first |
 
 **200** `Page<PharmacyTaskRow>`:
 
@@ -794,56 +828,65 @@ type PharmacyTaskRow = Pick<PharmacyTask, "id" | "status" | "createdAt" | "compl
   & { patient: PatientRef; doctor: StaffRef; drugs: string[]; billTotal: number; billStatus: BillStatus };
 ```
 
-### 7.2 `GET /pharmacy/tasks/counts` · pharmacy ≥ 1 · Planned
+### 7.2 `GET /pharmacy/tasks/counts` · pharmacy ≥ 1 · Built
 
-**200** `{ "pending": 1, "ready": 2, "awaitingDoctor": 0, "completedToday": 5 }`. This also feeds the sidebar badge, which shows `ready`.
+**200** `{ "open": 3, "pending": 1, "ready": 2, "awaitingDoctor": 0, "completedToday": 5 }`. The sidebar badge shows `ready`.
 
-### 7.3 `GET /pharmacy/tasks/{id}` · pharmacy ≥ 1, or consultation ≥ 3 for the doctor's own · Planned
+### 7.3 `GET /pharmacy/tasks/{id}` · pharmacy ≥ 1, or consultation ≥ 3 for the doctor's own · Built
 
 **200** `PharmacyTask`.
 
-### 7.4 `PUT /pharmacy/tasks/{id}/items/{i}/bill-quantity` · pharmacy ≥ 2 · Planned
+### 7.4 `PUT /pharmacy/tasks/{id}/items/{i}/bill-quantity` · pharmacy ≥ 2 · Built
 
 ```json
 { "billQty": 14, "reason": "Patient already has 7 at home" }
 ```
 
-This changes how many are billed (story PH-01). The bill line changes with it, and an adjustment entry is added to the bill.
+This changes how many are billed (story PH-01). The bill line's quantity and amount change with it, an adjustment with the reason is added to the bill, and "Bill adjusted" is audited. If the change leaves the bill exactly paid, the bill becomes Fully Paid and the task moves to Processing. Sending the current `billQty` changes nothing.
 
 | Status | Message |
 |---|---|
-| 400 | "Give a reason for the change." |
+| 400 | `data.reason` "Give a reason for the change." · `data.billQty` "Enter how many to bill." |
 | 409 | "You can’t bill fewer than already dispensed." · "You can’t bill more than was prescribed." |
 | 409 | "This would put the bill below what’s been paid. Request a refund instead." |
 
 **200** `PharmacyTask`.
 
-### 7.5 `POST /pharmacy/tasks/{id}/items/{i}/substitution` · pharmacy ≥ 2 · Planned
+### 7.5 `POST /pharmacy/tasks/{id}/items/{i}/substitution` · pharmacy ≥ 2 · Built
 
 ```json
 { "drugId": "DR-00019", "reason": "Amoxicillin out of stock" }
 ```
 
-**200** `PharmacyTask` with the item's `sub.status` set to "Pending". The doctor gets an in-app notification and an email. Until the doctor answers, the task shows "Awaiting doctor".
+**200** `PharmacyTask` with the item's `sub.status` set to "Pending". Until the doctor answers, the task shows "Awaiting doctor" and can't be dispensed. Audit: "Substitution proposed".
 
 | Status | Message |
 |---|---|
-| 400 | "Choose a different drug." · "Give a reason." |
+| 400 | `data.drugId` "Choose a different drug." (missing, the same drug, or not on the drug list) · `data.reason` "Give a reason." |
 | 409 | "This item already has a substitution waiting for the doctor." |
+| 409 | "This bill already has payments, so the drug can’t be swapped here. Cancel and re-prescribe." |
 
-### 7.6 `POST /pharmacy/tasks/{id}/items/{i}/substitution/decision` · consultation ≥ 3 (the prescribing doctor) · Planned
+**Not built yet:** the in-app notification and email to the doctor. They arrive with notifications (§14). Until then, the doctor finds waiting requests through `can.decide` on their prescriptions.
 
-`{ "approve": true }`. If approved, the item switches to the new drug and the bill line is repriced. Either way the pharmacist is notified. **200** `PharmacyTask`.
+### 7.6 `POST /pharmacy/tasks/{id}/items/{i}/substitution/decision` · consultation ≥ 3 (the prescribing doctor) · Built
 
-409 "There’s no substitution waiting on this item."
+`{ "approve": true }`. If approved, the item switches to the new drug (`drugId` and `name`). The bill line is replaced with `"<new drug> × <billQty>"` at the new drug's price, and a bill adjustment "Substitution for Amoxicillin 500 mg, approved by prescriber" is recorded. If rejected, the item keeps its drug. Either way `sub` stays on the item with its decision. Audit: "Substitution approved" or "Substitution rejected". **200** `PharmacyTask`.
 
-### 7.7 `POST /pharmacy/tasks/{id}/dispense` · pharmacy ≥ 2 · Planned
+| Status | Message |
+|---|---|
+| 409 | "There’s no substitution waiting on this item." |
+| 409 | "This bill already has payments, so the drug can’t be swapped here. Cancel and re-prescribe." (the bill was paid after the request) |
+| 403 | "Only the prescribing doctor can answer this request." |
+
+**Not built yet:** the notification to the pharmacist.
+
+### 7.7 `POST /pharmacy/tasks/{id}/dispense` · pharmacy ≥ 2 · Built
 
 ```json
 { "quantities": { "0": 10, "1": 6 } }
 ```
 
-The keys are item indexes. A partial dispense is allowed (story PH-01). Stock goes down in the same transaction.
+The keys are item indexes, and items left out or sent as `0` are skipped. A partial dispense is allowed (story PH-01). Stock goes down in the same transaction, and the drug rows are locked so two pharmacists can't hand out the same stock. The hand-over is added to `dispensings`. When everything billed has been dispensed, the task is Completed.
 
 | Status | Message |
 |---|---|
@@ -851,43 +894,78 @@ The keys are item indexes. A partial dispense is allowed (story PH-01). Stock go
 | 409 | "Wait for the doctor to answer the substitution request." |
 | 409 | "Only 11 of Amoxicillin 500 mg left to dispense." |
 | 409 | "Only 4 capsule of Amoxicillin 500 mg in stock." |
-| 400 | "Enter a quantity to dispense." |
+| 400 | `data.quantities` "Enter a quantity to dispense." (nothing above 0) · `data["quantities.7"]` "There’s no item 7 on this prescription." |
 
 **200** `PharmacyTask`. Audit: "Drugs dispensed".
 
-### 7.8 `POST /pharmacy/tasks/{id}/cancel` · pharmacy ≥ 2 · Planned
+**Not built yet:** the low-stock notification to pharmacy 3 staff.
 
-`{ "reason": "Patient declined" }`. **200** `PharmacyTask`. If the bill was paid, the response hints that a refund is needed: `"message": "Cancelled. Request a refund for the ₦4,200 paid."`
+### 7.8 `POST /pharmacy/tasks/{id}/cancel` · pharmacy ≥ 2 · Built
 
-409 "Some drugs were already dispensed."
+`{ "reason": "Patient declined" }`. **200** `PharmacyTask` (Cancelled). Audit: "Prescription cancelled".
 
-### 7.9 `GET /pharmacy/drugs` · pharmacy ≥ 1, or consultation ≥ 3 for the prescription picker · Planned
+- **Nothing paid:** the Pharmacy bill is cancelled too. `message` is "Prescription cancelled."
+- **Something paid:** a refund request for everything paid is raised on the bill ("Prescription cancelled: <reason>"), and a finance manager approves it as usual (§9.6). `message` is "Cancelled. A refund of ₦4,200 is waiting for finance approval."
 
-Query: `q` (name), `category`, `stock` (`In stock` | `Low stock` | `Out of stock` | `Expiring soon` | `Expired`), paging. Pass `size=100&inStock=true` for the doctor's picker.
+| Status | Message |
+|---|---|
+| 400 | `data.reason` "Give a reason." |
+| 409 | "Some drugs were already dispensed." |
+| 409 | "This bill already has a refund waiting for approval." |
+
+### 7.9 `GET /pharmacy/drugs` · pharmacy ≥ 1, or consultation ≥ 3 for the prescription picker · Built
+
+Query:
+- `q`: name contains this.
+- `category`: exact match.
+- `stock`: `In stock` | `Low stock` | `Out of stock` | `Expiring soon` | `Expired`.
+- `inStock=true`: only drugs that can be given now (qty above 0 and not expired). The doctor's picker sends `size=100&inStock=true`.
+- `page`, `size`.
 
 **200** `Page<Drug & { stockStatus: StockStatus }>`, sorted by name.
 
-`stockStatus` follows business-rules.md §6: expired first, then out of stock (qty 0), then low stock (qty ≤ reorder), then expiring soon (≤ 90 days), otherwise in stock.
+```json
+{ "id": "DR-00012", "hospitalId": "H-001", "name": "Amoxicillin 500 mg", "category": "Antibiotics", "unit": "capsule",
+  "price": 200, "qty": 340, "reorder": 50, "expiry": "2027-11-30", "stockStatus": "In stock" }
+```
 
-### 7.10 `GET /pharmacy/drugs/summary` · pharmacy ≥ 1 · Planned
+`stockStatus` follows `stockStatus` in `core.ts`, and the first rule that matches wins:
+1. Expired: the expiry date has passed.
+2. Out of stock: qty is 0.
+3. Low stock: qty ≤ reorder.
+4. Expiring soon: it expires within 90 days.
+5. In stock.
 
-**200** `{ "total": 84, "lowStock": 3, "outOfStock": 1, "expiringSoon": 2, "expired": 0, "categories": ["Antibiotics", "Analgesics"] }`. This feeds the inventory header chips and the category filter.
+Drug IDs look like `DR-00012`.
 
-### 7.11 `POST /pharmacy/drugs` · `PUT /pharmacy/drugs/{id}` · pharmacy ≥ 3 · Planned
+`GET /pharmacy/drugs/{id}` (same access) returns one drug in the same shape.
+
+### 7.10 `GET /pharmacy/drugs/summary` · pharmacy ≥ 1 · Built
+
+**200** `{ "total": 84, "lowStock": 3, "outOfStock": 1, "expiringSoon": 2, "expired": 0, "categories": ["Analgesics", "Antibiotics"] }`. This feeds the inventory header chips and the category filter. `categories` is sorted.
+
+### 7.11 `POST /pharmacy/drugs` · `PUT /pharmacy/drugs/{id}` · pharmacy ≥ 3 · Built
 
 ```json
 { "name": "Amoxicillin 500 mg", "category": "Antibiotics", "unit": "capsule", "price": 200, "qty": 500, "reorder": 50, "expiry": "2027-11-30" }
 ```
 
-`qty` is accepted only on create. To change stock later, use restock (§7.12), which keeps an audit trail.
+`qty` is used only on create, and it defaults to 0. On `PUT` it is ignored. To change stock later, use restock (§7.12), which keeps an audit trail. Names are unique within the hospital, ignoring case.
 
-400 field messages: "Enter the drug name." · "Enter a price of at least 1." · "Reorder level can’t be negative." · "Enter the expiry date."
+400 field messages:
+- `data.name` "Enter the drug name."
+- `data.category` "Choose a category."
+- `data.unit` "Enter the unit, such as tablet or bottle."
+- `data.price` "Enter a price of at least 1."
+- `data.qty` "Stock can’t be negative."
+- `data.reorder` "Reorder level can’t be negative."
+- `data.expiry` "Enter the expiry date."
 
 409 "A drug called Amoxicillin 500 mg already exists."
 
-**201/200** `Drug & { stockStatus }`.
+**201/200** `Drug & { stockStatus }`. Audit: "Drug added" (with the starting stock) or "Drug updated" (one change per field that changed). A new price applies to prescriptions written from then on. Existing bills keep their prices.
 
-### 7.12 `POST /pharmacy/drugs/{id}/restock` · pharmacy ≥ 3 · Planned
+### 7.12 `POST /pharmacy/drugs/{id}/restock` · pharmacy ≥ 3 · Built
 
 The receive-stock dialog (story PH-03).
 
@@ -895,7 +973,9 @@ The receive-stock dialog (story PH-03).
 { "qty": 200, "expiry": "2028-01-31", "batch": "AMX-2412-B" }
 ```
 
-`qty` (≥ 1) and `expiry` are required. `batch` is optional. The drug's `expiry` becomes the new batch's date. **200** `Drug & { stockStatus }`. Audit: "Stock received", with Quantity before and after, and the batch.
+`qty` (1 to 1,000,000) and `expiry` are required, and `batch` is optional. The quantity is added, and the drug's `expiry` becomes the new batch's date. **200** `Drug & { stockStatus }`. Audit: "Stock received", with Quantity before and after, the batch and the expiry.
+
+400: `data.qty` "Enter a quantity of at least 1." · `data.expiry` "Enter the expiry date."
 
 ---
 
@@ -1210,7 +1290,7 @@ Either way, the person who asked for the refund is notified (**not built yet**, 
 
 ### 9.7 `POST /bills/{id}/cancel` · finance ≥ 3 · Built
 
-`{ "reason": "Booked twice by mistake" }` → **200** `Bill` (Cancelled). The linked consultation is cancelled too if the patient hasn't been seen yet (Awaiting payment or Waiting). **Built** for consultations. Pharmacy and lab tasks arrive with those modules.
+`{ "reason": "Booked twice by mistake" }` → **200** `Bill` (Cancelled). The linked record is cancelled too: a consultation if the patient hasn't been seen yet (Awaiting payment or Waiting), or a pharmacy task (an unpaid bill means nothing was dispensed). **Built** for consultations and pharmacy. Lab tasks arrive with the lab module.
 
 400 `data.reason` "Give a reason." · 409 "This bill has payments. Refund them instead of cancelling." · "This bill is already cancelled." · "Registration bills can’t be cancelled. Suspend the patient instead."
 
@@ -1846,6 +1926,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.3 | 21 Dec 2026 | Built: pharmacy (§7.1–7.12) and the profile's Prescriptions section (§5.8). Completing a consultation with a prescription now creates the RX task and its bill, with the allergy check (§6.7). Lab tests still answer 501, with a new message. Timeline gains `prescription` and `dispensing` events. Fixed: the pharmacy status order now matches `pharmStatus` in `core.ts`. Added: `view=open` (default) and `history`, `open` in counts, a `can` object on tasks, `GET /pharmacy/drugs/{id}`, `inStock=true`, field-keyed 400s, the category, unit and stock messages for drugs, and a 403 for a doctor answering another doctor's substitution. Changed: cancelling a paid prescription now raises the refund request itself (§7.8), and the message says so. Not built yet, marked in place: substitution and low-stock notifications. |
 | 1.2 | 21 Dec 2026 | Clarified in §3: roles come only from the signed-in account. There is no role switcher, so the prototype's switcher is a demo tool to leave out. Build the UI from `/auth/me` and `can`. Built: consultations (§6.1–6.8) and the patient's Visits table (§5.7). The history timeline now has `consultation` events. Fixed: "who sees what" now matches `seesAllConsults` in `core.ts` (Global Admin, consultation below 3, or settings 3), and hidden consultations return 404. Added: the `Cancelled` status and `cancelledAt` (a cancelled bill cancels a consultation not yet seen); field-keyed 400s for booking and completing; the amendment, draft and repeat-start rules. Not built yet, marked in place: creating pharmacy and lab tasks when completing (501 for now), `resultsReady`, and doctor notifications. |
 | 1.1 | 21 Dec 2026 | Built: patients (§5.1–5.6, 5.10, 5.11) and bills, payments, refunds, transactions and Paystack (§9). Fixed: consult type and lab test IDs are lower-case codes (`general`, `fbc`), not `CT-`/`LT-` numbers. Added messages: photo type, nested field errors, refund approval when less is left, "Registration bills can’t be cancelled…", 502/503 for Paystack, export row limit, date-range errors. Clarified: PATCH can't clear required fields, reactivating an unpaid patient, the webhook signature, credit after a double payment. Not built yet, marked in place: refund notifications, and the consultation, pharmacy and lab side effects of paying or cancelling a bill. |
 | 1.0 | 21 Dec 2026 | First full contract. Built: auth (§3) and platform hospitals (§16.2). Compared with the frontend draft (`frontend/docs/api-contract.md`), this version makes these changes: list rows embed `patient`, `doctor` and `totals`; tab `view` and `/counts` endpoints were added; patient suspend was added; restock takes `batch`; rejecting a refund needs `note`; fees are edited item by item, with lab test search, paging and archiving; the roster takes bulk `PUT /roster/shifts`; staff tabs `work`, `shifts` and `activity` were added; the platform hospital `overview` endpoint covers all tab cards; online payments use initialize → verify with idempotent retry; notifications gained `type` and an unread count; hospital admins carry `accountStatus`; `stats.staff` counts active staff only. |

@@ -1,6 +1,7 @@
 package com.turontechnologies.tmedicals.modules.consultations.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.turontechnologies.tmedicals.modules.patients.dto.PatientRef;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.turontechnologies.tmedicals.common.api.StaffRef;
 import com.turontechnologies.tmedicals.modules.consultations.entity.ConsultationStatus;

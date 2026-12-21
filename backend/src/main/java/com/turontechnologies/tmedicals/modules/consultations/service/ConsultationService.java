@@ -35,7 +35,7 @@ import com.turontechnologies.tmedicals.modules.consultations.dto.ConsultationRow
 import com.turontechnologies.tmedicals.modules.consultations.dto.Counts;
 import com.turontechnologies.tmedicals.modules.consultations.dto.DraftInput;
 import com.turontechnologies.tmedicals.modules.consultations.dto.NotesInput;
-import com.turontechnologies.tmedicals.modules.consultations.dto.PatientRef;
+import com.turontechnologies.tmedicals.modules.patients.dto.PatientRef;
 import com.turontechnologies.tmedicals.modules.consultations.dto.PrescriptionInput;
 import com.turontechnologies.tmedicals.modules.consultations.dto.SaveInput;
 import com.turontechnologies.tmedicals.modules.consultations.entity.Amendment;
@@ -51,6 +51,9 @@ import com.turontechnologies.tmedicals.modules.patients.entity.PatientStatus;
 import com.turontechnologies.tmedicals.modules.patients.service.PatientLookup;
 import com.turontechnologies.tmedicals.modules.patients.service.PatientLookup.Card;
 import com.turontechnologies.tmedicals.modules.patients.service.PatientVisits;
+import com.turontechnologies.tmedicals.modules.pharmacy.entity.PharmacyTask;
+import com.turontechnologies.tmedicals.modules.pharmacy.service.PharmacyTaskService;
+import com.turontechnologies.tmedicals.modules.pharmacy.service.PrescriptionRequest;
 import com.turontechnologies.tmedicals.modules.staff.service.StaffDirectory;
 import com.turontechnologies.tmedicals.security.AuthenticatedUser;
 import com.turontechnologies.tmedicals.security.CurrentUser;
@@ -96,6 +99,7 @@ public class ConsultationService {
     private final StaffDirectory staff;
     private final FeesService fees;
     private final BillingService billing;
+    private final PharmacyTaskService pharmacy;
 
     /** The list tabs (contract §6.1). */
     public enum View {
@@ -294,17 +298,25 @@ public class ConsultationService {
         List<PrescriptionInput> rx = in.prescription() == null ? List.of() : in.prescription();
         List<String> tests = in.tests() == null ? List.of() : in.tests();
         checkPrescription(rx);
-        if (!rx.isEmpty() || !tests.isEmpty()) {
-            // Orders create pharmacy and lab tasks with their bills; those modules come next.
+        if (!tests.isEmpty()) {
+            // Lab requests create a lab task with its bill; the lab module comes next.
             throw new ApiException(HttpStatus.NOT_IMPLEMENTED,
-                    "Sending prescriptions and lab requests isn’t available yet. Finish without them for now.");
+                    "Sending lab requests isn’t available yet. Finish without tests for now.");
         }
         Instant now = calendar.now();
-        c.complete(now, List.of());
+        PharmacyTask rxTask = rx.isEmpty()
+                ? null
+                : pharmacy.prescribe(c.getHospitalId(), c.getPatientId(), c.getId(), c.getDoctorId(), rx.stream()
+                        .map(r -> new PrescriptionRequest(r.drugId().trim(), r.qty(), clean(r.dose()), clean(r.freq()),
+                                clean(r.duration())))
+                        .toList());
+        List<String> outcome = rxTask == null ? List.of() : List.of("Pharmacy");
+        c.complete(now, outcome, rxTask == null ? null : rxTask.getId());
         visits.visited(c.getPatientId(), now);
         audit.recordForPatient(c.getHospitalId(), c.getPatientId(), "Consultation completed", ENTITY, c.getId(),
-                List.of(new FieldChange("Diagnosis", null, c.getDiagnosis())));
-        return new Completed(view(c, me));
+                List.of(new FieldChange("Diagnosis", null, c.getDiagnosis()),
+                        new FieldChange("Outcome", null, outcome.isEmpty() ? "No referral" : String.join(" + ", outcome))));
+        return new Completed(view(c, me), rxTask == null ? null : pharmacy.view(rxTask));
     }
 
     /* ---------- Who sees what ---------- */
@@ -467,10 +479,7 @@ public class ConsultationService {
     }
 
     private PatientRef patientRef(Card p) {
-        return p == null
-                ? null
-                : new PatientRef(p.id(), p.name(), p.sex(), p.dob(), calendar.age(p.dob()), p.phone(), p.allergies(),
-                        p.photo());
+        return PatientRef.of(p, calendar);
     }
 
     private String doctorName(Consultation c) {

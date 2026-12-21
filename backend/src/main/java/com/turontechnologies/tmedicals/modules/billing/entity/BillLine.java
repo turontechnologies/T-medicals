@@ -18,6 +18,11 @@ public record BillLine(
         return new BillLine(description, qty, unit, qty * unit, null, null);
     }
 
+    /** A drug line, so the pharmacy can find it again when it re-prices or swaps the drug. */
+    public static BillLine drug(String description, int qty, long unit, String drugId) {
+        return new BillLine(description, qty, unit, qty * unit, drugId, null);
+    }
+
     public BillLine withQty(int newQty) {
         return new BillLine(description, newQty, unit, newQty * unit, drugId, testId);
     }

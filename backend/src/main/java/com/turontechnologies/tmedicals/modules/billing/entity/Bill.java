@@ -206,6 +206,15 @@ public class Bill extends StringIdEntity {
         refundNote = note;
     }
 
+    /** Replaces one line (an approved drug substitution) and records why. */
+    public void replaceLine(int index, BillLine after, String reason, ActorRef by, Instant at) {
+        BillLine before = lines.get(index);
+        lines.set(index, after);
+        total += after.amount() - before.amount();
+        adjustments.add(new BillAdjustment(
+                at, by.id(), by.name(), by.role(), after.description(), before.amount(), after.amount(), reason));
+    }
+
     /** Re-prices one line (fewer drugs billed, a test that couldn't be done) and records why. */
     public void adjustLine(int index, int qty, String reason, ActorRef by, Instant at) {
         BillLine before = lines.get(index);

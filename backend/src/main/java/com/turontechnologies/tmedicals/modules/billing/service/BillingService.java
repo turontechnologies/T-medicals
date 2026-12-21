@@ -24,6 +24,7 @@ import com.turontechnologies.tmedicals.modules.billing.dto.RefundDecisionResult;
 import com.turontechnologies.tmedicals.modules.billing.dto.RefundInput;
 import com.turontechnologies.tmedicals.modules.billing.dto.TransactionResponse;
 import com.turontechnologies.tmedicals.modules.billing.entity.Bill;
+import com.turontechnologies.tmedicals.modules.billing.entity.BillStatus;
 import com.turontechnologies.tmedicals.modules.billing.entity.BillLine;
 import com.turontechnologies.tmedicals.modules.billing.entity.BillService;
 import com.turontechnologies.tmedicals.modules.billing.entity.BillTotals;
@@ -94,6 +95,74 @@ public class BillingService {
                     calendar.now()));
         }
         return bill;
+    }
+
+    /**
+     * Bills fewer of one line (the patient already has some of a drug). Refused when the bill
+     * would drop below what has been paid: that needs a refund instead.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BillTotals adjustLine(String billId, int index, int qty, String reason) {
+        Bill bill = lock(billId);
+        BillLine line = bill.getLines().get(index);
+        long newTotal = bill.getTotal() - line.amount() + (long) qty * line.unit();
+        if (newTotal < bill.totals().net()) {
+            throw new ConflictException("This would put the bill below what’s been paid. Request a refund instead.");
+        }
+        BillStatus before = bill.totals().status();
+        bill.adjustLine(index, qty, reason, currentUser.actor(), calendar.now());
+        adjusted(bill, line.description(), line.amount(), bill.getLines().get(index).amount(), before);
+        return bill.totals();
+    }
+
+    /** Swaps one line for another (an approved drug substitution). Only while nothing is paid. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BillTotals replaceLine(String billId, int index, BillLine after, String reason) {
+        Bill bill = lock(billId);
+        if (bill.totals().net() > 0) {
+            throw new ConflictException(
+                    "This bill already has payments, so the drug can’t be swapped here. Cancel and re-prescribe.");
+        }
+        BillStatus before = bill.totals().status();
+        long from = bill.getLines().get(index).amount();
+        bill.replaceLine(index, after, reason, currentUser.actor(), calendar.now());
+        adjusted(bill, after.description(), from, after.amount(), before);
+        return bill.totals();
+    }
+
+    /**
+     * The service a bill pays for was called off. An unpaid bill is cancelled; a paid one gets a
+     * refund request for everything paid, for finance to approve. Returns the refund asked for, or 0.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long serviceCancelled(String billId, String reason) {
+        Bill bill = lock(billId);
+        if (bill.isCancelled()) return 0;
+        long net = bill.totals().net();
+        if (net > 0) {
+            if (bill.refundPending()) {
+                throw new ConflictException("This bill already has a refund waiting for approval.");
+            }
+            bill.requestRefund(net, reason, currentUser.actor(), calendar.now());
+            audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Refund requested", ENTITY,
+                    bill.getId(), List.of(new FieldChange("Refund", null, net), new FieldChange("Reason", null, reason)));
+            return net;
+        }
+        bill.cancel(currentUser.actor(), calendar.now(), reason);
+        events.publishEvent(new BillCancelled(bill.getId(), bill.getHospitalId(), bill.getPatientId(),
+                bill.getService(), bill.getRefType(), bill.getRefId(), reason, bill.getCancelledAt()));
+        audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Bill cancelled", ENTITY, bill.getId(),
+                List.of(new FieldChange("Reason", null, reason)));
+        return 0;
+    }
+
+    private void adjusted(Bill bill, String line, long from, long to, BillStatus before) {
+        audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Bill adjusted", ENTITY, bill.getId(),
+                List.of(new FieldChange(line, from, to)));
+        if (before != BillStatus.FULLY_PAID && bill.totals().status() == BillStatus.FULLY_PAID) {
+            events.publishEvent(new BillFullyPaid(bill.getId(), bill.getHospitalId(), bill.getPatientId(),
+                    bill.getService(), bill.getRefType(), bill.getRefId(), calendar.now()));
+        }
     }
 
     /* ---------- Reading ---------- */

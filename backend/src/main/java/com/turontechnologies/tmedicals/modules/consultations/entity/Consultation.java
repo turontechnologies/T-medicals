@@ -161,7 +161,8 @@ public class Consultation extends StringIdEntity {
         return true;
     }
 
-    public void complete(Instant at, List<String> outcome) {
+    public void complete(Instant at, List<String> outcome, String pharmacyTaskId) {
+        this.pharmacyTaskId = pharmacyTaskId;
         this.status = ConsultationStatus.COMPLETED;
         this.completedAt = at;
         this.outcome = List.copyOf(outcome);
