@@ -1,17 +1,26 @@
 "use client";
 
 /**
- * Sign in. In this preview any email and password work: an Active staff email
- * signs in as that staff member, a T-Medical admin email as that admin, and
- * anything else opens the Super Admin view. Replace with POST /auth/login when
- * the backend is ready (see docs/api-contract.md).
+ * Sign in.
+ *
+ * - API mode: POST /auth/login (contract §3.1). The role comes from the account;
+ *   there is no role switcher. Server messages are shown as they are.
+ * - Demo mode: any password works. A staff email signs in as that staff member,
+ *   a T-Medical admin email as that admin, anything else as the Super Admin.
  *
  * Author: Adedara Samuel
  */
-import { type FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
+import { isApiMode } from "@/config/data-source";
+import { routes } from "@/config/routes";
+import { useLogin } from "@/hooks/queries/use-auth";
+import { ApiError } from "@/lib/api/api-error";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
+import { homeFor } from "@/lib/tm/nav";
 
 import { useSignIn } from "./app-shell";
 import { Icon } from "./icon";
@@ -21,27 +30,167 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginScreen() {
   const signIn = useSignIn();
+  const router = useRouter();
+  const login = useLogin();
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
+  const [bad, setBad] = useState<string[]>([]);
 
   useEffect(() => {
     document.title = "Sign in · T-Medical";
   }, []);
 
+  // Already signed in (API mode): go straight to the workspace.
+  const signedIn = isApiMode ? C.me() : null;
+  useEffect(() => {
+    if (signedIn) router.replace(homeFor(signedIn.kind));
+  }, [signedIn, router]);
+
   function submit(e: FormEvent) {
     e.preventDefault();
     const em = email.trim().toLowerCase();
-    if (!em || !EMAIL.test(em)) return setErr("Enter a valid email address.");
-    if (!pass) return setErr("Enter your password.");
+    if (!em || !EMAIL.test(em)) {
+      setBad(["email"]);
+      return setErr("Enter a valid email address.");
+    }
+    if (!pass) {
+      setBad(["password"]);
+      return setErr("Enter your password.");
+    }
     setErr("");
+    setBad([]);
+    if (isApiMode) {
+      login.mutate(
+        { email: em, password: pass },
+        {
+          onSuccess: (r) => router.replace(homeFor(r.me.kind)),
+          onError: (x) => {
+            const ae = ApiError.from(x);
+            setBad(ae.fieldErrors ? Object.keys(ae.fieldErrors) : []);
+            setErr(ae.fieldErrors ? Object.values(ae.fieldErrors)[0] : ae.message);
+          },
+        },
+      );
+      return;
+    }
     const S = C.getState();
     const sa = S.superAdmins.find((x) => x.email.toLowerCase() === em);
     const st = S.staff.find((x) => x.email.toLowerCase() === em && x.status === "Active");
     signIn(st ? "staff" : "super", st ? st.id : sa ? sa.id : "SA-001");
   }
 
+  return (
+    <AuthLayout>
+      <div className="auth-card auth-card--wide">
+        <div className="auth-card__head" style={{ marginBottom: 20 }}>
+          <h2 className="auth-card__title">Sign in</h2>
+          <p className="auth-card__sub">Welcome to T-Medical</p>
+        </div>
+        <form noValidate className="form-grid" style={{ gap: 14 }} onSubmit={submit}>
+          <label className="field">
+            <span className="field__label">Email</span>
+            <input
+              className={cx("input", bad.includes("email") && "is-invalid")}
+              type="email"
+              placeholder="you@hospital.ng"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span
+              className="field__label"
+              style={{ display: "flex", justifyContent: "space-between" }}
+            >
+              Password
+              {isApiMode ? (
+                <Link
+                  className="link-cta"
+                  href={routes.auth.forgotPassword}
+                  style={{ fontSize: "var(--fs-sm)" }}
+                >
+                  Forgot password?
+                </Link>
+              ) : null}
+            </span>
+            <PasswordInput
+              value={pass}
+              onChange={setPass}
+              show={show}
+              setShow={setShow}
+              invalid={bad.includes("password")}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+            />
+          </label>
+          <span className="field__error" role="alert">
+            {err}
+          </span>
+          <button
+            className="btn btn--primary btn--lg btn--block"
+            type="submit"
+            disabled={login.isPending}
+          >
+            {login.isPending ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+      </div>
+      {isApiMode ? null : (
+        <p className="auth__note">
+          Preview: any email and password signs you in. Switch roles from your name at the bottom of
+          the menu.
+        </p>
+      )}
+    </AuthLayout>
+  );
+}
+
+/** Password input with a show/hide toggle (shared by sign-in, invite and reset). */
+export function PasswordInput({
+  value,
+  onChange,
+  show,
+  setShow,
+  invalid,
+  autoComplete,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  show: boolean;
+  setShow: (fn: (v: boolean) => boolean) => void;
+  invalid?: boolean;
+  autoComplete: string;
+  placeholder: string;
+}) {
+  return (
+    <div className="input-icon">
+      <input
+        className={cx("input", invalid && "is-invalid")}
+        type={show ? "text" : "password"}
+        placeholder={placeholder}
+        style={{ paddingLeft: 14 }}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        className="input-icon__end"
+        type="button"
+        aria-label={show ? "Hide password" : "Show password"}
+        onClick={() => setShow((v) => !v)}
+      >
+        <Icon name={show ? "eye-off" : "eye"} />
+      </button>
+    </div>
+  );
+}
+
+/** The two-column auth frame from the design: brand pitch on the left, the card on the right. */
+export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="auth">
       <section className="auth__brand">
@@ -107,57 +256,7 @@ export function LoginScreen() {
         <div className="auth__theme">
           <ThemeToggle />
         </div>
-        <div className="auth__panel">
-          <div className="auth-card auth-card--wide">
-            <div className="auth-card__head" style={{ marginBottom: 20 }}>
-              <h2 className="auth-card__title">Sign in</h2>
-              <p className="auth-card__sub">Welcome to T-Medical</p>
-            </div>
-            <form noValidate className="form-grid" style={{ gap: 14 }} onSubmit={submit}>
-              <label className="field">
-                <span className="field__label">Email</span>
-                <input
-                  className="input"
-                  type="email"
-                  placeholder="you@hospital.ng"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                <span className="field__label">Password</span>
-                <div className="input-icon">
-                  <input
-                    className="input"
-                    type={show ? "text" : "password"}
-                    placeholder="Enter your password"
-                    style={{ paddingLeft: 14 }}
-                    autoComplete="current-password"
-                    value={pass}
-                    onChange={(e) => setPass(e.target.value)}
-                  />
-                  <button
-                    className="input-icon__end"
-                    type="button"
-                    aria-label={show ? "Hide password" : "Show password"}
-                    onClick={() => setShow((v) => !v)}
-                  >
-                    <Icon name={show ? "eye-off" : "eye"} />
-                  </button>
-                </div>
-              </label>
-              <span className={cx("field__error")}>{err}</span>
-              <button className="btn btn--primary btn--lg btn--block" type="submit">
-                Sign in
-              </button>
-            </form>
-          </div>
-          <p className="auth__note">
-            Preview: any email and password signs you in. Switch roles from your name at the bottom
-            of the menu.
-          </p>
-        </div>
+        <div className="auth__panel">{children}</div>
       </section>
     </div>
   );

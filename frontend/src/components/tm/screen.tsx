@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { type ReactNode, useEffect } from "react";
 
+import { moduleAvailable } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import type { ModuleKey } from "@/types/domain";
@@ -32,6 +33,7 @@ export function Screen({
 
   const m = C.me();
   if (!m) return null;
+  if (perm && !moduleAvailable(perm[0])) return <ComingSoon title={title} />;
   if (perm && !C.can(perm[0], perm[1] ?? 1)) {
     return (
       <div className="card">
@@ -50,6 +52,29 @@ export function Screen({
     );
   }
   return <>{children}</>;
+}
+
+/**
+ * Shown for a module or screen the backend hasn't built yet (API mode). The menu hides these,
+ * so people only land here from an old link or bookmark.
+ */
+export function ComingSoon({ title }: { title: string }) {
+  const m = C.me();
+  return (
+    <div className="card">
+      <EmptyState
+        icon="clock"
+        title={`${title} is coming soon`}
+        action={
+          <Link className="btn btn--primary" href={m?.kind === "super" ? routes.admin.dashboard : routes.dashboard}>
+            Back to dashboard
+          </Link>
+        }
+      >
+        This part of T-Medical isn’t available on your workspace yet. It will appear in the menu as soon as it is.
+      </EmptyState>
+    </div>
+  );
 }
 
 /** Shown when a record id in the URL does not exist (or belongs to another hospital). */

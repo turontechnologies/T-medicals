@@ -5,7 +5,9 @@
  * Author: Adedara Samuel
  */
 import type { IconName } from "@/components/tm/icons";
+import { areaAvailable, isApiMode, moduleAvailable, screenAvailable } from "@/config/data-source";
 import { routes } from "@/config/routes";
+import type { ModuleKey, PlatformArea } from "@/types/domain";
 
 import * as C from "./core";
 
@@ -30,24 +32,83 @@ const labBadge = () =>
     (t) => t.paidAt && !t.startedAt && C.labStatus(t) === "Pending",
   ).length || "";
 
-export function navItems(): NavItem[] {
+/** Counts for the sidebar badges in API mode (set by the shell from /…/counts). */
+export interface NavBadges {
+  queue?: number;
+  pharmacy?: number;
+}
+
+/**
+ * The menu for the signed-in person: their role's modules (level ≥ 1) that the
+ * current data source provides (config/data-source.ts).
+ */
+export function navItems(badges: NavBadges = {}): NavItem[] {
   const m = C.me();
   if (!m) return [];
-  if (m.kind === "super")
-    return [
-      { id: "sa-dashboard", label: "Dashboard", icon: "dashboard", href: routes.admin.dashboard },
-      {
-        id: "hospitals",
-        label: "Hospital Management",
-        icon: "hospital",
-        href: routes.admin.hospitals,
-      },
-      { id: "sa-finance", label: "Finance", icon: "wallet", href: routes.admin.finance },
-      { id: "sa-settings", label: "Settings", icon: "settings", href: routes.admin.settings },
-    ];
+  if (m.kind === "super") {
+    const sa: NavItem[] = [];
+    const show = (a: PlatformArea) => areaAvailable(a) && C.areaLevel(a) >= 1;
+    if (show("dashboard"))
+      sa.push({ id: "sa-dashboard", label: "Dashboard", icon: "dashboard", href: routes.admin.dashboard });
+    if (show("hospitals"))
+      sa.push({ id: "hospitals", label: "Hospital Management", icon: "hospital", href: routes.admin.hospitals });
+    if (show("finance")) sa.push({ id: "sa-finance", label: "Finance", icon: "wallet", href: routes.admin.finance });
+    if (show("settings"))
+      sa.push({ id: "sa-settings", label: "Settings", icon: "settings", href: routes.admin.settings });
+    return sa;
+  }
+  const can = (k: ModuleKey) => moduleAvailable(k) && C.can(k);
   const items: NavItem[] = [
     { id: "dashboard", label: "Dashboard", icon: "dashboard", href: routes.dashboard },
   ];
+  if (isApiMode) {
+    if (can("patients")) items.push({ id: "patients", label: "Patients", icon: "users", href: routes.patients });
+    if (can("consultation"))
+      items.push({
+        id: "consultation",
+        label: "Consultation",
+        icon: "stethoscope",
+        href: routes.consultation,
+        badge: badges.queue || "",
+      });
+    if (can("pharmacy"))
+      items.push({
+        id: "pharmacy",
+        label: "Pharmacy",
+        icon: "pill",
+        href: routes.pharmacy,
+        children: [
+          { id: "pharmacy", label: "Tasks", href: routes.pharmacy, badge: badges.pharmacy || "" },
+          { id: "pharmacy-inventory", label: "Inventory", href: routes.pharmacyInventory },
+        ],
+      });
+    if (can("finance"))
+      items.push(
+        screenAvailable("financeOverview")
+          ? {
+              id: "finance",
+              label: "Finance",
+              icon: "wallet",
+              href: routes.finance,
+              children: [
+                { id: "finance", label: "Overview", href: routes.finance },
+                { id: "finance-transactions", label: "Transactions", href: routes.financeTransactions },
+              ],
+            }
+          : { id: "finance-transactions", label: "Finance", icon: "wallet", href: routes.financeTransactions },
+      );
+    (["laboratory", "staff", "roster", "settings"] as const).forEach((k) => {
+      if (!can(k)) return;
+      const def = {
+        laboratory: { label: "Laboratory", icon: "flask", href: routes.laboratory },
+        staff: { label: "Staff Records", icon: "user-check", href: routes.staff },
+        roster: { label: "Roster", icon: "calendar", href: routes.roster },
+        settings: { label: "Settings", icon: "settings", href: routes.settings },
+      }[k] as { label: string; icon: IconName; href: string };
+      items.push({ id: k, ...def });
+    });
+    return items;
+  }
   if (C.can("patients"))
     items.push({ id: "patients", label: "Patients", icon: "users", href: routes.patients });
   if (C.can("consultation"))

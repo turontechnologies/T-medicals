@@ -11,6 +11,10 @@ export const routes = {
   home: "/",
   auth: {
     login: "/login",
+    forgotPassword: "/forgot-password",
+    /** Emailed links from the API: {FRONTEND_URL}/accept-invite?token=… and /reset-password?token=… */
+    acceptInvite: "/accept-invite",
+    resetPassword: "/reset-password",
   },
 
   /* Hospital staff */
