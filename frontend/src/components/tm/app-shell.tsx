@@ -15,7 +15,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { isApiMode, isDemoMode, screenAvailable } from "@/config/data-source";
 import { routes } from "@/config/routes";
+import { useLogout } from "@/hooks/queries/use-auth";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { ago } from "@/lib/tm/format";
@@ -87,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <div className="topbar__spacer" />
           <div className="topbar__actions">
-            <Notes />
+            {screenAvailable("notifications") ? <Notes /> : null}
             <ThemeToggle />
             <ProfileMenu />
           </div>
@@ -111,7 +113,9 @@ function Sidebar({ path }: { path: string }) {
   const org =
     m.kind === "super"
       ? { name: "T-Medical", type: "Platform admin" }
-      : { name: C.hospital().name, type: C.hospital().city };
+      : m.hospital
+        ? { name: m.hospital.name, type: m.role }
+        : { name: C.hospital().name, type: C.hospital().city };
   const isActive = (it: (typeof items)[number]) =>
     it.id === active || (it.children ?? []).some((c) => c.id === active);
 
@@ -181,10 +185,24 @@ function Sidebar({ path }: { path: string }) {
   );
 }
 
-/** "Switch role (preview)" and Log out, under the user's name at the bottom of the sidebar. */
+/** Signs out (API: ends the server session too) and returns to /login. */
+function useSignOut() {
+  const router = useRouter();
+  const logout = useLogout();
+  return async () => {
+    if (isApiMode) await logout();
+    else C.signOut();
+    router.replace(routes.auth.login);
+  };
+}
+
+/**
+ * Log out, under the user's name at the bottom of the sidebar. The demo build also offers
+ * "Switch role (preview)"; with the API, the role comes only from the account you sign in with.
+ */
 function AccountMenu() {
   const m = C.me()!;
-  const router = useRouter();
+  const signOut = useSignOut();
   const signIn = useSignIn();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -210,8 +228,8 @@ function AccountMenu() {
         </span>
       </button>
       <div className="acct-menu" role="menu" hidden={!open}>
-        <div className="acct-menu__label">Switch role (preview)</div>
-        {DEMO.map(([kind, id, role, , icon]) => {
+        {isDemoMode ? <div className="acct-menu__label">Switch role (preview)</div> : null}
+        {(isDemoMode ? DEMO : []).map(([kind, id, role, , icon]) => {
           const cur = m.id === id;
           const person =
             kind === "super" ? state.superAdmins.find((x) => x.id === id) : C.staffMember(id);
@@ -241,14 +259,14 @@ function AccountMenu() {
             </button>
           );
         })}
-        <hr />
+        {isDemoMode ? <hr /> : null}
         <button
           className="acct-menu__item acct-menu__item--danger"
           type="button"
           role="menuitem"
           onClick={() => {
-            C.signOut();
-            router.replace(routes.auth.login);
+            setOpen(false);
+            void signOut();
           }}
         >
           <Icon name="logout" className="icon--sm" />
@@ -348,6 +366,8 @@ function Notes() {
 function ProfileMenu() {
   const m = C.me()!;
   const router = useRouter();
+  const signOut = useSignOut();
+  const canOpenProfile = m.kind === "staff" && screenAvailable("staffProfile");
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -371,25 +391,27 @@ function ProfileMenu() {
         <Icon name="chevron-down" className="icon--sm text-3" />
       </button>
       <div className="profile-menu" ref={menu} role="menu" hidden={!open}>
+        {canOpenProfile ? (
+          <button
+            className="menu__item"
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              router.push(routes.staffMember(m.id));
+            }}
+          >
+            <Icon name="user" className="icon--sm" />
+            My profile
+          </button>
+        ) : null}
         <button
           className="menu__item"
           role="menuitem"
           type="button"
           onClick={() => {
             setOpen(false);
-            if (m.kind === "staff") router.push(routes.staffMember(m.id));
-          }}
-        >
-          <Icon name="user" className="icon--sm" />
-          My profile
-        </button>
-        <button
-          className="menu__item"
-          role="menuitem"
-          type="button"
-          onClick={() => {
-            C.signOut();
-            router.replace(routes.auth.login);
+            void signOut();
           }}
         >
           <Icon name="logout" className="icon--sm" />

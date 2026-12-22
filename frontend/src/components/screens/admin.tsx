@@ -177,6 +177,59 @@ function Search({
   );
 }
 
+/**
+ * API mode: only the figures the backend serves today (`stats.staff`). Patients, collections and
+ * commission per hospital arrive with §16.3 and are added here then.
+ */
+function apiHospCols(compact: boolean): Column<ApiHospital>[] {
+  const logoCell: Column<ApiHospital> = {
+    key: "n",
+    label: "Hospital",
+    render: (h) => (
+      <div className="member-cell">
+        <HospLogo h={h as unknown as Hospital} className="hosp-logo--sm" />
+        <div className="member-cell__text">
+          <b>{h.name}</b>
+          <div className="member-cell__meta">
+            {h.city}, {h.state}
+          </div>
+        </div>
+      </div>
+    ),
+  };
+  return [
+    logoCell,
+    ...(compact
+      ? []
+      : [
+          { key: "c", label: "Code", className: "nowrap", render: (h: ApiHospital) => h.code },
+          {
+            key: "t",
+            label: "Type",
+            className: "nowrap",
+            render: (h: ApiHospital) => h.type || "",
+          },
+        ]),
+    {
+      key: "s",
+      label: "Active staff",
+      className: "num nowrap",
+      render: (h) => h.stats?.staff ?? 0,
+    },
+    ...(compact
+      ? []
+      : [
+          {
+            key: "o",
+            label: "Onboarded",
+            className: "nowrap",
+            render: (h: ApiHospital) => date(h.createdAt),
+          },
+        ]),
+    { key: "st", label: "Status", className: "nowrap", render: (h) => <Badge status={h.status} /> },
+  ];
+}
+
 function hospCols(compact: boolean): Column<Hospital>[] {
   return [
     {

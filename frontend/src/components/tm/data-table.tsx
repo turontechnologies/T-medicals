@@ -36,6 +36,43 @@ export interface DataTableProps<T> {
   rowClassName?: (row: T) => string;
   /** Changes reset the table to page 1 (e.g. a filter string). */
   resetKey?: string;
+  /**
+   * Server paging (API lists): `rows` is the current page only. `page` is 1-based.
+   * Pair it with `usePaging()` so filters reset to page 1.
+   */
+  server?: ServerPaging;
+  /** Show skeleton rows (first load). */
+  loading?: boolean;
+}
+
+export interface ServerPaging {
+  page: number;
+  size: number;
+  total: number;
+  onPage: (page: number) => void;
+  onSize?: (size: number) => void;
+}
+
+/** Page state for a server-paged table that resets to page 1 when `resetKey` changes. */
+export function usePaging(resetKey: string, initialSize = 10) {
+  const [state, setState] = useState({ page: 1, size: initialSize, key: resetKey });
+  const page = state.key === resetKey ? state.page : 1;
+  return {
+    page,
+    size: state.size,
+    /** zero-based page for the API */
+    apiPage: page - 1,
+    setPage: (p: number) => setState({ page: p, size: state.size, key: resetKey }),
+    setSize: (s: number) => setState({ page: 1, size: s, key: resetKey }),
+    /** props for <DataTable server> once the total is known */
+    server: (total: number): ServerPaging => ({
+      page,
+      size: state.size,
+      total,
+      onPage: (p) => setState({ page: p, size: state.size, key: resetKey }),
+      onSize: (s) => setState({ page: 1, size: s, key: resetKey }),
+    }),
+  };
 }
 
 function pageList(n: number, cur: number): (number | "…")[] {
@@ -62,19 +99,34 @@ export function DataTable<T>({
   onRowClick,
   rowClassName,
   resetKey = "",
+  server,
+  loading = false,
 }: DataTableProps<T>) {
-  const [size, setSize] = useState(initialSize);
+  const [localSize, setLocalSize] = useState(initialSize);
   const [state, setState] = useState({ page: 1, key: resetKey });
+  const size = server ? server.size : localSize;
+  const count = server ? server.total : rows.length;
   // a new filter (resetKey) starts again from page 1
-  const pageRaw = state.key === resetKey ? state.page : 1;
-  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const pageRaw = server ? server.page : state.key === resetKey ? state.page : 1;
+  const pages = Math.max(1, Math.ceil(count / size));
   const page = Math.min(pageRaw, pages);
-  const goTo = (p: number) => setState({ page: Math.min(Math.max(1, p), pages), key: resetKey });
+  const goTo = (p: number) => {
+    const next = Math.min(Math.max(1, p), pages);
+    if (server) server.onPage(next);
+    else setState({ page: next, key: resetKey });
+  };
+  const setSize = (n: number) => {
+    if (server) server.onSize?.(n);
+    else {
+      setLocalSize(n);
+      setState({ page: 1, key: resetKey });
+    }
+  };
 
   const start = (page - 1) * size;
-  const slice = rows.slice(start, start + size);
-  const from = rows.length ? start + 1 : 0;
-  const to = Math.min(page * size, rows.length);
+  const slice = server ? rows : rows.slice(start, start + size);
+  const from = count ? start + 1 : 0;
+  const to = Math.min(page * size, count);
 
   const onClick = (row: T) => (e: MouseEvent<HTMLTableRowElement>) => {
     if (!onRowClick) return;
@@ -99,8 +151,25 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody>
-            {slice.length ? (
+          <tbody aria-busy={loading || undefined}>
+            {loading && !slice.length ? (
+              Array.from({ length: Math.min(size, 6) }, (_, i) => (
+                <tr key={`sk-${i}`} aria-hidden>
+                  {columns.map((c) => (
+                    <td key={c.key}>
+                      <span
+                        className="bone"
+                        style={{
+                          display: "block",
+                          height: 12,
+                          width: `${50 + ((i * 17 + c.key.length * 7) % 40)}%`,
+                        }}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : slice.length ? (
               slice.map((r) => (
                 <tr key={rowId(r)} onClick={onClick(r)} className={rowClassName?.(r)}>
                   {columns.map((c) => (
@@ -131,16 +200,13 @@ export function DataTable<T>({
                 aria-label="Rows per page"
                 value={String(size)}
                 options={pageSizes.map(String)}
-                onChange={(x) => {
-                  setSize(+x);
-                  setState({ page: 1, key: resetKey });
-                }}
+                onChange={(x) => setSize(+x)}
               />{" "}
               per page
             </label>
           ) : null}
           <span>
-            {from}–{to} of {rows.length}
+            {from}–{to} of {count}
           </span>
         </div>
         <div className="pagination__pages">
