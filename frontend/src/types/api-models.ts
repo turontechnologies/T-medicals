@@ -1,0 +1,406 @@
+/**
+ * Response and request shapes of the T-Medical API (backend/docs/api-contract.md, v1.3).
+ * Entities reuse `domain.ts`; this file adds what the API puts around them:
+ * embedded refs (patient, doctor), derived totals, `can` flags, list rows and counts.
+ *
+ * Author: Adedara Samuel
+ */
+import type {
+  AccountStatus,
+  ActorRef,
+  AuditEntry,
+  Bill,
+  BillLine,
+  BillService,
+  BillStatus,
+  BillTotals,
+  Consultation,
+  ConsultationDraft,
+  Drug,
+  HistoryEvent,
+  Hmo,
+  Hospital,
+  HospitalAdminContact,
+  ModuleKey,
+  NextOfKin,
+  Patient,
+  PaymentMethod,
+  PharmacyTask,
+  PlatformArea,
+  PrescriptionInput,
+  PrescriptionItem,
+  Staff,
+  StockStatus,
+  SuperAdmin,
+  Transaction,
+  Vitals,
+} from "./domain";
+
+export type { PageResponse as Page } from "./api";
+
+/* ---------------- Shared refs (§2) ---------------- */
+
+export interface PatientRef {
+  id: string;
+  name: string;
+  sex: string;
+  dob: string;
+  age: number;
+  phone: string;
+  photo?: string;
+  allergies: string[];
+}
+
+export interface StaffRef {
+  id: string;
+  name: string;
+  title: string;
+  photo?: string;
+}
+
+/** A link the server sends instead of a URL; map it with `refHref` (lib/api/refs.ts). */
+export interface RecordRef {
+  type:
+    | "patient"
+    | "consultation"
+    | "pharmacyTask"
+    | "labTask"
+    | "bill"
+    | "inventory"
+    | "transactions"
+    | "roster"
+    | "staff";
+  id?: string;
+}
+
+/* ---------------- Auth (§3) ---------------- */
+
+export interface StaffMe extends Omit<Staff, "account"> {
+  kind: "staff";
+  role: string;
+  perms: Partial<Record<ModuleKey, number>>;
+  account: { status: AccountStatus; lastSignIn: string | null };
+  hospital: { name: string; code: string; logo?: string };
+}
+
+export interface SuperMe extends SuperAdmin {
+  kind: "super";
+  role: string;
+  perms: Partial<Record<PlatformArea, number>>;
+}
+
+export type ApiMe = StaffMe | SuperMe;
+
+export interface LoginResult {
+  accessToken: string;
+  refreshToken: string;
+  me: ApiMe;
+}
+
+/* ---------------- Patients (§5) ---------------- */
+
+export interface ApiPatient extends Patient {
+  age: number;
+  lastVisitAt?: string;
+}
+
+export interface PatientRow {
+  id: string;
+  name: string;
+  sex: string;
+  dob: string;
+  phone: string;
+  photo?: string;
+  status: Patient["status"];
+  registrationBillId?: string;
+  age: number;
+  hmo: Hmo | null;
+  lastVisitAt?: string;
+  allergies: string[];
+  registrationBalance: number;
+}
+
+export interface PatientInputBody {
+  name?: string;
+  sex?: string;
+  dob?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  photo?: string | null;
+  blood?: string | null;
+  genotype?: string | null;
+  allergies?: string[];
+  conditions?: string[];
+  medications?: string[];
+  hmo?: Hmo | null;
+  nok?: Partial<NextOfKin> | null;
+}
+
+export interface PatientCan {
+  edit: boolean;
+  suspend: boolean;
+  notes: boolean;
+  prescriptions: boolean;
+  lab: boolean;
+  bills: boolean;
+  activity: boolean;
+  book: boolean;
+}
+
+export interface PatientDetail {
+  patient: ApiPatient;
+  can: PatientCan;
+}
+
+export type ApiHistoryEvent = Omit<HistoryEvent, "ref"> & { ref?: RecordRef };
+
+/* ---------------- Bills and payments (§9) ---------------- */
+
+export interface BillCan {
+  pay: boolean;
+  payOffline: boolean;
+  requestRefund: boolean;
+  decideRefund: boolean;
+  cancel: boolean;
+}
+
+export interface ApiTransaction extends Omit<Transaction, "platformFee"> {
+  patientName?: string;
+  platformFee?: number;
+}
+
+export interface ApiBill extends Bill {
+  patient: { id: string; name: string; photo?: string };
+  totals: BillTotals;
+  partialAllowed: boolean;
+  transactions: ApiTransaction[];
+  can: BillCan;
+}
+
+export interface BillRow {
+  id: string;
+  service: BillService;
+  createdAt: string;
+  patientId: string;
+  patient: { id: string; name: string; photo?: string };
+  totals: BillTotals;
+  refundStatus?: "Requested" | "Approved" | "Rejected";
+}
+
+export interface Receipt {
+  hospital: { name: string; address: string; phone: string; logo?: string };
+  transactionId: string;
+  billId: string;
+  at: string;
+  patient: { id: string; name: string };
+  service: BillService;
+  lines: BillLine[];
+  amount: number;
+  method: PaymentMethod;
+  reference: string;
+  balanceAfter: number;
+  recordedBy: { name: string };
+}
+
+export interface PaymentResult {
+  bill: ApiBill;
+  transaction: ApiTransaction;
+  receipt: Receipt;
+}
+
+export interface OnlineInit {
+  reference: string;
+  accessCode: string;
+  publicKey: string;
+  amount: number;
+  email: string;
+  label: string;
+  merchant: string;
+}
+
+export interface BillFilters {
+  q?: string;
+  service?: BillService | "";
+  status?: BillStatus | "Refund requested" | "";
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface TransactionFilters {
+  q?: string;
+  billId?: string;
+  method?: PaymentMethod | "";
+  service?: BillService | "";
+  type?: "Payment" | "Refund" | "";
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
+}
+
+/* ---------------- Consultations (§6) ---------------- */
+
+export type ApiConsultationStatus = Consultation["status"] | "Cancelled";
+
+export interface ApiConsultation extends Omit<Consultation, "status" | "draft"> {
+  status: ApiConsultationStatus;
+  patient: PatientRef;
+  type: { id: string; name: string; fee: number };
+  doctor: StaffRef | null;
+  cancelledAt: string | null;
+  bill?: BillTotals;
+  draft?: ConsultationDraft;
+  can: { start: boolean; continue: boolean; amend: boolean; pay: boolean };
+}
+
+export interface ConsultationRow {
+  id: string;
+  status: ApiConsultationStatus;
+  bookedAt: string;
+  queuedAt?: string;
+  startedAt?: string;
+  completedAt?: string;
+  outcome?: string[];
+  billId?: string;
+  diagnosis?: string;
+  patient: PatientRef;
+  doctor: StaffRef | null;
+  type: { id: string; name: string };
+  balance: number;
+  can: { start: boolean; continue: boolean; pay: boolean };
+}
+
+export type ConsultationView = "queue" | "awaiting-payment" | "completed-today" | "all";
+
+export interface ConsultationCounts {
+  queue: number;
+  awaitingPayment: number;
+  completedToday: number;
+  resultsReady: { labTaskId: string; patient: { id: string; name: string } }[];
+}
+
+export interface ConsultationPatch {
+  vitals?: Vitals;
+  complaint?: string;
+  history?: string;
+  exam?: string;
+  diagnosis?: string;
+  notes?: string;
+  followUp?: string;
+  draft?: { rx: PrescriptionInput[]; tests: string[]; labNote: string; step: number };
+}
+
+export interface CompleteBody {
+  notes: Omit<ConsultationPatch, "draft">;
+  prescription: PrescriptionInput[];
+  tests: string[];
+  labNote?: string;
+}
+
+/* ---------------- Pharmacy (§7) ---------------- */
+
+export interface ApiPrescriptionItem extends PrescriptionItem {
+  stock: number;
+  unit: string;
+}
+
+export interface ApiPharmacyTask extends Omit<PharmacyTask, "items" | "cancelled"> {
+  patient: PatientRef;
+  doctor: StaffRef;
+  items: ApiPrescriptionItem[];
+  bill: BillTotals;
+  cancelled: { by: ActorRef; at: string; reason: string } | null;
+  can: {
+    adjust: boolean;
+    substitute: boolean;
+    decide: boolean;
+    dispense: boolean;
+    cancel: boolean;
+  };
+}
+
+export interface PharmacyTaskRow {
+  id: string;
+  status: PharmacyTask["status"];
+  createdAt: string;
+  completedAt?: string;
+  consultationId: string;
+  billId?: string;
+  patient: PatientRef;
+  doctor: StaffRef;
+  drugs: string[];
+  billTotal: number;
+  billStatus: BillStatus;
+}
+
+export type PharmacyView =
+  "open" | "pending" | "ready" | "awaiting-doctor" | "completed-today" | "history";
+
+export interface PharmacyCounts {
+  open: number;
+  pending: number;
+  ready: number;
+  awaitingDoctor: number;
+  completedToday: number;
+}
+
+export type ApiDrug = Drug & { stockStatus: StockStatus };
+
+export interface DrugSummary {
+  total: number;
+  lowStock: number;
+  outOfStock: number;
+  expiringSoon: number;
+  expired: number;
+  categories: string[];
+}
+
+export interface DrugBody {
+  name: string;
+  category: string;
+  unit: string;
+  price: number;
+  qty?: number;
+  reorder: number;
+  expiry: string;
+}
+
+/* ---------------- Platform hospitals (§16.2) ---------------- */
+
+export interface ApiHospitalAdmin extends HospitalAdminContact {
+  accountStatus?: AccountStatus;
+}
+
+export interface ApiHospital extends Omit<Hospital, "admins"> {
+  admins: ApiHospitalAdmin[];
+  stats?: {
+    staff: number;
+    patients?: number;
+    collectedThisMonth?: number;
+    commissionThisMonth?: number;
+  };
+}
+
+export interface HospitalBody {
+  name?: string;
+  code?: string;
+  type?: string;
+  reg?: string;
+  beds?: number;
+  email?: string;
+  phone?: string;
+  website?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  currency?: string;
+  logo?: string;
+  admins?: HospitalAdminContact[];
+}
+
+/* ---------------- Audit ---------------- */
+
+export type ApiAuditEntry = AuditEntry;

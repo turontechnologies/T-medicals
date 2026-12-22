@@ -1,11 +1,11 @@
 /**
  * Query-key factory. Every useQuery/invalidateQueries call takes its key from here,
  * so invalidation is consistent and typo-proof. Mutations invalidate the `all` key
- * of each domain they touch (see "Invalidation map" in docs/api-contract.md).
+ * of each domain they touch (backend/docs/api-contract.md §17, "Cache invalidation map").
  *
  * Author: Adedara Samuel
  */
-type Params = Record<string, unknown> | undefined;
+type Params = object | undefined;
 
 const domain = <const K extends string>(k: K) => ({
   all: [k] as const,
@@ -16,21 +16,33 @@ const domain = <const K extends string>(k: K) => ({
 export const queryKeys = {
   auth: {
     all: ["auth"] as const,
-    me: () => [...queryKeys.auth.all, "me"] as const,
+    me: () => ["auth", "me"] as const,
   },
   dashboard: { all: ["dashboard"] as const, summary: () => ["dashboard", "summary"] as const },
   patients: {
     ...domain("patients"),
-    history: (id: string) => ["patients", "history", id] as const,
-    bills: (id: string) => ["patients", "bills", id] as const,
-    audit: (id: string) => ["patients", "audit", id] as const,
+    section: (id: string, section: string, params?: Params) =>
+      ["patients", "section", id, section, params] as const,
   },
-  consultations: domain("consultations"),
-  pharmacyTasks: domain("pharmacy-tasks"),
-  drugs: domain("drugs"),
+  consultations: {
+    ...domain("consultations"),
+    counts: (params?: Params) => ["consultations", "counts", params] as const,
+    doctors: () => ["consultations", "doctors"] as const,
+  },
+  pharmacyTasks: {
+    ...domain("pharmacy-tasks"),
+    counts: () => ["pharmacy-tasks", "counts"] as const,
+  },
+  drugs: {
+    ...domain("drugs"),
+    summary: () => ["drugs", "summary"] as const,
+  },
   labTasks: domain("lab-tasks"),
   bills: domain("bills"),
-  transactions: domain("transactions"),
+  transactions: {
+    ...domain("transactions"),
+    receipt: (id: string) => ["transactions", "receipt", id] as const,
+  },
   finance: {
     all: ["finance"] as const,
     summary: (params?: Params) => ["finance", "summary", params] as const,
@@ -39,7 +51,6 @@ export const queryKeys = {
   roster: {
     all: ["roster"] as const,
     week: (monday: string) => ["roster", "week", monday] as const,
-    warnings: (monday: string) => ["roster", "warnings", monday] as const,
   },
   settings: {
     all: ["settings"] as const,
@@ -49,7 +60,7 @@ export const queryKeys = {
   },
   notifications: {
     all: ["notifications"] as const,
-    mine: () => ["notifications", "mine"] as const,
+    list: (params?: Params) => ["notifications", "list", params] as const,
   },
   audit: domain("audit"),
   platform: {
@@ -57,13 +68,5 @@ export const queryKeys = {
     dashboard: () => ["platform", "dashboard"] as const,
     hospitals: (params?: Params) => ["platform", "hospitals", params] as const,
     hospital: (id: string) => ["platform", "hospital", id] as const,
-    hospitalTab: (id: string, tab: string, params?: Params) =>
-      ["platform", "hospital", id, tab, params] as const,
-    patient: (id: string) => ["platform", "patient", id] as const,
-    finance: (params?: Params) => ["platform", "finance", params] as const,
-    settings: () => ["platform", "settings"] as const,
-    users: () => ["platform", "users"] as const,
-    roles: () => ["platform", "roles"] as const,
-    audit: (params?: Params) => ["platform", "audit", params] as const,
   },
 } as const;

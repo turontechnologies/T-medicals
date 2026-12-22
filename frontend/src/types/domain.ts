@@ -655,6 +655,15 @@ export interface TMState {
   platform: Platform;
 }
 
-/** The signed-in person, resolved from the session. */
+/**
+ * The signed-in person, resolved from the session. With the API, `perms` (and `hospital` for staff)
+ * come from `GET /auth/me`; in the demo store they are derived from the role.
+ */
 export type Me =
-  (SuperAdmin & { kind: "super"; role: string }) | (Staff & { kind: "staff"; role: string });
+  | (SuperAdmin & { kind: "super"; role: string; perms?: Partial<Record<PlatformArea, number>> })
+  | (Staff & {
+      kind: "staff";
+      role: string;
+      perms?: Partial<Record<ModuleKey, number>>;
+      hospital?: { name: string; code: string; logo?: string };
+    });

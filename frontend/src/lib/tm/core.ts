@@ -133,7 +133,19 @@ export function nextId(prefix: string, width = 5): string {
 
 export const session = () => S().session;
 
+/**
+ * API mode: the signed-in person from GET /auth/me (with server-side `perms`).
+ * When set, it replaces the demo session everywhere (menus, Screen gates, can()).
+ */
+let remoteMe: Me | null = null;
+export function setRemoteMe(m: Me | null) {
+  remoteMe = m;
+  version++;
+  listeners.forEach((l) => l());
+}
+
 export function me(): Me | null {
+  if (remoteMe) return remoteMe;
   const s = actorOverride || S().session;
   if (!s) return null;
   if (s.kind === "super") {
@@ -220,7 +232,15 @@ export const roleOf = (st: Pick<Staff, "roleId">): Role =>
 export function level(module: ModuleKey): number {
   const m = me();
   if (!m || m.kind === "super") return 0;
+  if (m.perms) return m.perms[module] || 0; // from the server
   return roleOf(m).perms[module] || 0;
+}
+/** A Super Admin's level in a platform area (0 for staff). Demo admins have full access. */
+export function areaLevel(area: PlatformArea): number {
+  const m = me();
+  if (!m || m.kind !== "super") return 0;
+  if (m.perms) return m.perms[area] || 0;
+  return 3;
 }
 export const can = (module: ModuleKey, lvl = 1) => level(module) >= lvl;
 function requireLevel(module: ModuleKey, lvl: number, what: string) {
@@ -1997,6 +2017,12 @@ export function init(seedFn: () => void) {
     actorOverride = null;
     persist();
   }
+  version++;
+}
+/** API mode: an empty store, so shared helpers work, with no demo data. */
+export function initEmpty() {
+  if (state) return;
+  state = emptyState();
   version++;
 }
 export function reset(seedFn: () => void) {
