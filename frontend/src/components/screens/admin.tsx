@@ -19,7 +19,12 @@ import Link from "next/link";
 import { type ChangeEvent, type FormEvent, type ReactNode, useState } from "react";
 
 import { AreaChart, BarChart, Donut } from "@/components/tm/charts";
-import { DataTable, type Column } from "@/components/tm/data-table";
+import { DataTable, type Column, usePaging } from "@/components/tm/data-table";
+import { isApiMode } from "@/config/data-source";
+import { useHospitals } from "@/hooks/queries/use-platform";
+import { useDebounced } from "@/hooks/use-debounced";
+import { errorText } from "@/lib/api/api-error";
+import type { ApiHospital } from "@/types/api-models";
 import { Select } from "@/components/tm/fields";
 import { Avatar, Badge, EmptyState, Icon } from "@/components/tm/icon";
 import { confirm, Modal, ModalHead, openDialog, toast } from "@/components/tm/overlay";
@@ -299,9 +304,113 @@ const hospTab = (id: string, tab: HTab) => setSticky(`sa.htab.${id}`, tab);
 export function AdminDashboardScreen() {
   useTM();
   return (
-    <Screen title="Dashboard">
-      <AdminDashboard />
-    </Screen>
+    <Screen title="Dashboard">{isApiMode ? <ApiAdminDashboard /> : <AdminDashboard />}</Screen>
+  );
+}
+
+/**
+ * API mode dashboard, built from the hospitals list until GET /platform/dashboard (§16.1) ships:
+ * hospital counts, the pending-activation callout and the hospitals panel.
+ */
+function ApiAdminDashboard() {
+  const all = useHospitals({ size: 100 });
+  const hs = all.data?.content ?? [];
+  const total = all.data?.totalElements ?? 0;
+  const active = hs.filter((h) => h.status === "Active").length;
+  const pend = hs.filter((h) => h.status === "Pending");
+  const suspended = hs.filter((h) => h.status === "Suspended").length;
+  const canOnboard = C.areaLevel("hospitals") >= 2;
+  return (
+    <>
+      <PageHeader title={greeting(C.me()?.name)} lede="Every hospital on T-Medical, at a glance.">
+        {canOnboard ? (
+          <button className="btn btn--primary" type="button" onClick={() => onboardDialog()}>
+            <Icon name="plus" className="icon--sm" />
+            Onboard hospital
+          </button>
+        ) : null}
+      </PageHeader>
+      {all.isError ? <LoadError error={all.error} retry={() => all.refetch()} /> : null}
+      {pend.length ? (
+        <div className="callout callout--warning">
+          <Icon name="clock" className="icon--sm" />{" "}
+          <span>
+            {plural(pend.length, "hospital")} waiting for activation:{" "}
+            {pend.map((h, i) => (
+              <span key={h.id}>
+                {i ? ", " : ""}
+                <Link href={routes.admin.hospital(h.id)}>{h.name}</Link>
+              </span>
+            ))}
+          </span>
+        </div>
+      ) : null}
+      <div className="stat-tiles">
+        <Tile
+          label="Registered hospitals"
+          value={all.isPending ? "…" : total}
+          sub={`${pend.length} pending · ${suspended} suspended`}
+          icon="hospital"
+        />
+        <Tile
+          label="Active hospitals"
+          value={all.isPending ? "…" : active}
+          sub={`${Math.round((active / Math.max(1, total)) * 100)}% of registered`}
+          icon="check-circle"
+          cls="chip-icon--info"
+        />
+        <Tile
+          label="Active staff"
+          value={all.isPending ? "…" : C.sum(hs, (h) => h.stats?.staff ?? 0).toLocaleString()}
+          sub="Across active hospitals"
+          icon="users"
+          cls="chip-icon--violet"
+        />
+      </div>
+      <Panel>
+        <div className="panel__title-row">
+          <h3 className="panel__title">Hospitals</h3>
+          <Link
+            className="link-cta"
+            href={routes.admin.hospitals}
+            style={{ fontSize: "var(--fs-sm)" }}
+          >
+            Manage <Icon name="arrow-right" className="icon--sm" />
+          </Link>
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <DataTable
+            rows={hs}
+            loading={all.isPending}
+            pageSize={6}
+            className="table--clickable table--fit"
+            onRowClick={(h) => go(routes.admin.hospital(h.id))}
+            columns={apiHospCols(true)}
+            empty={{
+              title: "No hospitals yet",
+              text: "Onboard the first hospital to get started.",
+            }}
+          />
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+/** A failed list or record load, with a retry button. */
+export function LoadError({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <div className="callout callout--danger" role="alert">
+      <Icon name="alert" className="icon--sm" /> <span>{errorText(error)}</span>
+      <button
+        className="btn btn--secondary btn--sm"
+        type="button"
+        style={{ marginLeft: "auto" }}
+        onClick={retry}
+      >
+        Try again
+      </button>
+    </div>
   );
 }
 
@@ -446,6 +555,69 @@ function AdminDashboard() {
 
 export function HospitalsScreen() {
   useTM();
+  return isApiMode ? <ApiHospitalsScreen /> : <DemoHospitalsScreen />;
+}
+
+function ApiHospitalsScreen() {
+  const [f, setF] = useSticky("sa.hosp", { q: "", st: "" });
+  const q = useDebounced(f.q.trim());
+  const paging = usePaging(`${q}|${f.st}`);
+  const list = useHospitals({
+    q,
+    status: f.st as HospitalStatus | "",
+    page: paging.apiPage,
+    size: paging.size,
+  });
+  return (
+    <Screen title="Hospital Management">
+      <PageHeader
+        title="Hospitals"
+        lede="Each hospital works in its own space. Staff never see another hospital’s records."
+      >
+        {C.areaLevel("hospitals") >= 2 ? (
+          <button className="btn btn--primary" type="button" onClick={() => onboardDialog()}>
+            <Icon name="plus" className="icon--sm" />
+            Onboard hospital
+          </button>
+        ) : null}
+      </PageHeader>
+      <section className="panel">
+        <div className="table-toolbar__filters">
+          <Search
+            value={f.q}
+            onChange={(v) => setF({ ...f, q: v })}
+            placeholder="Search name, code or city"
+          />
+          <Select
+            aria-label="Status"
+            style={{ width: "auto" }}
+            value={f.st}
+            onChange={(v) => setF({ ...f, st: v })}
+            options={[{ value: "", label: "All statuses" }, "Active", "Pending", "Suspended"]}
+          />
+        </div>
+        {list.isError ? (
+          <div style={{ marginTop: 16 }}>
+            <LoadError error={list.error} retry={() => list.refetch()} />
+          </div>
+        ) : null}
+        <div style={{ marginTop: 16 }}>
+          <DataTable
+            rows={list.data?.content ?? []}
+            loading={list.isPending}
+            server={paging.server(list.data?.totalElements ?? 0)}
+            className="table--clickable"
+            onRowClick={(h) => go(routes.admin.hospital(h.id))}
+            columns={apiHospCols(false)}
+            empty={{ title: "No hospitals match", text: "Try a different search or status." }}
+          />
+        </div>
+      </section>
+    </Screen>
+  );
+}
+
+function DemoHospitalsScreen() {
   const [f, setF] = useSticky("sa.hosp", { q: "", st: "" });
   const q = f.q.toLowerCase();
   const rows = S().hospitals.filter(
