@@ -16,14 +16,23 @@ import { type ChangeEvent, type FormEvent, type ReactNode, useState } from "reac
 import { DatePicker, Select } from "@/components/tm/fields";
 import { Avatar, Icon, PatientCell } from "@/components/tm/icon";
 import { Modal, ModalHead, openDialog } from "@/components/tm/overlay";
+import { payBill } from "@/components/tm/api-payment";
 import { openPay } from "@/components/tm/payment";
 import { SearchSelect } from "@/components/tm/search-select";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
+import { useDoctors, usePatients } from "@/hooks/queries/use-patients";
+import { useDebounced } from "@/hooks/use-debounced";
+import { runApi } from "@/lib/api/run";
+import { queryKeys } from "@/lib/query/query-keys";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { money } from "@/lib/tm/format";
 import { go } from "@/lib/tm/go";
 import { act } from "@/lib/tm/use-tm";
+import { consultationsService } from "@/services/consultations.service";
+import { patientsService } from "@/services/patients.service";
+import type { PatientInputBody, PatientRow } from "@/types/api-models";
 import type { Patient } from "@/types/domain";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -114,8 +123,36 @@ export function registerDialog(ep: Patient | null = null) {
   return openDialog((done) => <RegisterDialog ep={ep} done={() => done(undefined)} />);
 }
 
+/** Server field paths (contract 5.2) to this form's keys. */
+const SERVER_KEYS: Record<string, Key> = {
+  "nok.name": "nokName",
+  "nok.relationship": "nokRel",
+  "nok.phone": "nokPhone",
+  "nok.email": "nokEmail",
+  "nok.address": "nokAddress",
+  "hmo.provider": "hmoProvider",
+  "hmo.number": "hmoNumber",
+};
+const STEP1: Key[] = [
+  "name",
+  "phone",
+  "sex",
+  "dob",
+  "email",
+  "address",
+  "blood",
+  "genotype",
+  "allergies",
+  "conditions",
+  "medications",
+  "hmoProvider",
+  "hmoNumber",
+];
+
 function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) {
-  const f = C.fees();
+  // API mode: the fee is on the registration bill the server creates (no fees endpoint yet).
+  const f = isApiMode ? null : C.fees();
+  const [busy, setBusy] = useState(false);
   const j = (a?: string[]) => (a || []).join(", ");
   const nk = ep?.nok || null;
   const [v, setV] = useState<Form>({
@@ -200,12 +237,14 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
     if (badEmail.length) return setErr("Check the highlighted email address.");
     setErr("");
     if (step === 1) {
-      const dup = C.byHosp(C.getState().patients).find(
-        (p) =>
-          (!ep || p.id !== ep.id) &&
-          p.phone.replace(/\s/g, "") === val("phone").replace(/\s/g, "") &&
-          p.name.toLowerCase() === val("name").toLowerCase(),
-      );
+      const dup = isApiMode
+        ? undefined
+        : C.byHosp(C.getState().patients).find(
+            (p) =>
+              (!ep || p.id !== ep.id) &&
+              p.phone.replace(/\s/g, "") === val("phone").replace(/\s/g, "") &&
+              p.name.toLowerCase() === val("name").toLowerCase(),
+          );
       if (dup)
         return setErr(
           <>
@@ -246,6 +285,7 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
       medications: list(v.medications),
       hmo: val("hmoProvider") ? { provider: val("hmoProvider"), number: val("hmoNumber") } : null,
     };
+    if (isApiMode) return void saveApi(data);
     if (ep) {
       if (act(() => C.updatePatient(ep.id, data), "Patient details saved.") !== null) done();
       return;
@@ -255,6 +295,84 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
     done();
     go(routes.patient(p.id));
     setTimeout(() => p.registrationBillId && openPay(p.registrationBillId), 50);
+  }
+
+  /** POST /patients (§5.2) or PATCH /patients/{id} (§5.4), then take the registration fee. */
+  async function saveApi(data: {
+    photo?: string;
+    name: string;
+    phone: string;
+    sex: string;
+    dob: string;
+    email: string;
+    address: string;
+    nok: { name: string; relationship: string; phone: string; email: string; address: string };
+    blood: string;
+    genotype: string;
+    allergies: string[];
+    conditions: string[];
+    medications: string[];
+    hmo: { provider: string; number: string } | null;
+  }) {
+    const opt = (x: string) => x || undefined;
+    const body: PatientInputBody = {
+      name: data.name,
+      sex: data.sex,
+      dob: data.dob,
+      phone: data.phone,
+      email: ep ? data.email : opt(data.email),
+      address: ep ? data.address : opt(data.address),
+      photo: ep ? (data.photo ?? null) : data.photo,
+      blood: data.blood || (ep ? null : undefined),
+      genotype: data.genotype || (ep ? null : undefined),
+      allergies: data.allergies,
+      conditions: data.conditions,
+      medications: data.medications,
+      hmo: data.hmo,
+      nok: {
+        name: data.nok.name,
+        relationship: data.nok.relationship,
+        phone: data.nok.phone,
+        email: opt(data.nok.email),
+        address: opt(data.nok.address),
+      },
+    };
+    setBusy(true);
+    const onFieldErrors = (fields: Record<string, string>) => {
+      const keys = Object.keys(fields).map((k) => SERVER_KEYS[k] ?? (k as Key));
+      setBad(new Set(keys));
+      setErr(Object.values(fields)[0]);
+      if (keys.some((k) => STEP1.includes(k))) setStep(1);
+    };
+    const onError = (e: { message: string }) => setErr(e.message);
+    if (ep) {
+      const r = await runApi(() => patientsService.update(ep.id, body), {
+        invalidate: [queryKeys.patients.all],
+        success: "Patient details saved.",
+        onFieldErrors,
+        onError,
+      });
+      setBusy(false);
+      if (r) done();
+      return;
+    }
+    const r = await runApi(() => patientsService.register(body), {
+      invalidate: [queryKeys.patients.all],
+      success: (x) =>
+        x.bill.totals.balance
+          ? `${x.patient.name} registered as ${x.patient.id}. Take the registration fee to finish.`
+          : `${x.patient.name} registered as ${x.patient.id}.`,
+      onFieldErrors,
+      onError: (e) => {
+        onError(e);
+        if (e.status === 409) setStep(1);
+      },
+    });
+    setBusy(false);
+    if (!r) return;
+    done();
+    go(routes.patient(r.patient.id));
+    if (r.bill.totals.balance) setTimeout(() => payBill(r.bill.id), 50);
   }
 
   const steps: [string, 1 | 2][] = [
@@ -272,7 +390,9 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
               Step {step} of 2 ·{" "}
               {ep
                 ? `${ep.id} · Changes are recorded in the patient’s activity log.`
-                : `Registration completes once the ${money(f.registration)} fee is paid.`}
+                : f
+                  ? `Registration completes once the ${money(f.registration)} fee is paid.`
+                  : "Registration completes once the fee is paid."}
             </>
           }
           onClose={done}
@@ -428,8 +548,14 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
                 <Icon name="arrow-left" className="icon--sm" />
                 Back
               </button>
-              <button className="btn btn--primary" type="submit">
-                {ep ? "Save changes" : `Register and take ${money(f.registration)}`}
+              <button className="btn btn--primary" type="submit" disabled={busy}>
+                {busy
+                  ? "Saving…"
+                  : ep
+                    ? "Save changes"
+                    : f
+                      ? `Register and take ${money(f.registration)}`
+                      : "Register and take payment"}
               </button>
             </>
           )}
@@ -443,8 +569,15 @@ function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) 
 /* Book consultation                                                   */
 /* ------------------------------------------------------------------ */
 
-export function bookDialog(patientId: string | null = null) {
-  return openDialog((done) => <BookDialog patientId={patientId} done={() => done(undefined)} />);
+/** Book a consultation. In API mode pass the patient (when known) so the picker can show it. */
+export function bookDialog(patientId: string | null = null, patient?: PickPatient) {
+  return openDialog((done) =>
+    isApiMode ? (
+      <ApiBookDialog patient={patient ?? null} done={() => done(undefined)} />
+    ) : (
+      <BookDialog patientId={patientId} done={() => done(undefined)} />
+    ),
+  );
 }
 
 function BookDialog({ patientId, done }: { patientId: string | null; done: () => void }) {
@@ -596,6 +729,168 @@ function BookDialog({ patientId, done }: { patientId: string | null; done: () =>
           </button>
           <button className="btn btn--primary" type="submit">
             Book and take payment
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Book consultation (API, §6.3)                                       */
+/* ------------------------------------------------------------------ */
+
+export type PickPatient = Pick<PatientRow, "id" | "name" | "phone" | "photo">;
+
+/**
+ * The hospital's consultation types. These are the defaults every hospital starts with
+ * (FeesService); they become editable, and come from GET /settings/fees, with §13.
+ */
+const CONSULT_TYPES = [
+  { id: "general", name: "General", fee: 5000 },
+  { id: "specialist", name: "Specialist", fee: 12000 },
+  { id: "followup", name: "Follow-up", fee: 3000 },
+];
+
+function ApiBookDialog({ patient, done }: { patient: PickPatient | null; done: () => void }) {
+  const [picked, setPicked] = useState<PickPatient | null>(patient);
+  const [q, setQ] = useState("");
+  const search = useDebounced(q.trim(), 250);
+  // The patient picker searches on the server: Active patients only, 8 at a time (§6.3).
+  const list = usePatients({ q: search, status: "Active", size: 8 }, !patient);
+  const doctors = useDoctors();
+  const [type, setType] = useState(CONSULT_TYPES[0].id);
+  const [doctor, setDoctor] = useState("");
+  const [err, setErr] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!picked) {
+      setErr("Choose a patient.");
+      setInvalid(true);
+      return;
+    }
+    setBusy(true);
+    const r = await runApi(() => consultationsService.book(picked.id, type, doctor || null), {
+      invalidate: [queryKeys.consultations.all, queryKeys.patients.all, queryKeys.bills.all],
+      success: (x) => `Consultation booked for ${x.consultation.patient?.name ?? picked.name}.`,
+      onFieldErrors: (f) => setErr(Object.values(f)[0]),
+      onError: (er) => setErr(er.message),
+    });
+    setBusy(false);
+    if (!r) return;
+    done();
+    if (r.bill.totals.balance) setTimeout(() => payBill(r.bill.id), 50);
+  }
+
+  return (
+    <Modal className="modal modal--md" onClose={done} closeOnBackdrop={false}>
+      <form noValidate style={{ display: "contents" }} onSubmit={submit}>
+        <ModalHead
+          title="Book consultation"
+          sub="The patient joins the queue once the bill is paid."
+          onClose={done}
+        />
+        <div className="modal__body form-grid">
+          <div className="field">
+            <span className="field__label">
+              Patient <span className="req">*</span>
+            </span>
+            <SearchSelect
+              items={patient ? [patient] : (list.data?.content ?? [])}
+              selectedItem={picked ?? undefined}
+              value={picked?.id ?? null}
+              itemKey={(p) => p.id}
+              text={(p) => `${p.name} ${p.id} ${p.phone}`}
+              placeholder="Select a patient"
+              searchPlaceholder="Search name, patient ID or phone"
+              onSearch={patient ? undefined : setQ}
+              loading={list.isFetching}
+              render={(p) => <PatientCell person={p} sub={p.phone} />}
+              invalid={invalid}
+              footer={
+                C.can("patients", 2) ? (
+                  <button
+                    type="button"
+                    className="link-cta"
+                    style={{ fontSize: "var(--fs-sm)" }}
+                    onClick={() => {
+                      done();
+                      registerDialog();
+                    }}
+                  >
+                    <Icon name="user-plus" className="icon--sm" />
+                    Register a new patient
+                  </button>
+                ) : null
+              }
+              onChange={(p) => {
+                setPicked(p);
+                setErr("");
+                setInvalid(false);
+              }}
+            />
+            <span className="field__hint">
+              Only active patients are listed. A new patient’s registration fee must be paid first.
+            </span>
+          </div>
+          <div className="field">
+            <span className="field__label">
+              Consultation type <span className="req">*</span>
+            </span>
+            <div className="choice-cards choice-cards--row">
+              {CONSULT_TYPES.map((t) => (
+                <label key={t.id} className={cx("choice-card", type === t.id && "is-checked")}>
+                  <input
+                    className="radio"
+                    type="radio"
+                    name="type"
+                    value={t.id}
+                    checked={type === t.id}
+                    onChange={() => setType(t.id)}
+                  />
+                  <span>
+                    <b>{t.name}</b>
+                    <span>{money(t.fee)}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <label className="field">
+            <span className="field__label">Doctor</span>
+            <Select
+              value={doctor}
+              onChange={setDoctor}
+              options={[
+                { value: "", label: "Any available doctor" },
+                ...(doctors.data ?? []).map((s) => ({
+                  value: s.id,
+                  label: (
+                    <>
+                      {s.name}
+                      {s.title ? <span className="text-3"> · {s.title}</span> : null}
+                    </>
+                  ),
+                })),
+              ]}
+            />
+            <span className="field__hint">
+              {doctors.data && !doctors.data.length
+                ? "No doctors are set up yet, so the booking goes to the shared queue."
+                : "With “Any”, the first free doctor picks the patient from the shared queue."}
+            </span>
+          </label>
+          <span className="field__error">{err}</span>
+        </div>
+        <div className="modal__foot">
+          <button className="btn btn--secondary" type="button" onClick={done}>
+            Cancel
+          </button>
+          <button className="btn btn--primary" type="submit" disabled={busy}>
+            {busy ? "Booking…" : "Book and take payment"}
           </button>
         </div>
       </form>
