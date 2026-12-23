@@ -15,6 +15,7 @@ import { DataTable } from "@/components/tm/data-table";
 import { Avatar, Badge, Icon, PatientCell } from "@/components/tm/icon";
 import { openPay } from "@/components/tm/payment";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { ago, date, dateTime, money, plural } from "@/lib/tm/format";
@@ -36,6 +37,7 @@ import {
   visitModal,
 } from "./common";
 import { bookDialog, registerDialog } from "./patient-dialogs";
+import { ApiPatientScreen, ApiPatientsScreen } from "./patients-api";
 
 const lastVisit = (id: string) =>
   C.getState()
@@ -50,6 +52,7 @@ const lastVisit = (id: string) =>
 
 export function PatientsScreen() {
   useTM();
+  if (isApiMode) return <ApiPatientsScreen />;
   return (
     <Screen title="Patients" perm={["patients", 1]}>
       <PatientList />
@@ -186,6 +189,7 @@ function PatientList() {
 
 export function PatientScreen({ id }: { id: string }) {
   useTM();
+  if (isApiMode) return <ApiPatientScreen id={id} />;
   const p = C.patient(id);
   return (
     <Screen title={p?.name || "Patient"} perm={["patients", 1]}>
