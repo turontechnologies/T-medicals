@@ -26,7 +26,7 @@ import { PageSkeleton } from "@/components/tm/loading";
 import { confirm, Modal, ModalHead, openDialog, toast } from "@/components/tm/overlay";
 import { roleDialog } from "@/components/tm/perm-checklist";
 import { ComingSoon, Screen } from "@/components/tm/screen";
-import { isApiMode } from "@/config/data-source";
+import { areaAvailable, isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import { useHospital, useHospitals } from "@/hooks/queries/use-platform";
 import { useDebounced } from "@/hooks/use-debounced";
@@ -57,6 +57,7 @@ import type {
   Hospital,
   HospitalAdminContact,
   HospitalStatus,
+  PlatformArea,
   PlatformRole,
   SuperAdmin,
 } from "@/types/domain";
@@ -1973,7 +1974,49 @@ function TabLogs({ h }: { h: Hospital }) {
 /* Patient record (read-only, every view logged)                       */
 /* ------------------------------------------------------------------ */
 
+/** Platform areas the backend hasn't built yet render "coming soon" in API mode (§16.4–16.9). */
+function PlannedArea({
+  area,
+  title,
+  children,
+}: {
+  area: PlatformArea;
+  title: string;
+  children: ReactNode;
+}) {
+  if (areaAvailable(area)) return children;
+  return (
+    <Screen title={title}>
+      <ComingSoon title={title} />
+    </Screen>
+  );
+}
+
 export function AdminPatientScreen({ id }: { id: string }) {
+  return (
+    <PlannedArea area="patients" title="Patient record">
+      <DemoAdminPatientScreen id={id} />
+    </PlannedArea>
+  );
+}
+
+export function AdminFinanceScreen() {
+  return (
+    <PlannedArea area="finance" title="Finance">
+      <DemoAdminFinanceScreen />
+    </PlannedArea>
+  );
+}
+
+export function AdminSettingsScreen() {
+  return (
+    <PlannedArea area="settings" title="Settings">
+      <DemoAdminSettingsScreen />
+    </PlannedArea>
+  );
+}
+
+function DemoAdminPatientScreen({ id }: { id: string }) {
   useTM();
   const p = C.patient(id);
   // "Back" returns to the hospital's Patients tab (idempotent, in-memory only).
@@ -2044,7 +2087,7 @@ function commissionSeries(kind: FinKind) {
   return { labels, tips, values };
 }
 
-export function AdminFinanceScreen() {
+function DemoAdminFinanceScreen() {
   useTM();
   const hs = S().hospitals;
   const rows = hs.map((h) => ({
@@ -2233,7 +2276,7 @@ export function AdminFinanceScreen() {
 
 type STab = "platform" | "users" | "roles" | "audit";
 
-export function AdminSettingsScreen() {
+function DemoAdminSettingsScreen() {
   useTM();
   const [tab, setTab] = useSticky<STab>("sa.stab", "platform");
   return (
