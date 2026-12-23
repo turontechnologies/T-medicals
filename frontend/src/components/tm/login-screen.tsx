@@ -12,7 +12,7 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type ReactNode, Suspense, useEffect, useState } from "react";
 
 import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
@@ -21,16 +21,28 @@ import { ApiError } from "@/lib/api/api-error";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { homeFor } from "@/lib/tm/nav";
+import { useAuthStore } from "@/store/auth.store";
 
-import { useSignIn } from "./app-shell";
 import { Icon } from "./icon";
+import { toast } from "./overlay";
 import { ThemeToggle } from "./theme-toggle";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** The current year, read at request time (inside <Suspense>) so the rest of the page can be static. */
+function ThisYear() {
+  return <>{new Date().getFullYear()}</>;
+}
+
 export function LoginScreen() {
-  const signIn = useSignIn();
   const router = useRouter();
+  // Demo sign-in (kept here, not imported from the app shell, so the sign-in page stays small).
+  const signIn = (kind: "super" | "staff", id: string) => {
+    C.signIn(kind, id);
+    router.push(homeFor(kind));
+    const m = C.me();
+    if (m) toast(`Signed in as ${m.name} (${m.role})`);
+  };
   const login = useLogin();
   const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
@@ -42,11 +54,11 @@ export function LoginScreen() {
     document.title = "Sign in · T-Medical";
   }, []);
 
-  // Already signed in (API mode): go straight to the workspace.
-  const signedIn = isApiMode ? C.me() : null;
+  // Already signed in (API mode): "/" restores the session and opens the right home screen.
+  // The page itself renders on the server, so this only reads the saved token after hydration.
   useEffect(() => {
-    if (signedIn) router.replace(homeFor(signedIn.kind));
-  }, [signedIn, router]);
+    if (isApiMode && useAuthStore.getState().accessToken) router.replace("/");
+  }, [router]);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -250,7 +262,13 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             </li>
           </ul>
         </div>
-        <p className="auth__legal">© {new Date().getFullYear()} T-Medical. All rights reserved.</p>
+        <p className="auth__legal">
+          ©{" "}
+          <Suspense fallback={null}>
+            <ThisYear />
+          </Suspense>{" "}
+          T-Medical. All rights reserved.
+        </p>
       </section>
       <section className="auth__main">
         <div className="auth__theme">
