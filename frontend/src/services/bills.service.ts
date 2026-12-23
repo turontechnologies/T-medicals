@@ -20,13 +20,20 @@ import type { PaymentMethod } from "@/types/domain";
 
 import { clean } from "./platform.service";
 
+/**
+ * The server names the file in Content-Disposition, but browsers only let the page read that
+ * header when CORS exposes it. Until it does, build the same name here (contract §9.2).
+ */
+const csvName = (kind: string, f: { from?: string; to?: string }) =>
+  f.from && f.to ? `${kind}-${f.from}-to-${f.to}.csv` : `${kind}.csv`;
+
 export const billsService = {
   list: (f: BillFilters = {}) => api.get<Page<BillRow>>(endpoints.bills.list, { params: clean(f) }),
   export: (f: BillFilters = {}) =>
     api.download(
       endpoints.bills.export,
       clean({ ...f, page: undefined, size: undefined }),
-      "bills.csv",
+      csvName("bills", f),
     ),
   detail: (id: string) => api.get<ApiBill>(endpoints.bills.detail(id)),
   pay: (
@@ -50,7 +57,7 @@ export const billsService = {
     api.download(
       endpoints.transactions.export,
       clean({ ...f, page: undefined, size: undefined }),
-      "transactions.csv",
+      csvName("transactions", f),
     ),
   receipt: (txId: string) => api.get<Receipt>(endpoints.transactions.receipt(txId)),
 
