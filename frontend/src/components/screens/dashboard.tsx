@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { DataTable } from "@/components/tm/data-table";
 import { Avatar, Badge, Icon, PatientCell } from "@/components/tm/icon";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
@@ -20,6 +21,7 @@ import { go } from "@/lib/tm/go";
 import { useTM } from "@/lib/tm/use-tm";
 
 import { PageHeader, Panel, staffName } from "./common";
+import { ApiDashboardScreen } from "./dashboard-api";
 import { bookDialog, registerDialog } from "./patient-dialogs";
 
 function Tile({
@@ -53,6 +55,7 @@ function Tile({
 
 export function DashboardScreen() {
   useTM();
+  if (isApiMode) return <ApiDashboardScreen />;
   return (
     <Screen title="Dashboard">
       <Dashboard />
