@@ -7,6 +7,46 @@ The frontend implements the full T-Medical design (every screen, dialog and rule
 backend** today. This document explains how the app is put together, where the business rules live, and
 how to swap the demo store for real API calls.
 
+## 0. Integration status (December 2026)
+
+The backend contract in [`../../backend/docs/api-contract.md`](../../backend/docs/api-contract.md) (v1.3) is now
+the source of truth for the API. Where it and this folder's `api-contract.md` disagree, the backend's
+contract wins.
+
+`NEXT_PUBLIC_DATA_SOURCE` picks the data source (`src/config/data-source.ts`):
+
+- `api` (default): the real backend. A module appears in the menu only once the backend serves it; its
+  screens show "coming soon" until then.
+- `demo`: the in-browser demo store described below, with every module and no backend needed.
+
+| Area                                                                                | On the API                                                                |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Sign in, sign out, refresh, invite, forgot/reset password (§3)                      | Yes                                                                       |
+| Super Admin: hospitals list, onboard, edit, activate / suspend (§16.2)              | Yes                                                                       |
+| Patients: list, register, profile, edit, suspend, history, bills, activity (§5)     | Yes                                                                       |
+| Booking a consultation (§6.3, §6.8)                                                 | Yes                                                                       |
+| Bills, payments (offline + Paystack), refunds, cancel, receipts, CSV export (§9)    | Yes                                                                       |
+| Hospital dashboard                                                                  | Light version from the counts endpoints until `GET /dashboard` (§4) ships |
+| Consultation queue and wizard (§6), pharmacy (§7)                                   | Next                                                                      |
+| Lab, finance overview, staff, roster, settings, notifications, audit, platform tabs | Waiting for the backend                                                   |
+
+Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-payment.tsx`,
+`hooks/queries/use-*.ts` and `services/*.service.ts`.
+
+**Requests for the backend** (found while integrating):
+
+1. **Expose `Content-Disposition` in CORS** (`Access-Control-Expose-Headers`). Browsers hide that header from
+   the page otherwise, so CSV downloads can't use the server's file name. The frontend builds the same name
+   for now (`services/bills.service.ts`).
+2. **Consider serving the API on the app's origin** (or behind the same domain in production). Cross-origin
+   calls pay a CORS preflight round trip per new URL. `Access-Control-Max-Age: 3600` is already set, but
+   browsers cache preflights per URL, so every new search or page pays one. On a slow mobile network that is
+   roughly 150 to 300 ms per request.
+
+**Performance budget.** The app is tested as a new user on a low-end phone: production build, cold cache,
+CPU slowed 6×, slow 4G (150 ms latency, 1.6 Mbps), 360 px screen. Keep list endpoints paged and small, and
+keep the count endpoints cheap, because the dashboard calls them on every visit.
+
 ## 1. Read these in order
 
 | #   | Document                                       | What it gives you                                                    |
