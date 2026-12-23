@@ -29,6 +29,13 @@ export interface SearchSelectProps<T> {
   limit?: number;
   footer?: ReactNode;
   invalid?: boolean;
+  /**
+   * Server search: called as the user types; `items` are then shown as they come (no local
+   * filtering). Pass `selectedItem` so the chosen item still shows when it drops out of `items`.
+   */
+  onSearch?: (q: string) => void;
+  selectedItem?: T;
+  loading?: boolean;
 }
 
 type PopEl = HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void };
@@ -47,6 +54,9 @@ export function SearchSelect<T>({
   limit = 50,
   footer,
   invalid,
+  onSearch,
+  selectedItem,
+  loading = false,
 }: SearchSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -57,10 +67,14 @@ export function SearchSelect<T>({
   const inp = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
-  const selected = value ? items.find((it) => itemKey(it) === value) : undefined;
+  const selected = value
+    ? (items.find((it) => itemKey(it) === value) ??
+      (selectedItem && itemKey(selectedItem) === value ? selectedItem : undefined))
+    : undefined;
   const query = q.trim().toLowerCase().replace(/\s+/g, " ");
   const all = items.filter(
     (it) =>
+      !!onSearch ||
       !query ||
       text(it).toLowerCase().includes(query) ||
       text(it).toLowerCase().replace(/\s/g, "").includes(query.replace(/\s/g, "")),
@@ -128,6 +142,7 @@ export function SearchSelect<T>({
 
   const openList = () => {
     setQ("");
+    onSearch?.("");
     setActive(
       Math.max(
         0,
@@ -183,6 +198,7 @@ export function SearchSelect<T>({
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
+              onSearch?.(e.target.value);
               setActive(0);
             }}
             onKeyDown={(e) => {
@@ -234,8 +250,10 @@ export function SearchSelect<T>({
                 </li>
               );
             })
+          ) : loading ? (
+            <li className="ss__empty">Searching…</li>
           ) : (
-            <li className="ss__empty">No match for “{q}”</li>
+            <li className="ss__empty">{q ? <>No match for “{q}”</> : "Nothing to show"}</li>
           )}
           {all.length > shown.length ? (
             <li className="ss__empty">
