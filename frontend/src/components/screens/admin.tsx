@@ -714,6 +714,21 @@ const toForm = (h?: Partial<Hospital>): HForm => ({
   currency: h?.currency || "NGN",
 });
 
+/** The form as the API body (contract §16.2). `code` is set once, at onboarding. */
+const hospitalBody = (v: HForm) => ({
+  name: v.name.trim(),
+  type: v.type,
+  reg: v.reg.trim(),
+  beds: +v.beds || 0,
+  email: v.email.trim(),
+  phone: v.phone.trim(),
+  website: v.website.trim(),
+  address: v.address.trim(),
+  city: v.city.trim(),
+  state: v.state.trim(),
+  currency: v.currency,
+});
+
 /** Required/email checks; returns the invalid keys and a message. */
 function checkHospital(v: HForm): [HKey[], string] {
   const miss = H_REQUIRED.filter((k) => !v[k].trim());
@@ -876,8 +891,50 @@ function OnboardDialog({ done }: { done: () => void }) {
   ]);
   const [bad, setBad] = useState<string[]>([]);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
   const setA = (i: number, k: keyof AdminDraft, x: string) =>
     setAdmins(admins.map((a, j) => (j === i ? { ...a, [k]: x } : a)));
+
+  async function onboardApi() {
+    setBusy(true);
+    const h = await runApi(
+      () =>
+        platformService.onboard({
+          ...hospitalBody(v),
+          code: v.code,
+          logo,
+          admins: admins.map((a) => ({
+            name: a.name.trim(),
+            email: a.email.trim().toLowerCase(),
+            phone: a.phone.trim(),
+            title: a.title.trim() || "Hospital Administrator",
+          })),
+        }),
+      {
+        invalidate: [queryKeys.platform.all],
+        success: (x) => `${x.name} added as Pending. Activate it to send the admin invitations.`,
+        onFieldErrors: (fields) => {
+          const keys = fieldKeys(fields, "admins");
+          setBad(keys);
+          setErr(Object.values(fields)[0]);
+          // a hospital field failed: go back to step 1 so it is visible
+          if (keys.some((k) => !/^\d+\./.test(k))) setStep(1);
+        },
+        onError: (e) => {
+          setErr(e.message);
+          if (e.status === 409 && /code/i.test(e.message)) {
+            setBad(["code"]);
+            setStep(1);
+          }
+        },
+      },
+    );
+    setBusy(false);
+    if (h) {
+      done();
+      go(routes.admin.hospital(h.id));
+    }
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -890,7 +947,7 @@ function OnboardDialog({ done }: { done: () => void }) {
         setBad(["code"]);
         return setErr("Use 2 to 4 letters for the short code.");
       }
-      if (S().hospitals.some((h) => h.code === code)) {
+      if (!isApiMode && S().hospitals.some((h) => h.code === code)) {
         setBad(["code"]);
         return setErr(`The code ${code} is already used by another hospital.`);
       }
@@ -908,6 +965,8 @@ function OnboardDialog({ done }: { done: () => void }) {
     const emails = admins.map((a) => a.email.trim().toLowerCase());
     if (new Set(emails).size !== emails.length)
       return setErr("Each admin needs a different email.");
+    setErr("");
+    if (isApiMode) return void onboardApi();
     const h = act(
       () =>
         C.onboardHospital({
@@ -1078,8 +1137,8 @@ function OnboardDialog({ done }: { done: () => void }) {
                 <Icon name="arrow-left" className="icon--sm" />
                 Back
               </button>
-              <button className="btn btn--primary" type="submit">
-                Add hospital
+              <button className="btn btn--primary" type="submit" disabled={busy}>
+                {busy ? "Adding…" : "Add hospital"}
               </button>
             </>
           )}
@@ -1089,8 +1148,10 @@ function OnboardDialog({ done }: { done: () => void }) {
   );
 }
 
-function editHospitalDialog(h: Hospital) {
-  return openDialog((done) => <EditHospitalDialog h={h} done={() => done(undefined)} />);
+function editHospitalDialog(h: Hospital | ApiHospital) {
+  return openDialog((done) => (
+    <EditHospitalDialog h={h as Hospital} done={() => done(undefined)} />
+  ));
 }
 
 function EditHospitalDialog({ h, done }: { h: Hospital; done: () => void }) {
@@ -1098,6 +1159,26 @@ function EditHospitalDialog({ h, done }: { h: Hospital; done: () => void }) {
   const [logo, setLogo] = useState<string | undefined>(h.logo);
   const [bad, setBad] = useState<string[]>([]);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function saveApi() {
+    setBusy(true);
+    const r = await runApi(
+      () => platformService.update(h.id, { ...hospitalBody(v), logo: logo ?? "" }),
+      {
+        invalidate: [queryKeys.platform.all],
+        success: "Hospital details saved.",
+        onFieldErrors: (fields) => {
+          setBad(Object.keys(fields));
+          setErr(Object.values(fields)[0]);
+        },
+        onError: (e) => setErr(e.message),
+      },
+    );
+    setBusy(false);
+    if (r) done();
+  }
+
   return (
     <Modal className="modal modal--split" onClose={done}>
       <form
@@ -1108,6 +1189,8 @@ function EditHospitalDialog({ h, done }: { h: Hospital; done: () => void }) {
           const [b, msg] = checkHospital(v);
           setBad(b);
           if (msg) return setErr(msg);
+          setErr("");
+          if (isApiMode) return void saveApi();
           const { code: _code, beds, ...rest } = v;
           void _code;
           if (
@@ -1159,6 +1242,7 @@ const HTABS: [HTab, string][] = [
 
 export function HospitalScreen({ id }: { id: string }) {
   useTM();
+  if (isApiMode) return <ApiHospitalScreen id={id} />;
   return (
     <Screen title={C.getState().hospitals.find((h) => h.id === id)?.name || "Hospital"}>
       <HospitalPage id={id} />
@@ -1166,43 +1250,128 @@ export function HospitalScreen({ id }: { id: string }) {
   );
 }
 
+function HospitalNotFound() {
+  return (
+    <div className="card">
+      <EmptyState
+        title="Hospital not found"
+        action={
+          <Link className="btn btn--primary" href={routes.admin.hospitals}>
+            Back to hospitals
+          </Link>
+        }
+      />
+    </div>
+  );
+}
+
+const statusToast = (name: string, to: HospitalStatus, wasPending: boolean) =>
+  to === "Active" && wasPending
+    ? `${name} is active. Admin invitations have been sent.`
+    : `${name} is now ${to.toLowerCase()}.`;
+
+const confirmSuspend = (name: string) =>
+  confirm({
+    title: `Suspend ${name}?`,
+    text: "Its staff won’t be able to sign in until it’s reactivated. No data is deleted.",
+    confirmLabel: "Suspend hospital",
+    tone: "danger",
+  });
+
+/**
+ * API mode hospital page (contract §16.2): details and admins (with their account status),
+ * Edit details, Activate / Suspend / Reactivate. The patients, staff, transactions and
+ * activity tabs come with §16.3 and show "coming soon" until then.
+ */
+function ApiHospitalScreen({ id }: { id: string }) {
+  const q = useHospital(id);
+  const [tab, setTab] = useSticky<HTab>(`sa.htab.${id}`, "details");
+  const [busy, setBusy] = useState(false);
+  const h = q.data;
+
+  async function status(to: HospitalStatus) {
+    if (!h || (to === "Suspended" && !(await confirmSuspend(h.name)))) return;
+    setBusy(true);
+    await runApi(() => platformService.setStatus(h.id, to), {
+      invalidate: [queryKeys.platform.all],
+      success: (x) => statusToast(x.name, to, h.status === "Pending"),
+    });
+    setBusy(false);
+  }
+
+  return (
+    <Screen title={h?.name || "Hospital"}>
+      {q.isPending ? (
+        <PageSkeleton tiles={2} />
+      ) : q.isError ? (
+        ApiError.from(q.error).isNotFound ? (
+          <HospitalNotFound />
+        ) : (
+          <LoadError error={q.error} retry={() => q.refetch()} />
+        )
+      ) : h ? (
+        <>
+          <HospitalHead
+            h={h}
+            busy={busy}
+            canManage={C.areaLevel("hospitals") >= 2}
+            onStatus={status}
+            adminCount={h.admins.length || 1}
+          />
+          <Tabs tabs={HTABS} value={tab} onChange={setTab} />
+          <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
+            {tab === "details" ? (
+              <TabDetails h={h as unknown as Hospital} apiAdmins={h.admins} apiStats={h.stats} />
+            ) : (
+              <ComingSoon title={HTABS.find(([k]) => k === tab)![1]} />
+            )}
+          </div>
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
 function HospitalPage({ id }: { id: string }) {
   const h = S().hospitals.find((x) => x.id === id);
   const [tab, setTab] = useSticky<HTab>(`sa.htab.${id}`, "details");
-  if (!h)
-    return (
-      <div className="card">
-        <EmptyState
-          title="Hospital not found"
-          action={
-            <Link className="btn btn--primary" href={routes.admin.hospitals}>
-              Back to hospitals
-            </Link>
-          }
-        />
-      </div>
-    );
+  if (!h) return <HospitalNotFound />;
 
   async function status(to: HospitalStatus) {
-    if (
-      to === "Suspended" &&
-      !(await confirm({
-        title: `Suspend ${h!.name}?`,
-        text: "Its staff won’t be able to sign in until it’s reactivated. No data is deleted.",
-        confirmLabel: "Suspend hospital",
-        tone: "danger",
-      }))
-    )
-      return;
+    if (to === "Suspended" && !(await confirmSuspend(h!.name))) return;
     const wasPending = h!.status === "Pending";
-    act(
-      () => C.setHospitalStatus(h!.id, to),
-      to === "Active" && wasPending
-        ? `${h!.name} is active. Admin invitations have been sent.`
-        : `${h!.name} is now ${to.toLowerCase()}.`,
-    );
+    act(() => C.setHospitalStatus(h!.id, to), statusToast(h!.name, to, wasPending));
   }
 
+  return (
+    <>
+      <HospitalHead h={h} canManage onStatus={status} adminCount={(h.admins || [1]).length} />
+      <Tabs tabs={HTABS} value={tab} onChange={setTab} />
+      <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
+        {tab === "details" ? <TabDetails h={h} /> : null}
+        {tab === "patients" ? <TabPatients h={h} /> : null}
+        {tab === "staff" ? <TabStaff h={h} /> : null}
+        {tab === "transactions" ? <TabTx h={h} /> : null}
+        {tab === "logs" ? <TabLogs h={h} /> : null}
+      </div>
+    </>
+  );
+}
+
+/** Back link, profile head with the status actions, and the Pending / Suspended callouts. */
+function HospitalHead({
+  h,
+  canManage,
+  busy = false,
+  onStatus,
+  adminCount,
+}: {
+  h: Hospital | ApiHospital;
+  canManage: boolean;
+  busy?: boolean;
+  onStatus: (to: HospitalStatus) => void;
+  adminCount: number;
+}) {
   return (
     <>
       <Link className="back-link" href={routes.admin.hospitals}>
