@@ -20,17 +20,21 @@ import { type ChangeEvent, type FormEvent, type ReactNode, useState } from "reac
 
 import { AreaChart, BarChart, Donut } from "@/components/tm/charts";
 import { DataTable, type Column, usePaging } from "@/components/tm/data-table";
-import { isApiMode } from "@/config/data-source";
-import { useHospitals } from "@/hooks/queries/use-platform";
-import { useDebounced } from "@/hooks/use-debounced";
-import { errorText } from "@/lib/api/api-error";
-import type { ApiHospital } from "@/types/api-models";
 import { Select } from "@/components/tm/fields";
 import { Avatar, Badge, EmptyState, Icon } from "@/components/tm/icon";
+import { PageSkeleton } from "@/components/tm/loading";
 import { confirm, Modal, ModalHead, openDialog, toast } from "@/components/tm/overlay";
 import { roleDialog } from "@/components/tm/perm-checklist";
-import { Screen } from "@/components/tm/screen";
+import { ComingSoon, Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
+import { useHospital, useHospitals } from "@/hooks/queries/use-platform";
+import { useDebounced } from "@/hooks/use-debounced";
+import { ApiError, errorText } from "@/lib/api/api-error";
+import { fieldKeys, runApi } from "@/lib/api/run";
+import { queryKeys } from "@/lib/query/query-keys";
+import { platformService } from "@/services/platform.service";
+import type { ApiHospital } from "@/types/api-models";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import {
@@ -1220,8 +1224,8 @@ function EditHospitalDialog({ h, done }: { h: Hospital; done: () => void }) {
           <button className="btn btn--secondary" type="button" onClick={done}>
             Cancel
           </button>
-          <button className="btn btn--primary" type="submit">
-            Save changes
+          <button className="btn btn--primary" type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Save changes"}
           </button>
         </div>
       </form>
@@ -1379,7 +1383,7 @@ function HospitalHead({
         Back to hospitals
       </Link>
       <section className="panel profile-head">
-        <HospLogo h={h} className="hosp-logo--xl" />
+        <HospLogo h={h as Hospital} className="hosp-logo--xl" />
         <div className="profile-head__main">
           <div className="row" style={{ "--gap": "10px" } as React.CSSProperties}>
             <h2 className="profile-head__name">{h.name}</h2>
@@ -1399,39 +1403,57 @@ function HospitalHead({
             </span>
           </div>
         </div>
-        <div className="profile-head__actions">
-          <button
-            className="btn btn--secondary"
-            type="button"
-            onClick={() => editHospitalDialog(h)}
-          >
-            <Icon name="edit" className="icon--sm" />
-            Edit details
-          </button>
-          {h.status === "Pending" ? (
-            <button className="btn btn--primary" type="button" onClick={() => status("Active")}>
-              <Icon name="check" className="icon--sm" />
-              Activate
+        {canManage ? (
+          <div className="profile-head__actions">
+            <button
+              className="btn btn--secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => editHospitalDialog(h)}
+            >
+              <Icon name="edit" className="icon--sm" />
+              Edit details
             </button>
-          ) : null}
-          {h.status === "Active" ? (
-            <button className="btn btn--danger" type="button" onClick={() => status("Suspended")}>
-              Suspend
-            </button>
-          ) : null}
-          {h.status === "Suspended" ? (
-            <button className="btn btn--primary" type="button" onClick={() => status("Active")}>
-              Reactivate
-            </button>
-          ) : null}
-        </div>
+            {h.status === "Pending" ? (
+              <button
+                className="btn btn--primary"
+                type="button"
+                disabled={busy}
+                onClick={() => onStatus("Active")}
+              >
+                <Icon name="check" className="icon--sm" />
+                Activate
+              </button>
+            ) : null}
+            {h.status === "Active" ? (
+              <button
+                className="btn btn--danger"
+                type="button"
+                disabled={busy}
+                onClick={() => onStatus("Suspended")}
+              >
+                Suspend
+              </button>
+            ) : null}
+            {h.status === "Suspended" ? (
+              <button
+                className="btn btn--primary"
+                type="button"
+                disabled={busy}
+                onClick={() => onStatus("Active")}
+              >
+                Reactivate
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </section>
       {h.status === "Pending" ? (
         <div className="callout callout--warning">
           <Icon name="clock" className="icon--sm" />{" "}
           <span>
-            Not active yet. Activating creates {plural((h.admins || [1]).length, "admin account")}{" "}
-            and emails each admin a sign-in link.
+            Not active yet. Activating creates {plural(adminCount, "admin account")} and emails each
+            admin a sign-in link.
           </span>
         </div>
       ) : null}
@@ -1444,14 +1466,6 @@ function HospitalHead({
           </span>
         </div>
       ) : null}
-      <Tabs tabs={HTABS} value={tab} onChange={setTab} />
-      <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
-        {tab === "details" ? <TabDetails h={h} /> : null}
-        {tab === "patients" ? <TabPatients h={h} /> : null}
-        {tab === "staff" ? <TabStaff h={h} /> : null}
-        {tab === "transactions" ? <TabTx h={h} /> : null}
-        {tab === "logs" ? <TabLogs h={h} /> : null}
-      </div>
     </>
   );
 }
@@ -1465,21 +1479,47 @@ function Fact({ k, children }: { k: string; children?: ReactNode }) {
   );
 }
 
-function TabDetails({ h }: { h: Hospital }) {
-  const st = hstats(h);
-  const admins: HospitalAdminContact[] =
-    h.admins && h.admins.length
+/**
+ * In API mode `apiAdmins` carries each admin's `accountStatus` and `apiStats` the server's
+ * figures (staff today; patients and collections when §16.3 adds them).
+ */
+function TabDetails({
+  h,
+  apiAdmins,
+  apiStats,
+}: {
+  h: Hospital;
+  apiAdmins?: ApiHospital["admins"];
+  apiStats?: ApiHospital["stats"];
+}) {
+  const api = !!apiAdmins;
+  const st = api ? null : hstats(h);
+  const admins: (HospitalAdminContact & { accountStatus?: string })[] = apiAdmins
+    ? apiAdmins
+    : h.admins && h.admins.length
       ? h.admins
       : [{ name: h.adminName, email: h.adminEmail, phone: h.adminPhone }];
   const ext = h.logo?.startsWith("data:image/svg") ? "svg" : "png";
   return (
     <>
-      <div className="kpis kpis--4">
-        <Kpi label="Patients" value={st.patients.toLocaleString()} />
-        <Kpi label="Active staff" value={st.staff} />
-        <Kpi label="Consultations completed" value={st.visits.toLocaleString()} />
-        <Kpi label="Collected this month" value={money(st.month)} />
-      </div>
+      {st ? (
+        <div className="kpis kpis--4">
+          <Kpi label="Patients" value={st.patients.toLocaleString()} />
+          <Kpi label="Active staff" value={st.staff} />
+          <Kpi label="Consultations completed" value={st.visits.toLocaleString()} />
+          <Kpi label="Collected this month" value={money(st.month)} />
+        </div>
+      ) : (
+        <div className="kpis kpis--4">
+          <Kpi label="Active staff" value={apiStats?.staff ?? 0} />
+          {apiStats?.patients !== undefined ? (
+            <Kpi label="Patients" value={apiStats.patients.toLocaleString()} />
+          ) : null}
+          {apiStats?.collectedThisMonth !== undefined ? (
+            <Kpi label="Collected this month" value={money(apiStats.collectedThisMonth)} />
+          ) : null}
+        </div>
+      )}
       <section className="detail-card">
         <div className="detail-card__head">
           <h3 className="detail-card__title">Hospital Details</h3>
