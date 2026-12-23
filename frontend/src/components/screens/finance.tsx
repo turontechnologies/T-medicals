@@ -17,10 +17,11 @@ import Link from "next/link";
 import { AreaChart, Donut, type Period, timeSeries } from "@/components/tm/charts";
 import { DataTable } from "@/components/tm/data-table";
 import { DatePicker, Select } from "@/components/tm/fields";
-import { Badge, EmptyState, Icon, PatientCell } from "@/components/tm/icon";
+import { Badge, EmptyState, Icon } from "@/components/tm/icon";
 import { ask, toast } from "@/components/tm/overlay";
 import { openPay } from "@/components/tm/payment";
-import { Screen } from "@/components/tm/screen";
+import { ComingSoon, Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
@@ -31,13 +32,14 @@ import { act, useTM } from "@/lib/tm/use-tm";
 import type { Bill, Transaction } from "@/types/domain";
 
 import { billColumns, PageHeader, Panel, Tabs, txColumns } from "./common";
+import { ApiBillScreen, ApiTransactionsScreen } from "./finance-api";
 
 /* ------------------------------------------------------------------ */
 /* Period filter (shared by overview, bills and transactions)          */
 /* ------------------------------------------------------------------ */
 
-type Preset = "today" | "week" | "month" | "year" | "custom";
-interface Fin {
+export type Preset = "today" | "week" | "month" | "year" | "custom";
+export interface Fin {
   preset: Preset;
   from: string;
   to: string;
@@ -50,7 +52,7 @@ const PRESETS: [Preset, string][] = [
   ["custom", "Custom"],
 ];
 
-function range(f: Fin) {
+export function range(f: Fin) {
   const n = C.now();
   const y = n.getFullYear();
   const m = n.getMonth();
@@ -69,7 +71,7 @@ const inR = (at: string, r: { from: string; to: string }) => {
   const x = C.day(at);
   return x >= r.from && x <= r.to;
 };
-const useFin = () => useSticky<Fin>("fin", { preset: "month", from: "", to: "" });
+export const useFin = () => useSticky<Fin>("fin", { preset: "month", from: "", to: "" });
 
 function CustomDates({ f, set }: { f: Fin; set: (f: Fin) => void }) {
   if (f.preset !== "custom") return null;
@@ -114,7 +116,7 @@ function PresetBar({ f, set }: { f: Fin; set: (f: Fin) => void }) {
 }
 
 /** Compact period picker for table toolbars. */
-function PeriodSelect({ f, set }: { f: Fin; set: (f: Fin) => void }) {
+export function PeriodSelect({ f, set }: { f: Fin; set: (f: Fin) => void }) {
   return (
     <>
       <Select
@@ -157,7 +159,7 @@ function RefundCallout() {
   );
 }
 
-const SERVICES: [Bill["service"], string][] = [
+export const SERVICES: [Bill["service"], string][] = [
   ["Registration", "--series-1"],
   ["Consultation", "--series-2"],
   ["Pharmacy", "--series-3"],
@@ -170,6 +172,13 @@ const SERVICES: [Bill["service"], string][] = [
 
 export function FinanceScreen() {
   useTM();
+  // The overview needs GET /finance/summary (contract 10.1, planned).
+  if (isApiMode)
+    return (
+      <Screen title="Finance" perm={["finance", 1]}>
+        <ComingSoon title="Finance overview" />
+      </Screen>
+    );
   return (
     <Screen title="Finance" perm={["finance", 1]}>
       <PageHeader
@@ -403,6 +412,10 @@ function Overview() {
 /* ------------------------------------------------------------------ */
 
 export function TransactionsScreen() {
+  return isApiMode ? <ApiTransactionsScreen /> : <DemoTransactionsScreen />;
+}
+
+function DemoTransactionsScreen() {
   useTM();
   const [tab, setTab] = useSticky<"bills" | "tx">("fin.tab", "bills");
   return (
@@ -425,8 +438,8 @@ export function TransactionsScreen() {
   );
 }
 
-const SVC_NAMES = SERVICES.map(([s]) => s);
-const BILL_STATUSES = [
+export const SVC_NAMES = SERVICES.map(([s]) => s);
+export const BILL_STATUSES = [
   "Fully Paid",
   "Partially Paid",
   "Unpaid",
@@ -436,7 +449,7 @@ const BILL_STATUSES = [
   "Refund requested",
 ];
 
-function ExportButton({ onClick }: { onClick: () => void }) {
+export function ExportButton({ onClick }: { onClick: () => void }) {
   return (
     <button className="btn btn--secondary fin-bar__export" type="button" onClick={onClick}>
       <Icon name="download" className="icon--sm" />
@@ -667,6 +680,7 @@ function TxTab() {
 
 export function BillScreen({ id }: { id: string }) {
   useTM();
+  if (isApiMode) return <ApiBillScreen id={id} />;
   return (
     <Screen title={`Bill ${id}`}>
       <BillPage id={id} />
