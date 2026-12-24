@@ -280,7 +280,7 @@ function Queue() {
 /* Consultation page                                                   */
 /* ------------------------------------------------------------------ */
 
-const DX = [
+export const DX = [
   "Uncomplicated malaria",
   "Severe malaria",
   "Upper respiratory tract infection",
@@ -324,7 +324,7 @@ export const clash = (p: { allergies?: string[] | null }, drugName: string) =>
     );
   });
 
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   vitals: "Vital signs",
   complaint: "Presenting complaint",
   history: "History",
@@ -333,7 +333,7 @@ const LABELS: Record<string, string> = {
   notes: "Notes and advice",
   followUp: "Follow-up",
 };
-const fmtVal = (v: unknown) =>
+export const fmtVal = (v: unknown) =>
   v == null || v === ""
     ? "—"
     : typeof v === "object"
@@ -623,7 +623,7 @@ function ConsultPage({ id }: { id: string }) {
 }
 
 /** A <dt>/<dd> pair with a placeholder when empty. */
-function F({
+export function F({
   k,
   cls,
   empty = "N/A",
