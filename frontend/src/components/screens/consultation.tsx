@@ -38,7 +38,7 @@ import type {
   Vitals,
 } from "@/types/domain";
 
-import { BackLink, PageHeader, Panel, staffName, Tabs, visibility, visitModal } from "./common";
+import { PageHeader, Panel, staffName, Tabs, visibility, visitModal } from "./common";
 import { ApiConsultationQueueScreen, ApiConsultScreen } from "./consultation-api";
 import { bookDialog } from "./patient-dialogs";
 
