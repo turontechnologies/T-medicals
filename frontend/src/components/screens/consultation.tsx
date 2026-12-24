@@ -28,7 +28,14 @@ import { ago, date, dateTime, isToday, money, plural, time } from "@/lib/tm/form
 import { go } from "@/lib/tm/go";
 import { useSticky } from "@/lib/tm/use-sticky";
 import { act, useTM } from "@/lib/tm/use-tm";
-import type { Consultation, LabTask, Patient, Vitals } from "@/types/domain";
+import type {
+  Consultation,
+  LabTask,
+  Patient,
+  PrescriptionInput,
+  StockStatus,
+  Vitals,
+} from "@/types/domain";
 
 import { BackLink, PageHeader, Panel, staffName, Tabs, visibility, visitModal } from "./common";
 import { bookDialog } from "./patient-dialogs";
@@ -305,7 +312,7 @@ const ALLERGY_MAP: Record<string, string[]> = {
   sulfa: ["sulfa", "co-trimoxazole"],
 };
 /** The allergy that a drug may trigger for this patient, if any. */
-export const clash = (p: Patient, drugName: string) =>
+export const clash = (p: { allergies?: string[] | null }, drugName: string) =>
   (p.allergies || []).find((a) => {
     const k = a.toLowerCase();
     const n = drugName.toLowerCase();
@@ -796,9 +803,9 @@ export function ResultsTable({ t }: { t: LabTask }) {
 /* The consultation form (wizard)                                      */
 /* ------------------------------------------------------------------ */
 
-type StepKey = "vitals" | "notes" | "dx" | "rx" | "lab" | "review";
+export type StepKey = "vitals" | "notes" | "dx" | "rx" | "lab" | "review";
 type RxRow = { drugId: string; dose: string; freq: string; duration: string; qty: string | number };
-type Notes = {
+export type WizardNotes = {
   vitals: Vitals;
   complaint: string;
   history: string;
@@ -807,15 +814,130 @@ type Notes = {
   notes: string;
   followUp: string;
 };
+export type WizardOrders = {
+  rx: PrescriptionInput[];
+  tests: string[];
+  labNote: string;
+  step: number;
+};
+export type WizardDrug = {
+  id: string;
+  name: string;
+  qty: number;
+  unit: string;
+  price: number;
+  stock: StockStatus;
+};
+
+/** What the form starts from: the saved notes and the draft orders. */
+export type WizardStart = Partial<Omit<WizardNotes, "vitals">> & {
+  vitals?: Vitals | null;
+  draft?: Partial<WizardOrders> | null;
+};
+
+/**
+ * Where the consultation form reads and writes. The demo store and the real API each
+ * provide one, so both use the same form.
+ */
+export interface WizardSource {
+  patient: {
+    name: string;
+    sex?: string;
+    age: number | string;
+    allergies?: string[] | null;
+    photo?: string;
+  };
+  /** Drugs the doctor can pick. */
+  drugs: WizardDrug[];
+  drug: (id: string) => WizardDrug | undefined;
+  /** The lab test list, or null to hide the Investigations step. */
+  labTests: { id: string; name: string; price: number }[] | null;
+  /** True when a doctor may prescribe through an allergy clash after confirming. */
+  clashOverride: boolean;
+  saveDraft: (notes: WizardNotes, orders: WizardOrders, quiet: boolean) => void;
+  /** Resolves with an error message, or null when saved. */
+  amend: (notes: WizardNotes) => Promise<string | null>;
+  complete: (
+    notes: WizardNotes & { labNote: string },
+    prescription: PrescriptionInput[],
+    tests: string[],
+  ) => Promise<{ outcome: string[] } | { error: string; step?: StepKey }>;
+}
+
+const errText = (e: unknown) => (e as Error).message;
+
+/** The demo store's side of the form. */
+function demoSource(c: Consultation): WizardSource {
+  const p = C.patient(c.patientId);
+  const toDrug = (d: ReturnType<typeof C.drug>): WizardDrug => ({
+    id: d.id,
+    name: d.name,
+    qty: d.qty,
+    unit: d.unit,
+    price: d.price,
+    stock: C.stockStatus(d),
+  });
+  const drugs = C.byHosp(C.getState().drugs)
+    .filter((d) => C.stockStatus(d) !== "Expired")
+    .map(toDrug);
+  return {
+    patient: { ...p, age: C.age(p.dob) },
+    drugs,
+    drug: (id) => drugs.find((d) => d.id === id) ?? toDrug(C.drug(id)),
+    labTests: C.fees().labTests.filter((t) => !t.archived),
+    clashOverride: true,
+    saveDraft: (notes, orders, quiet) => {
+      try {
+        C.saveConsultation(c.id, { ...notes, orders });
+        if (!quiet) toast("Draft saved.");
+      } catch (e) {
+        toast(errText(e), { tone: "danger" });
+      }
+    },
+    amend: async (notes) => {
+      try {
+        C.saveConsultation(c.id, notes);
+        return null;
+      } catch (e) {
+        return errText(e);
+      }
+    },
+    complete: async (notes, prescription, tests) => {
+      try {
+        return {
+          outcome: C.completeConsultation(c.id, notes, { prescription, tests }).outcome || [],
+        };
+      } catch (e) {
+        return { error: errText(e) };
+      }
+    },
+  };
+}
 
 /** Each step saves to the draft. Closing keeps the draft; Continue consultation reopens it. */
 export function consultWizard(c: Consultation, amend = false) {
-  return openDialog((done) => <ConsultWizard c={c} amend={amend} done={() => done(undefined)} />);
+  return openConsultWizard(c, demoSource(c), amend);
 }
 
-function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; done: () => void }) {
-  const p = C.patient(c.patientId);
-  const STEPS: [StepKey, string][] = amend
+export function openConsultWizard(c: WizardStart, src: WizardSource, amend = false) {
+  return openDialog((done) => (
+    <ConsultWizard c={c} src={src} amend={amend} done={() => done(undefined)} />
+  ));
+}
+
+function ConsultWizard({
+  c,
+  src,
+  amend,
+  done,
+}: {
+  c: WizardStart;
+  src: WizardSource;
+  amend: boolean;
+  done: () => void;
+}) {
+  const p = src.patient;
+  const ALL_STEPS: [StepKey, string][] = amend
     ? [
         ["vitals", "Vital signs"],
         ["notes", "Clinical notes"],
@@ -830,8 +952,9 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
         ["lab", "Investigations"],
         ["review", "Review"],
       ];
+  const STEPS = src.labTests ? ALL_STEPS : ALL_STEPS.filter(([k]) => k !== "lab");
   const dft = c.draft;
-  const [f, setF] = useState<Notes>({
+  const [f, setF] = useState<WizardNotes>({
     vitals: { ...(c.vitals || {}) },
     complaint: c.complaint || "",
     history: c.history || "",
@@ -845,9 +968,11 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
   const [labNote, setLabNote] = useState(dft?.labNote || "");
   const [step, setStep] = useState(amend ? 0 : Math.min(dft?.step || 0, STEPS.length - 1));
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const drugs = C.byHosp(C.getState().drugs).filter((d) => C.stockStatus(d) !== "Expired");
-  const labTests = C.fees().labTests.filter((t) => !t.archived);
+  const drugs = src.drugs;
+  const labTests = src.labTests || [];
+  const testOf = (id: string) => labTests.find((t) => t.id === id);
   const key = STEPS[step][0];
   const rxOk = rx.filter((r) => r.drugId && +r.qty > 0);
   const to = [rxOk.length && "Pharmacy", tests.length && "Laboratory"].filter(Boolean) as string[];
@@ -855,20 +980,11 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
 
   const saveDraft = (quiet: boolean, at = step) => {
     if (amend) return;
-    try {
-      C.saveConsultation(c.id, {
-        ...f,
-        orders: {
-          rx: rx.map((r) => ({ ...r, qty: +r.qty || 0 })),
-          tests,
-          labNote,
-          step: at,
-        },
-      });
-      if (!quiet) toast("Draft saved.");
-    } catch (e) {
-      toast((e as Error).message, { tone: "danger" });
-    }
+    src.saveDraft(
+      f,
+      { rx: rx.map((r) => ({ ...r, qty: +r.qty || 0 })), tests, labNote, step: at },
+      quiet,
+    );
   };
   const close = (quiet: boolean) => {
     saveDraft(quiet);
@@ -898,18 +1014,22 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
   };
 
   async function finish() {
+    if (busy) return;
     if (!f.diagnosis.trim()) return setErr("Add a diagnosis before finishing.");
     if (amend) {
-      try {
-        C.saveConsultation(c.id, f);
-      } catch (e) {
-        return setErr((e as Error).message);
-      }
+      setBusy(true);
+      const e = await src.amend(f);
+      setBusy(false);
+      if (e) return setErr(e);
       done();
       toast("Amendment saved.");
       return;
     }
-    const allergic = rxOk.map((r) => C.drug(r.drugId)).find((dg) => clash(p, dg.name));
+    const allergic = rxOk.map((r) => src.drug(r.drugId)).find((dg) => dg && clash(p, dg.name));
+    if (allergic && !src.clashOverride)
+      return setErr(
+        `${p.name} is allergic to ${clash(p, allergic.name)}. Remove ${allergic.name} or choose another drug.`,
+      );
     if (
       allergic &&
       !(await confirm({
@@ -920,20 +1040,22 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
       }))
     )
       return;
-    let x: Consultation;
-    try {
-      x = C.completeConsultation(
-        c.id,
-        { ...f, labNote },
-        { prescription: rxOk.map((r) => ({ ...r, qty: +r.qty })), tests },
-      );
-    } catch (e) {
-      return setErr((e as Error).message);
+    setBusy(true);
+    const r = await src.complete(
+      { ...f, labNote },
+      rxOk.map((x) => ({ ...x, qty: +x.qty })),
+      tests,
+    );
+    setBusy(false);
+    if ("error" in r) {
+      const at = r.step ? STEPS.findIndex(([k]) => k === r.step) : -1;
+      if (at >= 0) setStep(at);
+      return setErr(r.error);
     }
     done();
     toast(
-      x.outcome && x.outcome.length
-        ? `Consultation complete. Sent to ${x.outcome.join(" and ")}; bills are ready.`
+      r.outcome.length
+        ? `Consultation complete. Sent to ${r.outcome.join(" and ")}; bills are ready.`
         : "Consultation complete.",
     );
   }
@@ -1056,9 +1178,9 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
         <div className="rx-rows">
           {rx.length ? (
             rx.map((r, i) => {
-              const dg = r.drugId ? C.drug(r.drugId) : null;
+              const dg = r.drugId ? src.drug(r.drugId) : null;
               const warn = dg && clash(p, dg.name);
-              const stt = dg && C.stockStatus(dg);
+              const stt = dg?.stock;
               return (
                 <div className="rx-row" key={i}>
                   <label className="field">
@@ -1153,7 +1275,7 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
           Tick the tests to request. Each is billed to the patient.{" "}
           <b>
             {tests.length
-              ? `${plural(tests.length, "test")} · ${money(C.sum(tests, (t) => C.labTest(t).price))}`
+              ? `${plural(tests.length, "test")} · ${money(C.sum(tests, (t) => testOf(t)?.price || 0))}`
               : ""}
           </b>
         </p>
@@ -1236,16 +1358,16 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
               <table className="pay-lines">
                 <tbody>
                   {rxOk.map((r, i) => {
-                    const dg = C.drug(r.drugId);
+                    const dg = src.drug(r.drugId);
                     return (
                       <tr key={i}>
                         <td>
-                          <b>{dg.name}</b>
+                          <b>{dg?.name ?? r.drugId}</b>
                           <div className="text-3">
                             {r.dose}, {r.freq.toLowerCase()}, {r.duration} · qty {r.qty}
                           </div>
                         </td>
-                        <td>{money(dg.price * +r.qty)}</td>
+                        <td>{money((dg?.price || 0) * +r.qty)}</td>
                       </tr>
                     );
                   })}
@@ -1259,8 +1381,8 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
                 <tbody>
                   {tests.map((t) => (
                     <tr key={t}>
-                      <td>{C.labTest(t).name}</td>
-                      <td>{money(C.labTest(t).price)}</td>
+                      <td>{testOf(t)?.name ?? t}</td>
+                      <td>{money(testOf(t)?.price || 0)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1303,7 +1425,7 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
               {amend ? "Amend consultation notes" : "Consultation"} · {p.name}
             </h2>
             <p className="modal__sub">
-              {p.sex}, {C.age(p.dob)} ·{" "}
+              {p.sex}, {p.age} ·{" "}
               {(p.allergies || []).length ? (
                 <span className="text-danger">Allergic to {p.allergies!.join(", ")}</span>
               ) : (
@@ -1363,12 +1485,14 @@ function ConsultWizard({ c, amend, done }: { c: Consultation; amend: boolean; do
             </button>
           ) : null}
           {last ? (
-            <button className="btn btn--primary" type="button" onClick={finish}>
-              {amend
-                ? "Save amendment"
-                : to.length
-                  ? `Complete and send to ${to.join(" and ")}`
-                  : "Complete consultation"}
+            <button className="btn btn--primary" type="button" onClick={finish} disabled={busy}>
+              {busy
+                ? "Saving…"
+                : amend
+                  ? "Save amendment"
+                  : to.length
+                    ? `Complete and send to ${to.join(" and ")}`
+                    : "Complete consultation"}
             </button>
           ) : (
             <button
