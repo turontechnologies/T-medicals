@@ -20,6 +20,7 @@ import { Avatar, Badge, Icon, PatientCell } from "@/components/tm/icon";
 import { confirm, Modal, openDialog, toast } from "@/components/tm/overlay";
 import { openPay, PayBox } from "@/components/tm/payment";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import { DatePicker, Select } from "@/components/tm/fields";
 import * as C from "@/lib/tm/core";
@@ -37,7 +38,8 @@ import type {
   Vitals,
 } from "@/types/domain";
 
-import { BackLink, PageHeader, Panel, staffName, Tabs, visibility, visitModal } from "./common";
+x Panel, staffName, Tabs, visibility, visitModal } from "./common";
+import { ApiConsultationQueueScreen, ApiConsultScreen } from "./consultation-api";
 import { bookDialog } from "./patient-dialogs";
 
 /* ------------------------------------------------------------------ */
@@ -51,6 +53,7 @@ let openWizardFor: string | null = null;
 
 export function ConsultationQueueScreen() {
   useTM();
+  if (isApiMode) return <ApiConsultationQueueScreen />;
   return (
     <Screen title="Consultation" perm={["consultation", 1]}>
       <Queue />
@@ -345,6 +348,7 @@ export const fmtVal = (v: unknown) =>
 
 export function ConsultScreen({ id }: { id: string }) {
   useTM();
+  if (isApiMode) return <ApiConsultScreen id={id} />;
   const c = C.consultation(id);
   return (
     <Screen
