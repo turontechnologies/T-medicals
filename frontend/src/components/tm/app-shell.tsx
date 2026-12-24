@@ -18,6 +18,7 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { isApiMode, isDemoMode, screenAvailable } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import { useLogout } from "@/hooks/queries/use-auth";
+import { useConsultationCounts, usePharmacyCounts } from "@/hooks/queries/use-clinical";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { ago } from "@/lib/tm/format";
@@ -108,7 +109,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Sidebar({ path }: { path: string }) {
   const m = C.me()!;
-  const items = navItems();
+  // API mode: the Consultation and Pharmacy badges come from the counts endpoints.
+  const staff = isApiMode && m.kind === "staff";
+  const queue = useConsultationCounts(undefined, staff && C.can("consultation")).data?.queue;
+  const ready = usePharmacyCounts(staff && C.can("pharmacy")).data?.ready;
+  const items = navItems({ queue, pharmacy: ready });
   const active = activeNav(path);
   const org =
     m.kind === "super"

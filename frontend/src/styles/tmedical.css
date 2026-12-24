@@ -4991,6 +4991,11 @@ button.mini-chip {
 button.mini-chip:hover {
   border-color: var(--border-strong);
 }
+/* The chip whose filter is applied. */
+.mini-chip.is-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
 .mini-chip span {
   color: var(--text-2);
   font-size: var(--fs-sm);

@@ -20,6 +20,7 @@ import { Avatar, Badge, Icon, PatientCell } from "@/components/tm/icon";
 import { ask, MenuWrap, Modal, ModalHead, openDialog, toast } from "@/components/tm/overlay";
 import { PayBox } from "@/components/tm/payment";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
@@ -30,6 +31,7 @@ import { act, useTM } from "@/lib/tm/use-tm";
 import type { Drug, LabTask, PharmacyTask, StockStatus } from "@/types/domain";
 
 import { PageHeader, Panel, Tabs } from "./common";
+import { ApiInventoryScreen, ApiPharmacyTasksScreen, ApiPharmacyTaskScreen } from "./pharmacy-api";
 
 /** Patient header shared by prescription and lab task pages. */
 export function TaskHeader({
@@ -95,6 +97,7 @@ export function TaskHeader({
 
 export function PharmacyTasksScreen() {
   useTM();
+  if (isApiMode) return <ApiPharmacyTasksScreen />;
   return (
     <Screen title="Pharmacy · Tasks" perm={["pharmacy", 1]}>
       <Tasks />
@@ -295,6 +298,7 @@ function Tasks() {
 
 export function PharmacyTaskScreen({ id }: { id: string }) {
   useTM();
+  if (isApiMode) return <ApiPharmacyTaskScreen id={id} />;
   return (
     <Screen title={`Prescription ${id}`} perm={["pharmacy", 1]}>
       <Task id={id} />
@@ -690,6 +694,7 @@ function Task({ id }: { id: string }) {
 
 export function InventoryScreen() {
   useTM();
+  if (isApiMode) return <ApiInventoryScreen />;
   return (
     <Screen title="Pharmacy · Inventory" perm={["pharmacy", 1]}>
       <Inventory />

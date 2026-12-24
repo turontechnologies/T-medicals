@@ -15,6 +15,12 @@ import { type ConsultationFilters, consultationsService } from "@/services/consu
 import { type DrugFilters, pharmacyService } from "@/services/pharmacy.service";
 import type { PharmacyView } from "@/types/api-models";
 
+/**
+ * Counts feed the sidebar badges and tab labels, so they refresh once a minute while the
+ * tab is open (TanStack pauses this in background tabs). Two small GETs a minute.
+ */
+const COUNTS_REFRESH = 60_000;
+
 export function useConsultations(f: ConsultationFilters, enabled = true) {
   return useQuery({
     queryKey: queryKeys.consultations.list(f),
@@ -29,6 +35,7 @@ export function useConsultationCounts(doctorId?: string, enabled = true) {
     queryKey: queryKeys.consultations.counts({ doctorId }),
     queryFn: () => consultationsService.counts(doctorId),
     placeholderData: keepPreviousData,
+    refetchInterval: COUNTS_REFRESH,
     enabled,
   });
 }
@@ -57,6 +64,7 @@ export function usePharmacyCounts(enabled = true) {
     queryKey: queryKeys.pharmacyTasks.counts(),
     queryFn: () => pharmacyService.counts(),
     placeholderData: keepPreviousData,
+    refetchInterval: COUNTS_REFRESH,
     enabled,
   });
 }
