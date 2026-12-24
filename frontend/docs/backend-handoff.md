@@ -19,16 +19,19 @@ contract wins.
   screens show "coming soon" until then.
 - `demo`: the in-browser demo store described below, with every module and no backend needed.
 
-| Area                                                                                | On the API                                                                |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Sign in, sign out, refresh, invite, forgot/reset password (§3)                      | Yes                                                                       |
-| Super Admin: hospitals list, onboard, edit, activate / suspend (§16.2)              | Yes                                                                       |
-| Patients: list, register, profile, edit, suspend, history, bills, activity (§5)     | Yes                                                                       |
-| Booking a consultation (§6.3, §6.8)                                                 | Yes                                                                       |
-| Bills, payments (offline + Paystack), refunds, cancel, receipts, CSV export (§9)    | Yes                                                                       |
-| Hospital dashboard                                                                  | Light version from the counts endpoints until `GET /dashboard` (§4) ships |
-| Consultation queue and wizard (§6), pharmacy (§7)                                   | Next                                                                      |
-| Lab, finance overview, staff, roster, settings, notifications, audit, platform tabs | Waiting for the backend                                                   |
+| Area                                                                                   | On the API                                                                |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Sign in, sign out, refresh, invite, forgot/reset password (§3)                         | Yes                                                                       |
+| Super Admin: hospitals list, onboard, edit, activate / suspend (§16.2)                 | Yes                                                                       |
+| Patients: list, register, profile, edit, suspend, history, bills, activity (§5)        | Yes                                                                       |
+| Booking a consultation (§6.3, §6.8)                                                    | Yes                                                                       |
+| Bills, payments (offline + Paystack), refunds, cancel, receipts, CSV export (§9)       | Yes                                                                       |
+| Hospital dashboard                                                                     | Light version from the counts endpoints until `GET /dashboard` (§4) ships |
+| Consultation: queue, counts, start, draft save, complete with prescription, amend (§6) | Yes. Lab requests are hidden: `complete` with tests answers 501           |
+| Pharmacy: tasks, counts, bill quantity, substitutions, dispense, cancel (§7.1–7.8)     | Yes                                                                       |
+| Pharmacy inventory: list, summary, add, edit, receive stock (§7.9–7.12)                | Yes                                                                       |
+| Sidebar badges (Consultation queue, Pharmacy ready)                                    | Yes, from the counts endpoints, refreshed once a minute                   |
+| Lab, finance overview, staff, roster, settings, notifications, audit, platform tabs    | Waiting for the backend                                                   |
 
 Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-payment.tsx`,
 `hooks/queries/use-*.ts` and `services/*.service.ts`.
@@ -42,6 +45,22 @@ Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-pay
    calls pay a CORS preflight round trip per new URL. `Access-Control-Max-Age: 3600` is already set, but
    browsers cache preflights per URL, so every new search or page pays one. On a slow mobile network that is
    roughly 150 to 300 ms per request.
+3. **Lab requests from a consultation (§6.7 step 3, §8).** `complete` with `tests` answers 501, so the form
+   hides its Investigations step and sends `tests: []`. Once the lab module ships, the form needs the lab
+   test list (with prices) from a fees endpoint, and `labTests` in `apiSource` (`screens/consultation-api.tsx`)
+   switches the step back on. `resultsReady` in `/consultations/counts` is still always empty.
+4. **Notifications (§14).** A proposed substitution reaches the doctor only through `can.decide` on the
+   prescription page. Nothing tells them to look. The same goes for low stock and new prescriptions.
+5. **The doctor's drug picker is capped at 100** (`GET /pharmacy/drugs?size=100&inStock=true`, as §7.9
+   says). A hospital with more than 100 drugs in stock needs a search endpoint for the picker, or a higher
+   cap.
+6. **Stock value.** The prototype's inventory header shows the value of stock on hand. `/pharmacy/drugs/summary`
+   has no such field, so the API screen leaves that chip out. Add `stockValue` (non-expired qty × price) if it's
+   wanted.
+7. **Doctors to test with.** `/consultations/doctors` lists staff with consultation 3 in the Consultation
+   department. The dev seed has none, and staff management (§11) isn't built, so the only way to see a
+   consultation is as a Global Admin. A seeded doctor account would let us test the doctor-only rules (own
+   queue, substitution approval).
 
 **Performance budget.** The app is tested as a new user on a low-end phone: production build, cold cache,
 CPU slowed 6×, slow 4G (150 ms latency, 1.6 Mbps), 360 px screen. Keep list endpoints paged and small, and
