@@ -73,6 +73,32 @@ public class StaffDirectory {
                 .toList();
     }
 
+    /** Someone who can appear on the roster. */
+    public record Member(String id, String name, String title, Set<Department> departments, String photo,
+            boolean active) {}
+
+    /** Active staff of this hospital, sorted by name. */
+    public List<Member> activeMembers(String hospitalId) {
+        return staff.findByHospitalIdAndStatus(hospitalId, StaffStatus.ACTIVE).stream()
+                .sorted(Comparator.comparing(Staff::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(StaffDirectory::member)
+                .toList();
+    }
+
+    /** These staff of this hospital, active or not, by ID. */
+    public Map<String, Member> members(String hospitalId, Collection<String> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return staff.findAllById(Set.copyOf(ids)).stream()
+                .filter(s -> hospitalId.equals(s.getHospitalId()))
+                .map(StaffDirectory::member)
+                .collect(Collectors.toMap(Member::id, Function.identity()));
+    }
+
+    private static Member member(Staff s) {
+        return new Member(s.getId(), s.getName(), s.getTitle(), Set.copyOf(s.getDepartments()), s.getPhoto(),
+                s.getStatus() == StaffStatus.ACTIVE);
+    }
+
     private static Contact contact(Staff s) {
         return new Contact(s.getId(), s.getEmail());
     }
