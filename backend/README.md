@@ -48,6 +48,7 @@ Lost the email? `POST /auth/forgot-password` with the address sends a new invita
 | Pharmacy | `GET /pharmacy/tasks`, `/counts`, `/{id}`, `PUT …/items/{i}/bill-quantity`, `POST …/items/{i}/substitution`, `…/substitution/decision`, `…/dispense`, `…/cancel`, `GET /patients/{id}/prescriptions` |
 | Drugs | `GET`/`POST /pharmacy/drugs`, `GET /pharmacy/drugs/summary`, `GET`/`PUT /pharmacy/drugs/{id}`, `POST /pharmacy/drugs/{id}/restock` |
 | Laboratory | `GET /lab/tasks`, `/counts`, `/{id}`, `POST …/start`, `PUT …/tests/{i}/result`, `POST …/tests/{i}/cancel`, `POST …/complete`, `GET /lab/files/{id}` (signed link), `GET /patients/{id}/lab-tasks` |
+| Notifications | `GET /notifications`, `/unread-count`, `POST /notifications/{id}/read`, `/read-all` (sent by the server from billing, consultations, pharmacy and lab) |
 
 Activating a hospital the first time creates its default roles and price list, plus an invited Global Admin account for
 each admin contact. Registering a patient raises their registration bill; paying it in full makes them Active.

@@ -1,5 +1,8 @@
 package com.turontechnologies.tmedicals.modules.pharmacy.service;
 
+import com.turontechnologies.tmedicals.modules.notifications.service.Notifier;
+import com.turontechnologies.tmedicals.modules.notifications.service.NotificationLink;
+import com.turontechnologies.tmedicals.modules.notifications.entity.NotificationType;
 import static com.turontechnologies.tmedicals.modules.billing.service.Money.naira;
 import static com.turontechnologies.tmedicals.modules.pharmacy.entity.PharmacyTaskStatus.AWAITING_DOCTOR;
 import static com.turontechnologies.tmedicals.modules.pharmacy.entity.PharmacyTaskStatus.CANCELLED;
@@ -91,6 +94,7 @@ public class PharmacyTaskService {
     private final PatientLookup patients;
     private final StaffDirectory staff;
     private final BillingService billing;
+    private final Notifier notifier;
 
     /** The list tabs. {@code open} is everything not finished: the prototype's first tab. */
     public enum View {
@@ -156,6 +160,9 @@ public class PharmacyTaskService {
         task.attachBill(bill.getId());
         audit.recordForPatient(hospitalId, patientId, "Prescription created", ENTITY, task.getId(),
                 items.stream().map(i -> new FieldChange(i.name(), null, i.qty())).toList());
+        notifier.toTeam(hospitalId, Module.PHARMACY, 2, NotificationType.PHARMACY,
+                "New prescription for " + patients.card(patientId).name(), NotificationLink.pharmacyTask(task.getId()),
+                false);
         return task;
     }
 
@@ -169,7 +176,15 @@ public class PharmacyTaskService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void billPaid(String taskId) {
-        tasks.findById(taskId).ifPresent(PharmacyTask::markPaid);
+        tasks.findById(taskId).filter(t -> !t.isCancelled()).ifPresent(t -> {
+            boolean wasPending = t.getStatus() == PENDING;
+            t.markPaid();
+            if (wasPending && t.getStatus() == PROCESSING) {
+                notifier.toTeam(t.getHospitalId(), Module.PHARMACY, 2, NotificationType.PHARMACY,
+                        "Prescription %s is paid and ready to dispense".formatted(t.getId()),
+                        NotificationLink.pharmacyTask(t.getId()), false);
+            }
+        });
     }
 
     /** Finance cancelled the bill (it had no payments, so nothing was dispensed). */
@@ -265,6 +280,10 @@ public class PharmacyTaskService {
                 currentUser.actor(), calendar.now(), null, null)));
         audit.recordForPatient(t.getHospitalId(), t.getPatientId(), "Substitution proposed", ENTITY, t.getId(),
                 List.of(new FieldChange(item.name(), item.name(), sub.getName())));
+        notifier.toStaff(t.getHospitalId(), List.of(t.getDoctorId()), NotificationType.PHARMACY,
+                "Pharmacy asks to substitute %s with %s for %s".formatted(item.name(), sub.getName(),
+                        patients.card(t.getPatientId()).name()),
+                NotificationLink.pharmacyTask(t.getId()), true);
         return full(t, currentUser.get());
     }
 
@@ -294,6 +313,9 @@ public class PharmacyTaskService {
         audit.recordForPatient(t.getHospitalId(), t.getPatientId(),
                 approve ? "Substitution approved" : "Substitution rejected", ENTITY, t.getId(),
                 List.of(new FieldChange(item.name(), item.name(), decided.name())));
+        notifier.toStaff(t.getHospitalId(), List.of(decided.by().id()), NotificationType.PHARMACY,
+                "%s: substitute for %s".formatted(approve ? "Approved" : "Rejected", patients.card(t.getPatientId()).name()),
+                NotificationLink.pharmacyTask(t.getId()), false);
         return full(t, me);
     }
 
@@ -331,7 +353,13 @@ public class PharmacyTaskService {
                 throw new ConflictException("Only %d %s of %s in stock."
                         .formatted(d == null ? 0 : d.getQty(), d == null ? "" : d.getUnit(), item.name()));
             }
+            boolean wasLow = d.low();
             d.take(qty);
+            if (!wasLow && d.low()) {
+                notifier.toTeam(t.getHospitalId(), Module.PHARMACY, 3, NotificationType.PHARMACY,
+                        "%s is low: %d %s left".formatted(d.getName(), d.getQty(), d.getUnit()),
+                        NotificationLink.inventory(), false);
+            }
             after.set(index, item.withDispensed(qty));
             lines.add(new Dispensing.Line(item.name(), qty));
         });
