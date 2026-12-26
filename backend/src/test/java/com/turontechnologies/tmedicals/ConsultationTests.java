@@ -210,8 +210,9 @@ class ConsultationTests extends HospitalApiTestBase {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.data['prescription[0].drugId']").value("Choose a drug for every prescription line."))
                 .andExpect(jsonPath("$.data['prescription[0].qty']").value("Enter a quantity of at least 1."));
-        complete(doctor, id, Map.of("notes", Map.of("diagnosis", "Malaria"), "tests", List.of("mp")))
-                .andExpect(status().isNotImplemented());
+        complete(doctor, id, Map.of("notes", Map.of("diagnosis", "Malaria"), "tests", List.of("mp", "nope")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data['tests[1]']").value("Choose a test from the price list."));
 
         complete(doctor, id, Map.of("notes", Map.of("diagnosis", "Uncomplicated malaria")))
                 .andExpect(status().isOk())

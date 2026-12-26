@@ -156,6 +156,41 @@ public class BillingService {
         return 0;
     }
 
+    /**
+     * Strikes out the line for a test that can't be done (amount 0, noted as an adjustment). If
+     * that leaves more paid than the bill now costs, the excess is returned: with {@code refund},
+     * a refund request for it goes to finance; otherwise the caller keeps it as patient credit.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long strikeTestLine(String billId, String testId, String reason, boolean refund) {
+        Bill bill = lock(billId);
+        int index = -1;
+        for (int i = 0; i < bill.getLines().size(); i++) {
+            BillLine l = bill.getLines().get(i);
+            if (testId.equals(l.testId()) && l.amount() > 0) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) return 0;
+        BillLine line = bill.getLines().get(index);
+        long netBefore = bill.totals().net();
+        long over = Math.max(0, netBefore - Math.max(bill.getTotal() - line.amount(), 0))
+                - Math.max(0, netBefore - bill.getTotal());
+        if (over > 0 && refund && bill.refundPending()) {
+            throw new ConflictException("This bill already has a refund waiting for approval.");
+        }
+        BillStatus before = bill.totals().status();
+        bill.adjustLine(index, 0, reason, currentUser.actor(), calendar.now());
+        adjusted(bill, line.description(), line.amount(), 0, before);
+        if (over > 0 && refund) {
+            bill.requestRefund(over, reason, currentUser.actor(), calendar.now());
+            audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Refund requested", ENTITY,
+                    bill.getId(), List.of(new FieldChange("Refund", null, over), new FieldChange("Reason", null, reason)));
+        }
+        return over;
+    }
+
     private void adjusted(Bill bill, String line, long from, long to, BillStatus before) {
         audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Bill adjusted", ENTITY, bill.getId(),
                 List.of(new FieldChange(line, from, to)));

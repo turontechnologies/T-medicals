@@ -47,12 +47,14 @@ Lost the email? `POST /auth/forgot-password` with the address sends a new invita
 | Consultations | `GET`/`POST /consultations`, `GET /consultations/counts`, `/doctors`, `GET`/`PATCH /consultations/{id}`, `POST /consultations/{id}/start`, `/complete`, `GET /patients/{id}/consultations` |
 | Pharmacy | `GET /pharmacy/tasks`, `/counts`, `/{id}`, `PUT …/items/{i}/bill-quantity`, `POST …/items/{i}/substitution`, `…/substitution/decision`, `…/dispense`, `…/cancel`, `GET /patients/{id}/prescriptions` |
 | Drugs | `GET`/`POST /pharmacy/drugs`, `GET /pharmacy/drugs/summary`, `GET`/`PUT /pharmacy/drugs/{id}`, `POST /pharmacy/drugs/{id}/restock` |
+| Laboratory | `GET /lab/tasks`, `/counts`, `/{id}`, `POST …/start`, `PUT …/tests/{i}/result`, `POST …/tests/{i}/cancel`, `POST …/complete`, `GET /lab/files/{id}` (signed link), `GET /patients/{id}/lab-tasks` |
 
 Activating a hospital the first time creates its default roles and price list, plus an invited Global Admin account for
 each admin contact. Registering a patient raises their registration bill; paying it in full makes them Active.
 Booking a consultation raises its bill; paying it puts the patient in the doctor's queue, and cancelling it
 cancels the visit. Completing with a prescription raises the pharmacy task and its bill; drugs are dispensed
-once it is fully paid. Completing with lab tests answers 501 until the lab module is built.
+once it is fully paid. Completing with lab tests raises the lab request and its bill; the lab starts once it
+is fully paid, records results (with optional image or PDF files) and sends them back to the doctor.
 Online payments need `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` (see `.env.example`); without them the rest of
 billing works and online payments answer 503. `docs/api-contract.md` marks every endpoint Built or Planned.
 

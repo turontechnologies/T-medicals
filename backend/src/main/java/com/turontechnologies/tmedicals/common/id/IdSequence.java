@@ -10,7 +10,9 @@ public enum IdSequence {
     TRANSACTION("seq_transaction", "TX", 5),
     CONSULTATION("seq_consultation", "CN", 5),
     DRUG("seq_drug", "DR", 5),
-    PHARMACY_TASK("seq_pharmacy_task", "RX", 5);
+    PHARMACY_TASK("seq_pharmacy_task", "RX", 5),
+    LAB_TASK("seq_lab_task", "LB", 5),
+    LAB_FILE("seq_lab_file", "LF", 6);
 
     private final String dbName;
     private final String prefix;
