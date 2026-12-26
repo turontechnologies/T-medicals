@@ -14,4 +14,38 @@ public interface AuditEntryRepository extends Repository<AuditEntry, String> {
     List<AuditEntry> findByEntityAndEntityIdOrderByAtDesc(String entity, String entityId);
 
     Page<AuditEntry> findByHospitalIdAndPatientId(String hospitalId, String patientId, Pageable page);
+
+    /** What one person did, newest first (staff Activity tab). */
+    Page<AuditEntry> findByHospitalIdAndById(String hospitalId, String byId, Pageable page);
+
+    /** The records this person acted on with these actions, most recent first. */
+    @org.springframework.data.jpa.repository.Query(value = """
+            select e.entityId as entityId, max(e.at) as lastAt from AuditEntry e
+            where e.hospitalId = :hospitalId and e.byId = :byId and e.action in :actions
+            group by e.entityId order by max(e.at) desc
+            """, countQuery = """
+            select count(distinct e.entityId) from AuditEntry e
+            where e.hospitalId = :hospitalId and e.byId = :byId and e.action in :actions
+            """)
+    Page<ActedOn> actedOn(String hospitalId, String byId, java.util.Collection<String> actions, Pageable page);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select count(e) from AuditEntry e where e.hospitalId = :hospitalId and e.byId = :byId
+            and e.action in :actions and e.at >= :from and e.at < :to
+            """)
+    long countActions(String hospitalId, String byId, java.util.Collection<String> actions, java.time.Instant from,
+            java.time.Instant to);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select count(distinct e.entityId) from AuditEntry e where e.hospitalId = :hospitalId and e.byId = :byId
+            and e.action in :actions and e.at >= :from and e.at < :to
+            """)
+    long countRecords(String hospitalId, String byId, java.util.Collection<String> actions, java.time.Instant from,
+            java.time.Instant to);
+
+    interface ActedOn {
+        String getEntityId();
+
+        java.time.Instant getLastAt();
+    }
 }

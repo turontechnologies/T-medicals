@@ -60,4 +60,39 @@ public class AuditService {
                 ids.next(IdSequence.AUDIT), clock.instant(), by, hospitalId, action, entity, entityId, null,
                 json.writeValueAsString(changes)));
     }
+
+    /** What one person did in this hospital, newest first (contract §11.8). */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<com.turontechnologies.tmedicals.modules.audit.dto.AuditEntryResponse> byActor(
+            String hospitalId, String byId, int page, int size) {
+        return entries.findByHospitalIdAndById(hospitalId, byId, org.springframework.data.domain.PageRequest.of(
+                        page, size, org.springframework.data.domain.Sort.by("at").descending().and(
+                                org.springframework.data.domain.Sort.by("id").descending())))
+                .map(e -> com.turontechnologies.tmedicals.modules.audit.dto.AuditEntryResponse.from(e, json));
+    }
+
+    /** One record someone acted on, and when they last did. */
+    public record ActedOn(String entityId, java.time.Instant lastAt) {}
+
+    /** The records this person acted on with these actions, most recent first (staff Work tab). */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ActedOn> actedOn(
+            String hospitalId, String byId, java.util.Collection<String> actions, int page, int size) {
+        return entries.actedOn(hospitalId, byId, actions, org.springframework.data.domain.PageRequest.of(page, size))
+                .map(a -> new ActedOn(a.getEntityId(), a.getLastAt()));
+    }
+
+    /** How many times this person did these actions in [from, to). */
+    @Transactional(readOnly = true)
+    public long countActions(String hospitalId, String byId, java.util.Collection<String> actions,
+            java.time.Instant from, java.time.Instant to) {
+        return entries.countActions(hospitalId, byId, actions, from, to);
+    }
+
+    /** How many different records this person did these actions on in [from, to). */
+    @Transactional(readOnly = true)
+    public long countRecords(String hospitalId, String byId, java.util.Collection<String> actions,
+            java.time.Instant from, java.time.Instant to) {
+        return entries.countRecords(hospitalId, byId, actions, from, to);
+    }
 }

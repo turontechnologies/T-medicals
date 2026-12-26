@@ -24,4 +24,6 @@ public interface ShiftRepository extends JpaRepository<Shift, String> {
 
     @Query("select s from Shift s where s.hospitalId = :hospitalId and s.staffId in :staffIds and s.day in :days")
     List<Shift> cells(String hospitalId, Collection<String> staffIds, Collection<LocalDate> days);
+
+    List<Shift> findByStaffIdAndDayGreaterThanEqual(String staffId, LocalDate from);
 }
