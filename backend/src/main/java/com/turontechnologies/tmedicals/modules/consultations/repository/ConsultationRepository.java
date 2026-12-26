@@ -25,4 +25,31 @@ public interface ConsultationRepository
 
     List<Consultation> findByHospitalIdAndPatientIdAndStatusOrderByCompletedAtDesc(
             String hospitalId, String patientId, ConsultationStatus status);
+
+    /* ---------- A doctor's Work tab (contract §11.6) ---------- */
+
+    @Query(value = """
+            select c from Consultation c where c.hospitalId = :hospitalId and c.doctorId = :doctorId
+            and c.status <> :left order by coalesce(c.completedAt, c.bookedAt) desc, c.id desc
+            """, countQuery = """
+            select count(c) from Consultation c where c.hospitalId = :hospitalId and c.doctorId = :doctorId
+            and c.status <> :left
+            """)
+    org.springframework.data.domain.Page<Consultation> seenBy(String hospitalId, String doctorId,
+            ConsultationStatus left, org.springframework.data.domain.Pageable page);
+
+    @Query("""
+            select count(c) from Consultation c where c.hospitalId = :hospitalId and c.doctorId = :doctorId
+            and c.status = :status and c.completedAt >= :from and c.completedAt < :to
+            """)
+    long completedBetween(String hospitalId, String doctorId, ConsultationStatus status, java.time.Instant from,
+            java.time.Instant to);
+
+    long countByHospitalIdAndDoctorIdAndStatus(String hospitalId, String doctorId, ConsultationStatus status);
+
+    @Query("""
+            select count(distinct c.patientId) from Consultation c where c.hospitalId = :hospitalId
+            and c.doctorId = :doctorId and c.status <> :left
+            """)
+    long patientsSeen(String hospitalId, String doctorId, ConsultationStatus left);
 }

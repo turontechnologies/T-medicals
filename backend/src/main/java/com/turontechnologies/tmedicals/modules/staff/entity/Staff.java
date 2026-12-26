@@ -4,6 +4,7 @@ import com.turontechnologies.tmedicals.common.entity.StringIdEntity;
 import com.turontechnologies.tmedicals.modules.auth.account.AccountStatus;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -79,6 +80,10 @@ public class Staff extends StringIdEntity {
     @Column(length = Length.LONG32)
     private String photo;
 
+    @Convert(converter = StaffNok.Json.class)
+    @Column(name = "nok_json", length = Length.LONG32)
+    private StaffNok nok;
+
     /** New staff are Invited and set their own password from the emailed link. */
     public Staff(
             String id, String hospitalId, String name, String title, Role role, Set<Department> departments,
@@ -94,6 +99,45 @@ public class Staff extends StringIdEntity {
         this.employedAt = employedAt;
         this.status = StaffStatus.ACTIVE;
         this.accountStatus = AccountStatus.INVITED;
+    }
+
+    public void setName(String name) { this.name = name; }
+
+    public void setTitle(String title) { this.title = title; }
+
+    /** Lower case: the email is the sign-in. */
+    public void setEmail(String email) { this.email = email; }
+
+    public void setPhone(String phone) { this.phone = phone; }
+
+    public void setSex(String sex) { this.sex = sex; }
+
+    public void setLicence(String licence) { this.licence = licence == null ? "" : licence; }
+
+    public void setEmployedAt(LocalDate employedAt) { this.employedAt = employedAt; }
+
+    public void setDob(LocalDate dob) { this.dob = dob; }
+
+    public void setAddress(String address) { this.address = address; }
+
+    public void setPhoto(String photo) { this.photo = photo; }
+
+    public void setNok(StaffNok nok) { this.nok = nok; }
+
+    /** A new role brings its department with it ({@code deptForRole} in core.ts). */
+    public void assignRole(Role role, Set<Department> departments) {
+        this.role = role;
+        this.departments.clear();
+        this.departments.addAll(departments);
+    }
+
+    public void suspend() { this.status = StaffStatus.SUSPENDED; }
+
+    public void reactivate() { this.status = StaffStatus.ACTIVE; }
+
+    /** What the account shows: Disabled while suspended. */
+    public AccountStatus shownAccountStatus() {
+        return status == StaffStatus.SUSPENDED ? AccountStatus.DISABLED : accountStatus;
     }
 
     public void signedIn(Instant at) {
