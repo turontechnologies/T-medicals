@@ -105,4 +105,12 @@ public interface PaymentTransactionRepository
 
         long getAmount();
     }
+
+    /** One hospital's commission on successful transactions since {@code from} (contract §16.3). */
+    @org.springframework.data.jpa.repository.Query("""
+            select coalesce(sum(t.platformFee), 0) from PaymentTransaction t
+            where t.hospitalId = :hospitalId and t.status = :status and t.at >= :from
+            """)
+    long feeSince(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            java.time.Instant from);
 }

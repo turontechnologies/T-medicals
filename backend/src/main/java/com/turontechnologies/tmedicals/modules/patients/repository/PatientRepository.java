@@ -19,4 +19,15 @@ public interface PatientRepository extends JpaRepository<Patient, String>, JpaSp
     Optional<String> findDuplicate(String hospitalId, String phoneDigits, String lowerName);
 
     long countByCreatedAtGreaterThanEqual(java.time.Instant from);
+
+    /** Patients at one hospital in each status (platform hospital page, contract §16.3). */
+    @org.springframework.data.jpa.repository.Query(
+            "select p.status as status, count(p) as total from Patient p where p.hospitalId = :hospitalId group by p.status")
+    java.util.List<StatusCount> statusCounts(String hospitalId);
+
+    interface StatusCount {
+        com.turontechnologies.tmedicals.modules.patients.entity.PatientStatus getStatus();
+
+        long getTotal();
+    }
 }

@@ -207,4 +207,10 @@ public class PlatformHospitalService {
     public List<Hospital> all() {
         return hospitals.findAll(org.springframework.data.domain.Sort.by("name", "id"));
     }
+
+    /** 404 unless the hospital exists. No permission check: the caller decides. */
+    @Transactional(readOnly = true)
+    public void requireExists(String id) {
+        if (!hospitals.existsById(id)) throw new ResourceNotFoundException(ENTITY, id);
+    }
 }

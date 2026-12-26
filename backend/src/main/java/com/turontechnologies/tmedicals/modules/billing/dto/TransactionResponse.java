@@ -34,4 +34,10 @@ public record TransactionResponse(
                 t.getType(), t.getAmount(), t.getMethod(), t.getReference(), t.getStatus(), t.getAt(),
                 t.getRecordedBy().ref(), null);
     }
+
+    /** The same transaction with T-Medical's commission, for Super Admin endpoints. */
+    public TransactionResponse withPlatformFee(long fee) {
+        return new TransactionResponse(id, billId, hospitalId, patientId, patientName, service, type, amount, method,
+                reference, status, at, recordedBy, fee);
+    }
 }
