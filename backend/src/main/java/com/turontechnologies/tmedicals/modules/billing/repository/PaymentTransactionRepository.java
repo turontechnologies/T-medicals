@@ -36,4 +36,22 @@ public interface PaymentTransactionRepository
             com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
             com.turontechnologies.tmedicals.modules.billing.entity.TransactionType type, java.time.Instant from,
             java.time.Instant to);
+
+    /* ---------- Dashboard "Collected today" (contract §4.1) ---------- */
+
+    @org.springframework.data.jpa.repository.Query("""
+            select count(t) from PaymentTransaction t where t.hospitalId = :hospitalId and t.status = :status
+            and t.type = :type and t.at >= :from and t.at < :to
+            """)
+    long countBetween(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            com.turontechnologies.tmedicals.modules.billing.entity.TransactionType type, java.time.Instant from,
+            java.time.Instant to);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select coalesce(sum(t.amount), 0) from PaymentTransaction t where t.hospitalId = :hospitalId
+            and t.status = :status and t.type = :type and t.at >= :from and t.at < :to
+            """)
+    long sumBetween(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            com.turontechnologies.tmedicals.modules.billing.entity.TransactionType type, java.time.Instant from,
+            java.time.Instant to);
 }

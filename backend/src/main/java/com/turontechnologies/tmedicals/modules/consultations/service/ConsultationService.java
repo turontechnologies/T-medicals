@@ -147,6 +147,25 @@ public class ConsultationService {
                 resultsReady(me));
     }
 
+    /** Figures for the dashboard tiles (contract §4.1), counted over what this person may see. */
+    public record DashboardCounts(long waiting, long waitingForMe, long inProgress, long awaitingPayment,
+            long completedToday) {}
+
+    @Transactional(readOnly = true)
+    public DashboardCounts dashboardCounts() {
+        AuthenticatedUser me = requireView();
+        Specification<Consultation> mine = base(me);
+        Specification<Consultation> waiting = Specs.all(mine, ConsultationSpecs.status(EnumSet.of(WAITING)));
+        Specification<Consultation> forMe = (root, query, cb) -> cb.or(cb.equal(root.get("doctorId"), me.id()),
+                cb.isNull(root.get("doctorId")));
+        return new DashboardCounts(
+                consultations.count(waiting),
+                consultations.count(Specs.all(waiting, forMe)),
+                consultations.count(Specs.all(mine, ConsultationSpecs.status(EnumSet.of(IN_PROGRESS)))),
+                consultations.count(Specs.all(mine, viewSpec(View.AWAITING_PAYMENT))),
+                consultations.count(Specs.all(mine, viewSpec(View.COMPLETED_TODAY))));
+    }
+
     @Transactional(readOnly = true)
     public ConsultationResponse get(String id) {
         AuthenticatedUser me = requireView();

@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.9 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.10 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -328,9 +328,9 @@ Invite links last 7 days and reset links last 1 hour. Each link works once, and 
 
 ## 4. Dashboard
 
-### 4.1 `GET /dashboard` · staff · Planned
+### 4.1 `GET /dashboard` · staff · Built
 
-This is the hospital home screen (story HA-01). It returns only the parts the caller's role can see, so the client renders whatever comes back.
+This is the hospital home screen (story HA-01). It returns only the parts the caller's role can see, so the client renders whatever comes back. The rules follow the prototype's `Dashboard` in `dashboard.tsx`.
 
 **200**
 
@@ -339,21 +339,16 @@ This is the hospital home screen (story HA-01). It returns only the parts the ca
   "greetingName": "Tunde",
   "hospitalName": "Harmony Specialist Hospital",
   "tiles": [
-    { "key": "registered",  "label": "Patients registered today", "value": 6,  "sub": "2 awaiting fee payment", "href": "/patients" },
-    { "key": "queue",       "label": "In the queue",              "value": 4,  "sub": "3 for you or any doctor", "href": "/consultation" },
-    { "key": "seen",        "label": "Seen today",                "value": 11, "sub": "1 in progress now", "href": "/consultation" },
-    { "key": "dispense",    "label": "Ready to dispense",         "value": 2,  "sub": "1 awaiting payment", "href": "/pharmacy" },
-    { "key": "lab",         "label": "Lab work to do",            "value": 3,  "sub": "2 awaiting payment", "href": "/laboratory" },
-    { "key": "collected",   "label": "Collected today",           "value": 184500, "money": true, "sub": "23 payments", "href": "/finance" }
+    { "key": "registered", "label": "Patients registered today", "value": 6,  "sub": "2 awaiting fee payment", "href": "/patients" },
+    { "key": "queue",      "label": "In the queue",              "value": 4,  "sub": "3 for you or any doctor", "href": "/consultation" },
+    { "key": "seen",       "label": "Seen today",                "value": 11, "sub": "1 in progress now", "href": "/consultation" },
+    { "key": "dispense",   "label": "Ready to dispense",         "value": 2,  "sub": "1 awaiting payment", "href": "/pharmacy" },
+    { "key": "lab",        "label": "Lab work to do",            "value": 3,  "sub": "2 awaiting payment", "href": "/laboratory" },
+    { "key": "collected",  "label": "Collected today",           "value": 184500, "money": true, "sub": "23 payments", "href": "/finance" }
   ],
-  "queue": [
-    { "id": "CN-00057", "patient": { "id": "HSH-000042", "name": "Amaka Obi", "sex": "Female", "dob": "1990-04-02", "age": 36, "phone": "0803…", "allergies": [] },
-      "doctor": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" },
-      "type": { "id": "general", "name": "General" },
-      "status": "Waiting", "queuedAt": "2026-12-21T08:41:00Z" }
-  ],
+  "queue": [ /* ConsultationRow (§6.1), at most 6 */ ],
   "attention": [
-    { "tone": "violet",  "text": "Pharmacy asks to swap Amoxicillin for Azithromycin (Amaka Obi)", "link": { "type": "pharmacyTask", "id": "RX-00012" } },
+    { "tone": "violet",  "text": "Pharmacy asks to swap Amoxicillin 500 mg for Azithromycin 500 mg (Amaka Obi)", "link": { "type": "pharmacyTask", "id": "RX-00012" } },
     { "tone": "success", "text": "Results ready for Amaka Obi", "link": { "type": "labTask", "id": "LB-00009" } },
     { "tone": "warning", "text": "3 drugs low, out of stock or expired", "link": { "type": "inventory" } },
     { "tone": "danger",  "text": "Refund of ₦5,000 on BL-00031 needs approval", "link": { "type": "bill", "id": "BL-00031" } },
@@ -366,7 +361,9 @@ This is the hospital home screen (story HA-01). It returns only the parts the ca
   "onDuty": {
     "count": 7,
     "bands": [
-      { "band": "M", "label": "Morning", "people": [ { "staff": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" }, "start": "08:00", "end": "16:00", "label": "08:00–16:00" } ] }
+      { "band": "M", "label": "Morning", "people": [
+        { "staff": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer", "photo": "data:image/…" },
+          "start": "08:00", "end": "16:00", "label": "8am – 4pm" } ] }
     ]
   }
 }
@@ -374,20 +371,38 @@ This is the hospital home screen (story HA-01). It returns only the parts the ca
 
 The server includes each part only when the caller's permissions allow it:
 
-| Part | Included when |
-|---|---|
-| Tile `registered` | patients ≥ 1 |
-| Tiles `queue` and `seen`, plus `queue` | consultation ≥ 1 (doctors see only their own patients and unassigned ones) |
-| Tile `dispense` | pharmacy ≥ 1 |
-| Tile `lab` | laboratory ≥ 1 |
-| Tile `collected` | finance ≥ 1 |
-| `attention` | Substitution requests and results ready (consultation ≥ 3, the doctor's own) · stock alerts (pharmacy ≥ 1) · refunds to approve (finance ≥ 3) · today's unpaid bills (finance ≥ 2). At most 8 items. |
-| `recentActivity` | Always. The last 8 audit entries for the hospital, excluding "Bill created" and "Viewed …". |
-| `onDuty` | Always. Today's roster, grouped by shift band. |
+| Part | Included when | Value and `sub` |
+|---|---|---|
+| Tile `registered` | patients ≥ 1 | Patients created today · all patients still "Pending payment" ("2 awaiting fee payment") |
+| Tile `queue` | consultation ≥ 1 | "Waiting" consultations · consultation 3: waiting for you or unassigned ("3 for you or any doctor"); below 3: "Awaiting payment" count ("2 awaiting payment") |
+| Tile `seen` | consultation ≥ 1 | Completed today · "In progress" count ("1 in progress now") |
+| `queue` | consultation ≥ 1 | At most 6 `ConsultationRow`s (§6.1): "In progress" first, then "Waiting" from the longest wait. `null` (left out) below consultation 1 |
+| Tile `dispense` | pharmacy ≥ 1 | Processing or Partially Fulfilled tasks · Pending tasks ("1 awaiting payment") |
+| Tile `lab` | laboratory ≥ 1 | Paid tasks still Pending or Processing · unpaid Pending tasks ("2 awaiting payment") |
+| Tile `collected` | finance ≥ 1 | Successful payments today, whole naira, `money: true` · how many ("23 payments", "1 payment") |
+| `attention` | see below | Always an array, `[]` when there is nothing |
+| `recentActivity` | always | The last 8 audit entries for the hospital, leaving out any action containing "Bill created" or "Viewed". `patient` is left out when there is none |
+| `onDuty` | always | Today's roster: active staff only, grouped by band (Morning, Afternoon, Night; empty bands left out), each band by start time then name. `count` is everyone on it |
 
-`queue` holds at most 6 rows: consultations "In progress" first, then "Waiting" from the longest wait.
+- Counts for consultations follow the same who-sees-what rule as the queue (§6.1): a doctor counts only their own and unassigned patients.
+- `money` is only sent on the money tile. `href` is the screen's path.
+- "Today" is the hospital's day.
+- `greetingName` is the first word of the person's name, without a leading "Dr.". The client adds "Good morning" and so on from the device clock.
+- `onDuty` people: `label` is the roster label (§12). `photo` is left out when there is none.
 
-**`link.type`** is one of `patient`, `consultation`, `pharmacyTask`, `labTask`, `bill`, `inventory`, `transactions`, `roster` or `staff`. The client maps it to a route. The server never sends hash URLs.
+`attention` items, in this order, at most 8 in all:
+
+| Item | Shown to | Tone |
+|---|---|---|
+| "Pharmacy asks to swap X for Y (Patient)", one per waiting item on this doctor's prescriptions | consultation ≥ 3 | `violet` |
+| "Results ready for Patient", the same list as `resultsReady` (§6.2): this doctor's lab requests completed in the last 3 days | consultation ≥ 3 | `success` |
+| "N drugs low, out of stock or expired" (or "1 drug …") | pharmacy ≥ 1, when N > 0 | `warning` |
+| "Refund of ₦X on BL-… needs approval", one per requested refund, oldest first | finance ≥ 3 | `danger` |
+| "N bills from today still to be paid" (Unpaid or Partially Paid, made today) | finance ≥ 2, when N > 0 | `warning` |
+
+**`link.type`** is one of `patient`, `consultation`, `pharmacyTask`, `labTask`, `bill`, `inventory`, `transactions`, `roster` or `staff`. `link.id` is left out for `inventory` and `transactions`. The client maps it to a route. The server never sends hash URLs.
+
+Errors: 401 when signed out · 403 "Only hospital staff have a dashboard." for Super Admins (their home is §16.1).
 
 ---
 
@@ -2175,6 +2190,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.10 | 26 Dec 2026 | Built: the dashboard (§4.1). Changed from the planned shape: `queue` rows are the full `ConsultationRow` (§6.1), on-duty `label` is the roster label ("8am – 4pm") and `staff` carries `photo`, and "Results ready" covers the last 3 days as in §6.2. Added: how each tile value and `sub` are counted, "Ready to dispense" including Partially Fulfilled, the attention order and wording, `link.id` left out for inventory and transactions, `greetingName` rules, active staff only on duty, and 403 for Super Admins. |
 | 1.9 | 26 Dec 2026 | Built: the audit log (§15.1) and the platform audit log (§16.9). Added: what each query does, dates in the hospital's time zone with both ends included, `size` at most 100, the system actor, `patientName` on both logs and on staff activity (§11.8), `hospitalName` on the platform log, the 400 messages, and which side gets 403. |
 | 1.8 | 26 Dec 2026 | Built: hospital settings (§13.1–13.5). Added: the settings response shape, currency locked to support (409), exact toast messages, who may read fees (also consultation ≥ 2 and laboratory ≥ 1), sample `ConsultType`, `LabTestDef`, `Role` and `ModuleDef`, how new fee IDs are made, names unique whatever the case, `consultTypes` including archived ones, role PUT replacing the whole role, `perms` always listing all modules, departments following role changes, re-enabled accounts going back to Invited if no password was set, and every 400/403/404/409 message. New rules: you can't change your own role from the Users tab, only a Global Admin can change a Global Admin's account, and invite or reset is refused while suspended or disabled. |
 | 1.7 | 26 Dec 2026 | Built: staff management (§11.1–11.6, §11.8). Suspending now removes roster shifts from today on, as §11.5 always said. Added: how departments come from custom roles, `account.status` Disabled while suspended, the add-staff toast message, the full list of 400 messages, the optional `nok`, the email check ignoring case, null clearing optional fields on PATCH, the exact Work tab titles, stats and row meanings, and paging defaults. New rules: only a Global Admin can edit, suspend or reactivate a Global Admin (403, so no one can take over an admin account by changing its email), you can't change your own role (409), and `can.edit` reflects both. |

@@ -53,6 +53,9 @@ com.turontechnologies.tmedicals
    edit through `HospitalDetails`), fees in the fees module and roles and accounts in the staff module. Role
    permissions are read from the database on every request, so a role change needs no new sign-in. Disabling
    an account ends its sessions; it doesn't suspend the person, so they stay on the roster.
+   The dashboard is put together from a `DashboardSource` in each module (patients, consultations, pharmacy,
+   lab, billing, roster). Each adds its own tiles and attention items after checking the caller's levels, so
+   the dashboard module reads no other module's tables.
    The audit log is searched through `AuditQuery` (criteria queries) rather than a specification executor on
    the repository, which would bring a delete method with it: audit rows can only be added and read.
 6. **Schema changes go through Flyway** (`src/main/resources/db/migration`). Hibernate only validates.
