@@ -56,6 +56,9 @@ com.turontechnologies.tmedicals
    The dashboard is put together from a `DashboardSource` in each module (patients, consultations, pharmacy,
    lab, billing, roster). Each adds its own tiles and attention items after checking the caller's levels, so
    the dashboard module reads no other module's tables.
+   The platform dashboard (`PlatformDashboardService`) gathers its figures through each module's services:
+   hospital counts and rows from `PlatformHospitalService`, patient counts from `PatientLookup`, and commission
+   from `PlatformRevenue` in billing.
    Finance reports live in the billing module (`FinanceReportService`): totals come from grouped queries on
    successful transactions, and each chart point is its own small query, so day edges follow the hospital's
    time zone on any database.

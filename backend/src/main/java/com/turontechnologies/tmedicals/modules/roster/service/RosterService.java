@@ -24,7 +24,7 @@ import com.turontechnologies.tmedicals.modules.staff.service.StaffDirectory;
 import com.turontechnologies.tmedicals.modules.staff.service.StaffDirectory.Member;
 import com.turontechnologies.tmedicals.security.CurrentUser;
 import com.turontechnologies.tmedicals.security.Module;
-import java.time.Clock;
+import com.turontechnologies.tmedicals.common.time.HospitalCalendar;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -66,7 +66,7 @@ public class RosterService {
     private final IdGenerator ids;
     private final AuditService audit;
     private final Notifier notifier;
-    private final Clock clock;
+    private final HospitalCalendar calendar;
 
     /* ---------- §12.1 ---------- */
 
@@ -159,7 +159,7 @@ public class RosterService {
         String hospitalId = currentUser.hospitalId();
         if (!staff.members(hospitalId, List.of(staffId)).containsKey(staffId))
             throw new ResourceNotFoundException("Staff member", staffId);
-        LocalDate today = LocalDate.now(clock);
+        LocalDate today = calendar.today();
         LocalDate from = fromText == null ? today.minusDays(7) : date(fromText);
         LocalDate to = toText == null ? today.plusDays(13) : date(toText);
         if (to.isBefore(from)) throw new BadRequestException("The end date can’t be before the start date.");
@@ -309,7 +309,7 @@ public class RosterService {
 
     private LocalDate monday(String text, String field) {
         if (text == null || text.isBlank())
-            return LocalDate.now(clock).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            return calendar.today().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         return date(text).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 

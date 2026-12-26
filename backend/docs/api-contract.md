@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.11 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.12 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -1959,11 +1959,11 @@ The hospital's own log, newest first.
 
 Everything under `/platform/*` requires a Super Admin token (`kind: "super"`).
 
-### 16.1 `GET /platform/dashboard` · dashboard ≥ 1 · Planned
+### 16.1 `GET /platform/dashboard` · dashboard ≥ 1 · Built
 
-Story SA-01.
+Story SA-01. The rules follow `AdminDashboard` in `admin.tsx`. Money is whole naira.
 
-Query: `revenuePeriod` = `month` | `year` | `all` (for the donut).
+Query: `revenuePeriod` = `month` | `year` | `all`, default `month`. It only changes `revenueByHospital` (the donut).
 
 **200**
 
@@ -1973,13 +1973,27 @@ Query: `revenuePeriod` = `month` | `year` | `all` (for the donut).
   "pendingActivation": [ { "id": "H-012", "name": "Lekki Women’s Clinic" } ],
   "patients": { "total": 18402, "registeredToday": 37 },
   "revenueThisMonth": 412300,
-  "commissionText": "1.5% of each payment, up to ₦2,000",
+  "commissionText": "2.5% of each payment, up to ₦5,000",
+  "revenuePeriod": "month",
   "revenueByHospital": [ { "hospitalId": "H-001", "name": "Harmony Specialist Hospital", "code": "HSH", "value": 182000 } ],
-  "topHospitals": [ ]
+  "topHospitals": [ /* Hospital list rows (§16.2), at most 6 */ ]
 }
 ```
 
-`topHospitals` holds the first 6 rows in the shape of §16.2's list rows, which fills the "Hospitals" panel.
+| Field | Meaning |
+|---|---|
+| `hospitals` | Every hospital by status. `registered` is the total. `activePercent` is active ÷ registered as a whole percent (0 when there are none) |
+| `pendingActivation` | Hospitals waiting for activation, oldest first, for the warning callout. Empty when none |
+| `patients` | Every patient on the platform, and how many were added today (hospital time) |
+| `revenueThisMonth` | T-Medical's commission (`platformFee`) on successful transactions since the 1st of this month, all hospitals. Refunds carry a negative fee, so it is net |
+| `commissionText` | The current commission, written as the tile shows it: "2.5% of each payment, up to ₦5,000", "2.5% of each payment" (no cap) or "₦150 per payment" (fixed) |
+| `revenuePeriod` | The period used, echoed |
+| `revenueByHospital` | Commission per hospital since the start of this month, this year or ever. Every hospital is listed, including those at 0, largest first. Pick donut colours on the client |
+| `topHospitals` | The first 6 rows of `GET /platform/hospitals` in its order (by name), with `stats.staff`. This fills the "Hospitals" panel |
+
+The commission on a transaction is fixed when it is recorded, so changing the commission in settings doesn't change past revenue.
+
+Errors: 400 "Choose month, year or all." · 403 for Super Admins without dashboard access, and for hospital staff.
 
 ### 16.2 Hospitals · Built
 
@@ -2211,6 +2225,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.12 | 27 Dec 2026 | Built: platform dashboard (§16.1). Added: `revenuePeriod` echoed, the default (`month`), what each figure counts, the commission text formats, every hospital listed in `revenueByHospital`, and the 400 message. Fixed: `GET /staff/{id}/shifts` (§11.7) and the default week of the roster (§12) now take "today" in hospital time; for the first hour after midnight they were a day behind. No change to the request or response. |
 | 1.11 | 26 Dec 2026 | Built: finance reports (§10.1, §10.2). Added: `patientId` and `patientName` on `refundsAwaiting`, `granularity` echoed on the series, the defaults (`month`, `monthly`), only successful transactions counting, how `outstanding` and the online percent are worked out, `byService` always listing all four services, label and tip formats, and the 400 messages. |
 | 1.10 | 26 Dec 2026 | Built: the dashboard (§4.1). Changed from the planned shape: `queue` rows are the full `ConsultationRow` (§6.1), on-duty `label` is the roster label ("8am – 4pm") and `staff` carries `photo`, and "Results ready" covers the last 3 days as in §6.2. Added: how each tile value and `sub` are counted, "Ready to dispense" including Partially Fulfilled, the attention order and wording, `link.id` left out for inventory and transactions, `greetingName` rules, active staff only on duty, and 403 for Super Admins. |
 | 1.9 | 26 Dec 2026 | Built: the audit log (§15.1) and the platform audit log (§16.9). Added: what each query does, dates in the hospital's time zone with both ends included, `size` at most 100, the system actor, `patientName` on both logs and on staff activity (§11.8), `hospitalName` on the platform log, the 400 messages, and which side gets 403. |

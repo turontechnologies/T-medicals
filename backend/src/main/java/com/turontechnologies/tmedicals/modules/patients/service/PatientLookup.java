@@ -51,4 +51,9 @@ public class PatientLookup {
                 .map(Card::of)
                 .collect(Collectors.toMap(Card::id, Function.identity()));
     }
+
+    /** Every patient on the platform, and how many were added since {@code from}. */
+    public long[] platformCounts(java.time.Instant from) {
+        return new long[] {patients.count(), patients.countByCreatedAtGreaterThanEqual(from)};
+    }
 }

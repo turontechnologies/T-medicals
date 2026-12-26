@@ -177,4 +177,34 @@ public class PlatformHospitalService {
     private static String trimmed(String value) {
         return value == null ? "" : value.trim();
     }
+
+    /* ---------- For the platform dashboard (contract §16.1); the caller checks access ---------- */
+
+    @Transactional(readOnly = true)
+    public Map<HospitalStatus, Long> statusCounts() {
+        Map<HospitalStatus, Long> counts = new java.util.EnumMap<>(HospitalStatus.class);
+        for (HospitalStatus s : HospitalStatus.values()) counts.put(s, 0L);
+        hospitals.statusCounts().forEach(c -> counts.put(c.getStatus(), c.getTotal()));
+        return counts;
+    }
+
+    /** Hospitals waiting for activation, oldest first. */
+    @Transactional(readOnly = true)
+    public List<Hospital> pending() {
+        return hospitals.findByStatus(HospitalStatus.PENDING, org.springframework.data.domain.Sort.by("createdAt", "id"));
+    }
+
+    /** The first rows of the hospitals list (§16.2), in its order. */
+    @Transactional(readOnly = true)
+    public List<HospitalResponse> firstRows(int size) {
+        Page<Hospital> page = hospitals.search("%", null,
+                org.springframework.data.domain.PageRequest.of(0, size, org.springframework.data.domain.Sort.by("name", "id")));
+        var staffCounts = staffProvisioning.countByHospital(page.map(Hospital::getId).toList());
+        return page.map(h -> HospitalMapper.toResponse(h, staffCounts.getOrDefault(h.getId(), 0L), Map.of())).getContent();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Hospital> all() {
+        return hospitals.findAll(org.springframework.data.domain.Sort.by("name", "id"));
+    }
 }

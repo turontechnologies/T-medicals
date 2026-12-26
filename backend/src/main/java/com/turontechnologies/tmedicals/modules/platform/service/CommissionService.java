@@ -41,4 +41,17 @@ public class CommissionService {
         if (s.getCommissionCap() > 0) f = Math.min(f, s.getCommissionCap());
         return type == TransactionType.REFUND ? -f : f;
     }
+
+    /** "1.5% of each payment, up to ₦2,000" or "₦500 per payment", as {@code commissionText} in admin.tsx. */
+    @Transactional(readOnly = true)
+    public String text() {
+        PlatformSettings s = settings.findById(PlatformSettings.ID).orElseGet(PlatformSettings::defaults);
+        if (s.getCommissionType() == CommissionType.FIXED) {
+            return com.turontechnologies.tmedicals.modules.billing.service.Money.naira(s.getCommissionFixed()) + " per payment";
+        }
+        String rate = s.getCommissionRate().stripTrailingZeros().toPlainString();
+        return rate + "% of each payment" + (s.getCommissionCap() > 0
+                ? ", up to " + com.turontechnologies.tmedicals.modules.billing.service.Money.naira(s.getCommissionCap())
+                : "");
+    }
 }

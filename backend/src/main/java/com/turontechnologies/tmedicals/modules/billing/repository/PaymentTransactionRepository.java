@@ -91,4 +91,18 @@ public interface PaymentTransactionRepository
 
         long getAmount();
     }
+
+    /** T-Medical's commission on successful transactions since {@code from}, per hospital (contract §16.1). */
+    @org.springframework.data.jpa.repository.Query("""
+            select t.hospitalId as hospitalId, coalesce(sum(t.platformFee), 0) as amount from PaymentTransaction t
+            where t.status = :status and t.at >= :from group by t.hospitalId
+            """)
+    List<HospitalFee> feesSince(com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            java.time.Instant from);
+
+    interface HospitalFee {
+        String getHospitalId();
+
+        long getAmount();
+    }
 }
