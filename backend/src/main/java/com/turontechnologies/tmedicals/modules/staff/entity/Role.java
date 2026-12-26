@@ -49,4 +49,15 @@ public class Role extends StringIdEntity {
         this.locked = locked;
         this.perms.putAll(perms);
     }
+
+    public void rename(String name, String description) {
+        this.name = name;
+        this.description = description;
+    }
+
+    /** Every module gets a level; missing ones mean 0. */
+    public void setPerms(java.util.Map<Module, Integer> perms) {
+        this.perms.clear();
+        this.perms.putAll(perms);
+    }
 }

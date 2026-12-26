@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.7 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.8 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -1672,64 +1672,134 @@ Each person whose shifts changed gets one notification, unless they made the cha
 
 ## 13. Hospital settings
 
-### 13.1 `GET /settings/hospital` · settings ≥ 1 · Planned
+The Settings screen's four tabs. Every change is written to the audit log (§15) with the action names given below.
 
-### 13.2 `PATCH /settings/hospital` · settings ≥ 2 · Planned
+### 13.1 `GET /settings/hospital` · settings ≥ 1 · Built
 
-These cover hospital information (story HA-05). The fields are the same as `Hospital` (§16.2), minus `status`, `admins` and the dates. `code` can't change: sending it returns 409 "The hospital code can’t change. It’s part of every patient ID."
+### 13.2 `PATCH /settings/hospital` · settings ≥ 2 · Built
 
-**200** `Hospital`.
+Hospital information (story HA-05). The body and rules are the same as the platform's `PATCH /platform/hospitals/{id}` (§16.2): fields left out stay as they are, and an empty `website` or `logo` clears it.
 
-### 13.3 Fees · read with settings ≥ 1 or finance ≥ 1, write with settings ≥ 2 · Planned
+**200** `{ id, code, name, reg, type, address, city, state, phone, email, website, beds, logo, currency }`: `Hospital` (§16.2) minus `status`, the admins, the dates and `stats`. Message "Hospital details saved."
+
+```json
+{ "name": "Hope Specialist Hospital", "beds": 40, "website": "" }
+```
+
+- 409 "The hospital code can’t change. It’s part of every patient ID." if `code` is sent with a different value.
+- 409 "Only T-Medical support can change the currency." if `currency` is sent with a different value.
+- 400 with field messages as in §16.2 ("Enter the hospital’s name.", "Beds can’t be negative.", "Use a logo under 2 MB." and so on).
+- Audit: "Hospital details updated", with each changed field.
+
+### 13.3 Fees · Built
+
+Who may use it:
+
+| Endpoint | Needs |
+|---|---|
+| `GET /settings/fees` | settings ≥ 1, finance ≥ 1, patients ≥ 2 or consultation ≥ 2 |
+| `GET /settings/fees/lab-tests` | settings ≥ 1, finance ≥ 1, consultation ≥ 3 or laboratory ≥ 1 |
+| Everything else | settings ≥ 2 |
 
 | Method & path | Body | Returns |
 |---|---|---|
 | `GET /settings/fees` | – | `{ registration: number, consultTypes: ConsultType[], labTestCount: number }` |
-| `PUT /settings/fees/registration` | `{ "amount": 2500 }` | `{ registration }` |
-| `POST /settings/fees/consult-types` | `{ "name": "Specialist consultation", "fee": 15000, "description": "" }` | `ConsultType` (201) |
-| `PATCH /settings/fees/consult-types/{id}` | any of `name`, `fee`, `description` | `ConsultType` |
-| `PUT /settings/fees/consult-types/{id}/archived` | `{ "archived": true }` | `ConsultType` |
-| `GET /settings/fees/lab-tests` | `q`, `archived` (default `false`), paging | `Page<LabTestDef>`, sorted by name |
-| `POST /settings/fees/lab-tests` | `{ "name": "Lipid profile", "price": 8000, "unit": "mmol/L", "range": "TC < 5.2" }` | `LabTestDef` (201) |
-| `PATCH /settings/fees/lab-tests/{id}` | any of `name`, `price`, `unit`, `range` | `LabTestDef` |
-| `PUT /settings/fees/lab-tests/{id}/archived` | `{ "archived": true }` | `LabTestDef` |
+| `PUT /settings/fees/registration` | `{ "amount": 2500 }` | `{ registration }` · "Registration fee saved." |
+| `POST /settings/fees/consult-types` | `{ "name": "Specialist consultation", "fee": 15000, "description": "" }` | `ConsultType` (201) · "Consultation type added." |
+| `PATCH /settings/fees/consult-types/{id}` | any of `name`, `fee`, `description` | `ConsultType` · "Consultation type saved." |
+| `PUT /settings/fees/consult-types/{id}/archived` | `{ "archived": true }` or `false` to restore | `ConsultType` |
+| `GET /settings/fees/lab-tests` | `q`, `archived` (default `false`), `page` (0), `size` (20, at most 100) | `Page<LabTestDef>`, sorted by name |
+| `POST /settings/fees/lab-tests` | `{ "name": "Lipid profile", "price": 8000, "unit": "mmol/L", "range": "TC < 5.2" }` | `LabTestDef` (201) · "Lab test added." |
+| `PATCH /settings/fees/lab-tests/{id}` | any of `name`, `price`, `unit`, `range` | `LabTestDef` · "Lab test saved." |
+| `PUT /settings/fees/lab-tests/{id}/archived` | `{ "archived": true }` or `false` to restore | `LabTestDef` |
 
-- "Remove" in the UI **archives** the item. Archived items drop out of booking and ordering, but old bills keep their names and prices.
-- A price change affects new bills only.
-- Doctors' test picker uses `GET /settings/fees/lab-tests?size=100` (consultation ≥ 3 may read it). The booking dialog's types come from `GET /settings/fees` (patients ≥ 2 may read it).
+```json
+// ConsultType
+{ "id": "specialist", "name": "Specialist consultation", "fee": 15000, "description": "", "archived": false }
+// LabTestDef
+{ "id": "fbc", "name": "Full Blood Count", "price": 4500, "unit": "", "range": "", "archived": false }
+```
 
-Errors: 400 "Enter a name." · "Enter a fee of at least ₦0." · 409 "A consultation type called Specialist consultation already exists." · 409 "Keep at least one active consultation type."
+- Money is whole naira.
+- `consultTypes` includes archived types, in price-list order, so the Fees tab can show them greyed out. Booking dialogs should show only `archived: false`.
+- `labTestCount` counts active tests.
+- "Remove" in the UI **archives** the item. Archived items drop out of booking (§6) and ordering (§8), but old bills keep their names and prices. Booking an archived type returns 400 `{ "typeId": "Choose an active consultation type." }`.
+- A price change affects new bills only: bills copy the price when they are made.
+- New IDs are made from the name in lower case with spaces and symbols removed ("Thyroid Panel" → `thyroidpanel`), with a number added if that's taken. IDs never change, even if the name does.
+- Names are unique per list whatever the case, archived items included, so a restore can never clash.
+- `q` on lab tests matches the name or the ID.
+- Doctors' test picker uses `GET /settings/fees/lab-tests?size=100`. The booking dialog's types come from `GET /settings/fees`.
 
-### 13.4 Roles · read with settings ≥ 1, write with settings ≥ 3 · Planned
+Errors:
+
+- 400 `{ "name": "Enter a name." }` · `{ "fee": "Enter a fee of at least ₦0." }` · `{ "amount": "Enter a fee of at least ₦0." }` · `{ "price": "Enter a price of at least ₦0." }` · "Use an amount up to ₦100,000,000." · `{ "archived": "Choose true or false." }`.
+- 404 "Consultation type not found." · "Lab test not found."
+- 409 "A consultation type called Specialist consultation already exists." · "A lab test called Lipid profile already exists." · "Keep at least one active consultation type."
+
+Audit: "Fees updated" (registration) · "Consultation type added / updated / archived / restored" · "Lab test added / updated / archived / restored".
+
+### 13.4 Roles · read with settings ≥ 1, write with settings ≥ 3 · Built
 
 The Roles tab (story HA-06).
 
 | Method & path | Body | Returns |
 |---|---|---|
-| `GET /settings/roles` | – | `(Role & { staffCount: number })[]` |
-| `POST /settings/roles` | `{ "name": "Triage nurse", "description": "", "perms": { "patients": 2, "consultation": 1 } }` | `Role` (201) |
-| `PUT /settings/roles/{id}` | same body | `Role` |
-| `DELETE /settings/roles/{id}` | – | 200, with `data` absent |
-| `GET /settings/modules` | – | `ModuleDef[]`: labels for each level, to build the permission checklist |
+| `GET /settings/roles` | – | `(Role & { staffCount: number })[]`: Global Admin first, then by name |
+| `POST /settings/roles` | `{ "name": "Triage nurse", "description": "", "perms": { "patients": 2, "consultation": 1 } }` | `Role` (201) · "Role created." |
+| `PUT /settings/roles/{id}` | same body, all of it | `Role` · "Role saved." |
+| `DELETE /settings/roles/{id}` | – | 200, with `data` absent · "Role deleted." |
+| `GET /settings/modules` | – | `ModuleDef[]`, the same as `MODULES` in core.ts |
 
-- Modules missing from `perms` mean 0.
-- A change takes effect for affected staff on their next request, with no new sign-in needed.
+```json
+// Role
+{ "id": "H-001-RL001", "hospitalId": "H-001", "name": "Triage nurse", "description": "", "locked": false,
+  "perms": { "patients": 2, "consultation": 1, "pharmacy": 0, "laboratory": 0, "finance": 0, "staff": 0, "roster": 0, "settings": 0 },
+  "staffCount": 3 }
+// ModuleDef
+{ "key": "patients", "label": "Patients",
+  "levels": ["No access", "View patients", "Register & book", "Edit patient records"],
+  "checks": ["Can view patients", "Register patients and book visits", "Edit patient records"] }
+```
 
-Errors: 409 "The Global Admin role always has full access." · "The Global Admin role can’t be deleted." · "Staff still have this role. Move them to another role first." · "A role called Triage nurse already exists."
+- `perms` in responses always has all eight modules. In requests, modules left out mean 0.
+- `staffCount` is only on the list (all staff with the role, suspended ones included).
+- A change takes effect for affected staff on their next request, with no new sign-in needed. Their departments (§11) follow the role's new levels.
+- PUT replaces the whole role: send `name`, `description` and every `perms` level you want kept.
 
-### 13.5 Users and accounts · settings ≥ 3 · Planned
+Errors:
+
+- 400 `{ "name": "Enter a name." }` · `{ "perms": "Unknown module: x." }` · `{ "perms.patients": "Choose a level from 0 to 3." }`.
+- 404 "Role not found."
+- 409 "The Global Admin role always has full access." (PUT on it) · "The Global Admin role can’t be deleted." · "Staff still have this role. Move them to another role first." · "A role called Triage nurse already exists." (whatever the case).
+
+Audit: "Role created" (each module given a level, with its label) · "Role permissions changed" (each changed module, from label to label, plus name and description) · "Role deleted".
+
+### 13.5 Users and accounts · settings ≥ 3 · Built
 
 The Users tab (story HA-06).
 
 | Method & path | Body | Returns / notes |
 |---|---|---|
-| `GET /settings/users` | `q`, `status` (`Active` \| `Invited` \| `Disabled`), paging | `Page<{ id, name, email, photo, role: {id, name}, account: {status, lastSignIn} }>` |
-| `PUT /settings/users/{id}/role` | `{ "roleId": "H-001-lab" }` | `Staff`. Same rule as staff edit: only a Global Admin can grant Global Admin. |
-| `PUT /settings/users/{id}/account` | `{ "status": "Disabled" }` or `{ "status": "Active" }` | `Staff`. Disabling ends their sessions. 409 "You can’t disable your own account." |
-| `POST /settings/users/{id}/invite` | – | Resends the invite. 409 "This person has already accepted their invite. Send a password reset instead." |
-| `POST /settings/users/{id}/password-reset` | – | Emails a reset link. 409 "This person hasn’t accepted their invite yet. Resend the invite instead." |
+| `GET /settings/users` | `q` (name, ID or email), `status` (`Active` \| `Invited` \| `Disabled`), `page` (0), `size` (20, at most 100) | `Page<{ id, name, email, photo, role: {id, name}, account: {status, lastSignIn} }>`, by name |
+| `PUT /settings/users/{id}/role` | `{ "roleId": "H-001-lab" }` | `Staff` (§11) · "Role changed." |
+| `PUT /settings/users/{id}/account` | `{ "status": "Disabled" }` or `{ "status": "Active" }` | `Staff` (§11) |
+| `POST /settings/users/{id}/invite` | – | Resends the invite. Message "Invite sent to kemi@hope.ng.", `data` absent. |
+| `POST /settings/users/{id}/password-reset` | – | Emails a reset link. Message "Password reset link sent to kemi@hope.ng.", `data` absent. |
 
-Account **Disabled** blocks sign-in but leaves staff status alone, so the person stays on the roster. Staff **Suspended** (§11.5) does both.
+- `account.lastSignIn` is `null` until they first sign in.
+- `account.status` is what the person sees: a suspended person shows as `Disabled` (§11.5), and `status=Disabled` finds them too.
+- Account **Disabled** blocks sign-in and ends their sessions at once (their next request gets 401), but leaves staff status alone, so the person stays on the roster. Staff **Suspended** (§11.5) does both.
+- Enabling puts the account back to `Active`, or `Invited` if they never set a password.
+- Changing a role works as in §11.4 and moves their departments to match.
+
+Errors:
+
+- 400 `{ "roleId": "Choose a role." }` · `{ "status": "Choose Active or Disabled." }` · "Choose Active, Invited or Disabled." (list filter).
+- 403 "Only a Global Admin can give someone the Global Admin role." · "Only a Global Admin can change a Global Admin’s role." · "Only a Global Admin can change a Global Admin’s account."
+- 404 "Staff member not found."
+- 409 "You can’t disable your own account." · "You can’t change your own role." · "This person has already accepted their invite. Send a password reset instead." · "This person hasn’t accepted their invite yet. Resend the invite instead." · "This person is suspended. Reactivate them first." · "This account is disabled. Enable it first." (the last two on invite and reset).
+
+Audit: "Account disabled" · "Account enabled" · "Invite resent" · "Password reset sent" · "Staff updated" (role change, as §11.4).
 
 ---
 
@@ -2077,6 +2147,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.8 | 26 Dec 2026 | Built: hospital settings (§13.1–13.5). Added: the settings response shape, currency locked to support (409), exact toast messages, who may read fees (also consultation ≥ 2 and laboratory ≥ 1), sample `ConsultType`, `LabTestDef`, `Role` and `ModuleDef`, how new fee IDs are made, names unique whatever the case, `consultTypes` including archived ones, role PUT replacing the whole role, `perms` always listing all modules, departments following role changes, re-enabled accounts going back to Invited if no password was set, and every 400/403/404/409 message. New rules: you can't change your own role from the Users tab, only a Global Admin can change a Global Admin's account, and invite or reset is refused while suspended or disabled. |
 | 1.7 | 26 Dec 2026 | Built: staff management (§11.1–11.6, §11.8). Suspending now removes roster shifts from today on, as §11.5 always said. Added: how departments come from custom roles, `account.status` Disabled while suspended, the add-staff toast message, the full list of 400 messages, the optional `nok`, the email check ignoring case, null clearing optional fields on PATCH, the exact Work tab titles, stats and row meanings, and paging defaults. New rules: only a Global Admin can edit, suspend or reactivate a Global Admin (403, so no one can take over an admin account by changing its email), you can't change your own role (409), and `can.edit` reflects both. |
 | 1.6 | 26 Dec 2026 | Built: the roster (§12.1–12.3), a staff member's shifts (§11.7), and roster notifications (§14). Fixed to match `core.ts`: the presets are 7am–3pm, 3pm–11pm and 11pm–7am, bands come from the start time, shift labels read "7am – 3pm", and the warning texts are the prototype's. Added: the `Shift` shape with `bandLabel`, `time` on presets, any date choosing its week, the department filter's 400, the extra 400 and 404 messages, what `overwrite` does in copy-week, and the date limits on §11.7. Not built yet: removing future shifts when someone is suspended (§11.5) arrives with staff management. |
 | 1.5 | 26 Dec 2026 | Built: notifications (§14.1–14.4), and every sender in the table at the end of §14 except roster shifts. Notification texts follow the prototype's `notify` calls. Added: the full list of who is told what (with consultation-queue, paid-and-ready and low-stock rows that the prototype sends), `show` and `type` validation, `unread` in the read responses, the inventory link, and that team notifications skip the person who acted. Clarified in place: substitution, low-stock, critical-result, results-ready and refund notifications (§7.5–7.7, §8.5, §8.7, §9.6), and step 4 of completing a consultation (§6.7). Not built yet: emailing the patient each bill, and roster notifications. |
