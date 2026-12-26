@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.5 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.6 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -1510,7 +1510,7 @@ Send only the fields that changed (the same fields as §11.3). Changing `roleId`
 
 `{ "status": "Suspended" }` or `{ "status": "Active" }`.
 
-- **Suspending** also disables sign-in, ends that person's sessions straight away, and removes their future roster shifts.
+- **Suspending** also disables sign-in, ends that person's sessions straight away, and removes their future roster shifts. (Until staff management is built, a suspended person already drops off the roster week and can't be given new shifts, §12.2.)
 - **Reactivating** sets the account back to Active, or to Invited if they never signed in.
 
 409 "You can’t suspend yourself." **200** `Staff`.
@@ -1539,13 +1539,20 @@ The Work tab. Its content depends on what the person does.
 
 Query: `page`, `size`.
 
-### 11.7 `GET /staff/{id}/shifts` · staff ≥ 1 · Planned
+### 11.7 `GET /staff/{id}/shifts` · staff ≥ 1 · Built
 
-Query: `from` and `to` (by default, from 7 days ago to 13 days ahead).
+Query: `from` and `to` as `YYYY-MM-DD` (by default, from 7 days ago to 13 days ahead, 21 days). At most 92 days.
 
-**200** `{ "hoursThisWeek": 40, "upcoming14Days": 9, "days": [ { "date": "2026-12-21", "shift": { "start": "08:00", "end": "16:00", "band": "M", "bandLabel": "Morning", "label": "08:00–16:00", "hours": 8 } } ] }`
+**200**
 
-`shift` is `null` on days off.
+```json
+{ "hoursThisWeek": 40, "upcoming14Days": 9,
+  "days": [ { "date": "2026-12-21", "shift": Shift }, { "date": "2026-12-22", "shift": null } ] }
+```
+
+- `Shift` is the shape in §12.1. `shift` is `null` on days off.
+- `hoursThisWeek` adds up this Monday to Sunday. `upcoming14Days` counts shifts from today to 13 days ahead. Neither depends on `from` and `to`.
+- 400 "Use a date like 2026-12-21." · "The end date can’t be before the start date." · "Choose at most 92 days." 404 "Staff member not found." for someone outside your hospital.
 
 ### 11.8 `GET /staff/{id}/activity` · staff ≥ 1 · Planned
 
@@ -1555,9 +1562,21 @@ Query: `from` and `to` (by default, from 7 days ago to 13 days ahead).
 
 ## 12. Roster
 
-### 12.1 `GET /roster` · roster ≥ 1 · Planned
+**Built.** At most one shift per person per day. The rules follow `shiftInfo`, `setShift`, `copyWeek` and `rosterClashes` in `core.ts`.
 
-Query: `week`, the Monday as `YYYY-MM-DD` (by default, this week); `department` (optional).
+`Shift` shape, used here and in §11.7:
+
+```json
+{ "start": "23:00", "end": "07:00", "band": "N", "bandLabel": "Night", "label": "11pm – 7am", "hours": 8.0, "overnight": true }
+```
+
+- `start` and `end` are `"HH:mm"`. An end at or before the start means the shift ends the next day (`overnight: true`), and it still belongs to the day it starts.
+- `band` comes from the start time: `M` (Morning) from 05:00 to 11:59, `A` (Afternoon) from 12:00 to 18:59, `N` (Night) otherwise. It drives the colour, coverage counts and gap warnings.
+- `label` is `fmtTime` in `core.ts` ("7am", "3:30pm") with an en dash. `hours` can have a fraction, such as `7.5`.
+
+### 12.1 `GET /roster` · roster ≥ 1 · Built
+
+Query: `week`, any date as `YYYY-MM-DD` (the server uses that week's Monday; by default, this week); `department` (optional), a department name as in §11, such as `Pharmacy`. An unknown department answers 400 "Choose a department from the list."
 
 **200**
 
@@ -1566,19 +1585,25 @@ Query: `week`, the Monday as `YYYY-MM-DD` (by default, this week); `department` 
   "week": "2026-12-21",
   "days": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"],
   "staff": [ { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer", "departments": ["Consultation"], "photo": "…" } ],
-  "shifts": {
-    "2026-12-21": { "HSH-ST004": { "start": "08:00", "end": "16:00", "band": "M", "hours": 8, "overnight": false, "label": "08:00–16:00" } }
-  },
+  "shifts": { "2026-12-21": { "HSH-ST004": Shift } },
   "coverage": { "2026-12-21": { "M": 3, "A": 2, "N": 1 } },
-  "warnings": [ { "type": "rest", "date": "2026-12-22", "staffId": "HSH-ST004", "text": "Dr. Kemi Ade has less than 8 hours’ rest before this shift." },
-                { "type": "gap",  "date": "2026-12-25", "text": "No one is rostered for the night shift on Thu 25 Dec." } ],
-  "presets": [ { "key": "M", "label": "Morning", "start": "08:00", "end": "16:00" }, { "key": "A", "label": "Afternoon", "start": "16:00", "end": "00:00" }, { "key": "N", "label": "Night", "start": "00:00", "end": "08:00" } ]
+  "warnings": [
+    { "type": "rest", "date": "2026-12-22", "staffId": "HSH-ST004",
+      "text": "Dr. Kemi Ade gets only 6 hours’ rest between Mon 21 Dec (3pm – 11pm) and Tue 22 Dec (5am – 1pm)" },
+    { "type": "gap", "date": "2026-12-25", "text": "No pharmacy staff on an afternoon shift, Fri 25 Dec" }
+  ],
+  "presets": [ { "key": "M", "label": "Morning", "time": "7am – 3pm", "start": "07:00", "end": "15:00" },
+               { "key": "A", "label": "Afternoon", "time": "3pm – 11pm", "start": "15:00", "end": "23:00" },
+               { "key": "N", "label": "Night", "time": "11pm – 7am", "start": "23:00", "end": "07:00" } ]
 }
 ```
 
-`staff` lists active staff only. `warnings` are the clash checks from story HA-04, recomputed on every read.
+- `staff` lists active staff only, sorted by name, narrowed by `department`. `shifts` and `coverage` cover the people in `staff`. Every day has a `shifts` entry (`{}` when empty) and all three bands in `coverage`.
+- `warnings` are worked out on every read, over all active staff whatever the `department` filter:
+  - **rest:** less than 8 hours between the end of one day's shift and the start of the next day's, for the same person. Sunday is checked against the next Monday. The text says "gets no rest" when the shifts overlap. `date` is the second day.
+  - **gap:** nobody from Consultation, or from Pharmacy, on a Morning or an Afternoon shift, Monday to Saturday.
 
-### 12.2 `PUT /roster/shifts` · roster ≥ 2 · Planned
+### 12.2 `PUT /roster/shifts` · roster ≥ 2 · Built
 
 One call sets or removes several shifts. It covers the shift dialog together with its "also apply to" days.
 
@@ -1592,20 +1617,30 @@ One call sets or removes several shifts. It covers the shift dialog together wit
 }
 ```
 
-The whole set is applied together, or not at all.
+The whole set is checked first and applied together, or not at all. Setting the times a cell already has, or removing an empty cell, changes nothing. Each real change is audited ("Shift set" or "Shift removed", from and to the label, or "Off").
 
 | Status | Message |
 |---|---|
 | 400 | "Choose a start and end time." · "The shift can’t start and end at the same time." · "A shift can be at most 16 hours." |
-| 409 | "Kemi Ade is suspended and can’t be rostered." |
+| 400 | "Add at least one shift." · "Send at most 200 shifts at a time." · "Choose a date and a staff member for each shift." · "Each person can have only one shift a day." · "Use a date like 2026-12-21." |
+| 404 | "Staff member not found." |
+| 409 | "Kemi Ade is suspended and can’t be rostered." (removing a suspended person's shift is allowed) |
 
-**200** the week's `GET /roster` response for the first date's week, warnings included, so the client can show them straight away.
+**200** message "Roster updated." and the `GET /roster` response for the first date's week (all departments), warnings included, so the client can show them straight away.
 
-### 12.3 `POST /roster/copy-week` · roster ≥ 2 · Planned
+Each person whose shifts changed gets one notification, unless they made the change themselves: "Your shift changed: Mon 21 Dec, 8am – 4pm", "Your shift changed: off on Wed 23 Dec", or "Your shifts changed on 3 days".
 
-`{ "fromWeek": "2026-12-14", "toWeek": "2026-12-21", "overwrite": false }`. Without `overwrite`, only empty cells are filled. Suspended staff are skipped.
+### 12.3 `POST /roster/copy-week` · roster ≥ 2 · Built
 
-**200** the target week's roster, plus `"copied": 34`.
+`{ "fromWeek": "2026-12-14", "toWeek": "2026-12-21", "overwrite": false }`. Any date picks its week.
+
+- Without `overwrite`, only empty cells are filled.
+- With `overwrite: true`, the target week becomes a copy of the source week: filled cells are replaced, and target shifts with no shift in the source are removed.
+- Only active staff are copied. Changes are audited and notified as in §12.2, plus one "Roster week copied" entry.
+
+400 "Choose the week to copy from and the week to copy to." · "Choose a different week to copy to."
+
+**200** message "Copied 34 shifts." and the target week's roster, plus `"copied": 34` (the shifts set in the target week).
 
 ---
 
@@ -1736,9 +1771,9 @@ No body. **200** `{ "unread": 0 }`.
 | Lab results are complete | The requesting doctor | "Results ready for Amaka Obi (LB-00009)" | Yes |
 | A refund is requested | Finance ≥ 3 | "Refund of ₦1,500 on BL-00040 needs approval" | Yes |
 | A refund is approved or rejected | The person who requested it | "Refund of ₦1,500 on BL-00040 approved" | No |
-| A shift is set or removed for you | That staff member | | No |
+| Your shifts are set, changed or removed (§12.2, §12.3) | That staff member, unless they did it | "Your shift changed: Mon 21 Dec, 8am – 4pm" | No |
 
-**Not built yet:** the roster row. It arrives with the roster module (§12). Super Admins have nothing that notifies them yet, so their list is empty.
+Super Admins have nothing that notifies them yet, so their list is empty.
 
 ---
 
@@ -2016,6 +2051,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.6 | 26 Dec 2026 | Built: the roster (§12.1–12.3), a staff member's shifts (§11.7), and roster notifications (§14). Fixed to match `core.ts`: the presets are 7am–3pm, 3pm–11pm and 11pm–7am, bands come from the start time, shift labels read "7am – 3pm", and the warning texts are the prototype's. Added: the `Shift` shape with `bandLabel`, `time` on presets, any date choosing its week, the department filter's 400, the extra 400 and 404 messages, what `overwrite` does in copy-week, and the date limits on §11.7. Not built yet: removing future shifts when someone is suspended (§11.5) arrives with staff management. |
 | 1.5 | 26 Dec 2026 | Built: notifications (§14.1–14.4), and every sender in the table at the end of §14 except roster shifts. Notification texts follow the prototype's `notify` calls. Added: the full list of who is told what (with consultation-queue, paid-and-ready and low-stock rows that the prototype sends), `show` and `type` validation, `unread` in the read responses, the inventory link, and that team notifications skip the person who acted. Clarified in place: substitution, low-stock, critical-result, results-ready and refund notifications (§7.5–7.7, §8.5, §8.7, §9.6), and step 4 of completing a consultation (§6.7). Not built yet: emailing the patient each bill, and roster notifications. |
 | 1.4 | 26 Dec 2026 | Built: laboratory (§8.1–8.8) and the profile's lab section (§5.9). Completing a consultation with tests now creates the LB task and its bill (§6.7), so the 501 is gone, and `labTask` is in the response. `resultsReady` in the consultation counts is live (§6.2). Timeline gains `lab-request` and `lab-result` events. A cancelled Laboratory bill cancels its request (§9.7). Added: `readyToStart` on tasks and in counts, a `can` object, `cancelledAt`, field-keyed 400s, file IDs and the way to keep a file on a correction, `GET /lab/files/{id}` for signed links, and the "Choose a test from the price list." error. Clarified: the lab status order (`labStatus` in `core.ts`), what happens to money when a test can't be done, and that a part-paid bill can become fully paid when a test is struck out. Not built yet, marked in place: the critical-result and results-ready notifications. |
 | 1.3 | 21 Dec 2026 | Built: pharmacy (§7.1–7.12) and the profile's Prescriptions section (§5.8). Completing a consultation with a prescription now creates the RX task and its bill, with the allergy check (§6.7). Lab tests still answer 501, with a new message. Timeline gains `prescription` and `dispensing` events. Fixed: the pharmacy status order now matches `pharmStatus` in `core.ts`. Added: `view=open` (default) and `history`, `open` in counts, a `can` object on tasks, `GET /pharmacy/drugs/{id}`, `inStock=true`, field-keyed 400s, the category, unit and stock messages for drugs, and a 403 for a doctor answering another doctor's substitution. Changed: cancelling a paid prescription now raises the refund request itself (§7.8), and the message says so. Not built yet, marked in place: substitution and low-stock notifications. |
