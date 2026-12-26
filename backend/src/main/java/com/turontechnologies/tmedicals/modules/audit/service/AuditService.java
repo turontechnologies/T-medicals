@@ -28,6 +28,7 @@ public class AuditService {
     private final CurrentUser currentUser;
     private final JsonMapper json;
     private final Clock clock;
+    private final AuditLogService log;
 
     /** Records an action by the signed-in person. {@code hospitalId} is null for platform-level actions. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -65,10 +66,9 @@ public class AuditService {
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<com.turontechnologies.tmedicals.modules.audit.dto.AuditEntryResponse> byActor(
             String hospitalId, String byId, int page, int size) {
-        return entries.findByHospitalIdAndById(hospitalId, byId, org.springframework.data.domain.PageRequest.of(
+        return log.named(entries.findByHospitalIdAndById(hospitalId, byId, org.springframework.data.domain.PageRequest.of(
                         page, size, org.springframework.data.domain.Sort.by("at").descending().and(
-                                org.springframework.data.domain.Sort.by("id").descending())))
-                .map(e -> com.turontechnologies.tmedicals.modules.audit.dto.AuditEntryResponse.from(e, json));
+                                org.springframework.data.domain.Sort.by("id").descending()))), false);
     }
 
     /** One record someone acted on, and when they last did. */

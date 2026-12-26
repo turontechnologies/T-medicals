@@ -70,4 +70,10 @@ public class SuperAdminAccounts implements AccountProvider {
                 UserKind.SUPER, a.getId(), a.getEmail(), null, a.getStatus(), a.getPasswordHash(), true,
                 new ActorRef(a.getId(), a.getName(), a.getRole().getName()));
     }
+
+    /** Every Super Admin's ID, for the platform audit log's "By T-Medical staff" filter. */
+    @Transactional(readOnly = true)
+    public java.util.List<String> allIds() {
+        return admins.allIds();
+    }
 }
