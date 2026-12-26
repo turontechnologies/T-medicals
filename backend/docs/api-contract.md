@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.10 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.11 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -1399,11 +1399,11 @@ This takes the same filters as §9.8 and returns CSV, with the same format, file
 
 ## 10. Finance reports
 
-### 10.1 `GET /finance/summary` · finance ≥ 1 · Planned
+The Finance overview (story HA-07). The rules follow `Overview` in `finance.tsx`. Money is whole naira. Only **successful** transactions count, and "today", weeks and months are the hospital's.
 
-The finance overview (story HA-07).
+### 10.1 `GET /finance/summary` · finance ≥ 1 · Built
 
-Query: `period` = `today` | `week` | `month` | `year` | `custom`. For `custom`, also send `from` and `to`.
+Query: `period` = `today` | `week` (from Monday) | `month` | `year` | `custom`, default `month`. Each runs up to today. For `custom`, also send `from` and `to` (`YYYY-MM-DD`, both included).
 
 **200**
 
@@ -1424,23 +1424,44 @@ Query: `period` = `today` | `week` | `month` | `year` | `custom`. For `custom`, 
     { "service": "Laboratory", "amount": 330000 },
     { "service": "Registration", "amount": 70000 }
   ],
-  "recent": [ ],
-  "refundsAwaiting": [ { "billId": "BL-00031", "amount": 5000 } ]
+  "recent": [ /* Transaction (§9), at most 8 */ ],
+  "refundsAwaiting": [ { "billId": "BL-00031", "amount": 5000, "patientId": "HSH-000042", "patientName": "Amaka Obi" } ]
 }
 ```
 
-- `outstanding` is always **as of now**, whatever the period. The UI tags it "Today".
-- `byService` is net of refunds and sorted by amount, largest first.
-- `recent` holds the last 8 transactions in the period.
-- `refundsAwaiting` is present only for finance ≥ 3.
+| Field | Meaning |
+|---|---|
+| `kpis.collected` | Payments in the period: total and how many ("230 payments") |
+| `kpis.online` | Online payments, and their share of `collected` as a whole percent (0 when nothing was collected) |
+| `kpis.offline` | `collected` minus `online`: cash, transfer and POS |
+| `kpis.refunded` | Refunds paid out in the period: total and how many |
+| `kpis.outstanding` | Always **as of now**, whatever the period (the UI tags it "Today"): the sum of `totals.balance` (§9) over every bill that isn't cancelled, and how many have a balance |
+| `byService` | All four services, each net of refunds (never below 0), largest first |
+| `recent` | The last 8 transactions in the period, newest first, with `patientName` |
+| `refundsAwaiting` | Every bill with a refund waiting for a decision, oldest request first. Only for finance ≥ 3; left out otherwise |
 
-### 10.2 `GET /finance/series` · finance ≥ 1 · Planned
+Errors: 400 "Choose a start and end date." (`custom` without both) · "The end date is before the start date." · "Choose today, week, month, year or custom."
 
-Query: `granularity` = `daily` (last 30 days) | `weekly` (last 12 weeks) | `monthly` (last 12 months).
+### 10.2 `GET /finance/series` · finance ≥ 1 · Built
 
-**200** `{ "points": [ { "label": "21 Dec", "tip": "21 Dec 2026", "from": "2026-12-21", "to": "2026-12-21", "value": 184500 } ] }`
+Query: `granularity` = `daily` (last 30 days) | `weekly` (last 12 weeks, Monday to Sunday) | `monthly` (last 12 months), default `monthly`.
 
-Points are oldest first. `value` is collected minus refunded in that bucket.
+**200**
+
+```json
+{ "granularity": "daily",
+  "points": [ { "label": "21 Dec", "tip": "21 Dec 2026", "from": "2026-12-21", "to": "2026-12-21", "value": 184500 } ] }
+```
+
+- Points are oldest first, and the last one is the current day, week or month.
+- `value` is collected minus refunded in that bucket.
+- `label` and `tip` follow `timeSeries` in `charts.tsx`:
+  - daily: "21 Dec" and "21 Dec 2026"
+  - weekly: the Monday, "15 Dec" and "Week of 15 Dec 2026"
+  - monthly: "Dec" and "Dec 2026"
+- Month names are always three letters ("Sep").
+
+Errors: 400 "Choose daily, weekly or monthly."
 
 ---
 
@@ -2190,6 +2211,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.11 | 26 Dec 2026 | Built: finance reports (§10.1, §10.2). Added: `patientId` and `patientName` on `refundsAwaiting`, `granularity` echoed on the series, the defaults (`month`, `monthly`), only successful transactions counting, how `outstanding` and the online percent are worked out, `byService` always listing all four services, label and tip formats, and the 400 messages. |
 | 1.10 | 26 Dec 2026 | Built: the dashboard (§4.1). Changed from the planned shape: `queue` rows are the full `ConsultationRow` (§6.1), on-duty `label` is the roster label ("8am – 4pm") and `staff` carries `photo`, and "Results ready" covers the last 3 days as in §6.2. Added: how each tile value and `sub` are counted, "Ready to dispense" including Partially Fulfilled, the attention order and wording, `link.id` left out for inventory and transactions, `greetingName` rules, active staff only on duty, and 403 for Super Admins. |
 | 1.9 | 26 Dec 2026 | Built: the audit log (§15.1) and the platform audit log (§16.9). Added: what each query does, dates in the hospital's time zone with both ends included, `size` at most 100, the system actor, `patientName` on both logs and on staff activity (§11.8), `hospitalName` on the platform log, the 400 messages, and which side gets 403. |
 | 1.8 | 26 Dec 2026 | Built: hospital settings (§13.1–13.5). Added: the settings response shape, currency locked to support (409), exact toast messages, who may read fees (also consultation ≥ 2 and laboratory ≥ 1), sample `ConsultType`, `LabTestDef`, `Role` and `ModuleDef`, how new fee IDs are made, names unique whatever the case, `consultTypes` including archived ones, role PUT replacing the whole role, `perms` always listing all modules, departments following role changes, re-enabled accounts going back to Invited if no password was set, and every 400/403/404/409 message. New rules: you can't change your own role from the Users tab, only a Global Admin can change a Global Admin's account, and invite or reset is refused while suspended or disabled. |

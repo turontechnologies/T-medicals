@@ -54,4 +54,41 @@ public interface PaymentTransactionRepository
     long sumBetween(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
             com.turontechnologies.tmedicals.modules.billing.entity.TransactionType type, java.time.Instant from,
             java.time.Instant to);
+
+    /* ---------- Finance reports (contract §10) ---------- */
+
+    /** Successful transactions in a period, totalled by type, method and service. */
+    @org.springframework.data.jpa.repository.Query("""
+            select t.type as type, t.method as method, t.service as service, coalesce(sum(t.amount), 0) as amount,
+            count(t) as total from PaymentTransaction t where t.hospitalId = :hospitalId and t.status = :status
+            and t.at >= :from and t.at < :to group by t.type, t.method, t.service
+            """)
+    List<Totals> totals(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            java.time.Instant from, java.time.Instant to);
+
+    /** Successful transactions in a period, totalled by type: one chart point. */
+    @org.springframework.data.jpa.repository.Query("""
+            select t.type as type, coalesce(sum(t.amount), 0) as amount from PaymentTransaction t
+            where t.hospitalId = :hospitalId and t.status = :status and t.at >= :from and t.at < :to group by t.type
+            """)
+    List<TypeTotal> byType(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            java.time.Instant from, java.time.Instant to);
+
+    interface Totals {
+        com.turontechnologies.tmedicals.modules.billing.entity.TransactionType getType();
+
+        com.turontechnologies.tmedicals.modules.billing.entity.PaymentMethod getMethod();
+
+        com.turontechnologies.tmedicals.modules.billing.entity.BillService getService();
+
+        long getAmount();
+
+        long getTotal();
+    }
+
+    interface TypeTotal {
+        com.turontechnologies.tmedicals.modules.billing.entity.TransactionType getType();
+
+        long getAmount();
+    }
 }
