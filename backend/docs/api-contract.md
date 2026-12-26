@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.4 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.5 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -749,7 +749,7 @@ What the server does, all in one transaction:
 
 Field errors come back as 400 "Check the highlighted fields." with `data.diagnosis`, or `data["prescription[0].drugId"]` and `data["prescription[0].qty"]` for each bad line.
 
-**Built (1.4):** steps 1 to 3. Step 4's notifications and emails are not built yet.
+**Built (1.5):** steps 1 to 4, except emailing the patient each bill, which is not built yet. The pharmacy and lab teams get "New prescription for Amaka Obi" and "New lab request for Amaka Obi" (§14).
 
 - Steps 1 and 2, with the allergy check. Completing saves the notes, clears the draft, updates the patient's `lastVisitAt` and records "Consultation completed". With a prescription, it also creates the RX task and its Pharmacy bill: one line per drug, `"Amoxicillin 500 mg × 21"` at the drug's current price. `outcome` becomes `["Pharmacy"]` and `consultation.pharmacyTaskId` is set. The response carries `pharmacyTask` (§7), or `null` when nothing was prescribed.
 - A `drugId` that isn't on this hospital's drug list gives 400 `data["prescription[i].drugId"]` "Choose a drug for every prescription line."
@@ -875,7 +875,7 @@ This changes how many are billed (story PH-01). The bill line's quantity and amo
 | 409 | "This item already has a substitution waiting for the doctor." |
 | 409 | "This bill already has payments, so the drug can’t be swapped here. Cancel and re-prescribe." |
 
-**Not built yet:** the in-app notification and email to the doctor. They arrive with notifications (§14). Until then, the doctor finds waiting requests through `can.decide` on their prescriptions.
+The prescribing doctor is notified and emailed: "Pharmacy asks to substitute Amoxicillin 500 mg with Azithromycin 500 mg for Amaka Obi" (§14). `can.decide` on the task tells the doctor's screen to show the answer buttons.
 
 ### 7.6 `POST /pharmacy/tasks/{id}/items/{i}/substitution/decision` · consultation ≥ 3 (the prescribing doctor) · Built
 
@@ -887,7 +887,7 @@ This changes how many are billed (story PH-01). The bill line's quantity and amo
 | 409 | "This bill already has payments, so the drug can’t be swapped here. Cancel and re-prescribe." (the bill was paid after the request) |
 | 403 | "Only the prescribing doctor can answer this request." |
 
-**Not built yet:** the notification to the pharmacist.
+The pharmacist who asked is notified: "Approved: substitute for Amaka Obi" or "Rejected: substitute for Amaka Obi".
 
 ### 7.7 `POST /pharmacy/tasks/{id}/dispense` · pharmacy ≥ 2 · Built
 
@@ -907,7 +907,7 @@ The keys are item indexes, and items left out or sent as `0` are skipped. A part
 
 **200** `PharmacyTask`. Audit: "Drugs dispensed".
 
-**Not built yet:** the low-stock notification to pharmacy 3 staff.
+When a hand-over takes a drug from above its reorder level to at or below it, everyone with pharmacy ≥ 3 is notified: "Paracetamol 500 mg is low: 8 tablet left", linking to the inventory. It is sent once per drop, not on every later hand-over.
 
 ### 7.8 `POST /pharmacy/tasks/{id}/cancel` · pharmacy ≥ 2 · Built
 
@@ -1115,7 +1115,7 @@ No body. **200** `LabTask` (Processing), message "Processing started." Audit: "L
 
 **200** `LabTask`, message "Result saved." Audit: "Lab result recorded", or "Lab result corrected" with the old and new values and the reason.
 
-**Not built yet:** a "Critical" flag notifying the doctor straight away. It arrives with notifications (§14).
+A "Critical" flag notifies and emails the requesting doctor straight away: "Critical result for Amaka Obi: Malaria Parasite Seen (+++)". A correction that keeps the flag Critical doesn't send it again.
 
 ### 8.6 `POST /lab/tasks/{id}/tests/{i}/cancel` · laboratory ≥ 2 · Built
 
@@ -1147,7 +1147,7 @@ No body. **200** `LabTask` (Completed), message "Results sent to the doctor." Au
 
 409 "Record a result for every test, or cancel the ones you can’t do."
 
-**Not built yet:** the in-app notification and email to the doctor ("Results ready for Amaka Obi").
+The requesting doctor is notified and emailed: "Results ready for Amaka Obi (LB-00009)".
 
 ### 8.8 `GET /lab/files/{id}?expires=…&signature=…` · no token · Built
 
@@ -1336,7 +1336,7 @@ The dialog's amount options are the full net paid and each line amount that is b
 | 409 | "This bill already has a refund waiting for approval." |
 | 409 | "Nothing has been paid on this bill." |
 
-**200** `Bill` with `refund.status` set to "Requested". Everyone with finance ≥ 3 is notified (**not built yet**: arrives with notifications, §14).
+**200** `Bill` with `refund.status` set to "Requested". Everyone with finance ≥ 3 (except the requester) is notified and emailed: "Refund of ₦1,500 on BL-00040 needs approval". The same goes for refunds raised by a cancelled prescription (§7.8) or a cancelled lab test (§8.6).
 
 **`POST /bills/{id}/refund/decision` · finance ≥ 3**
 
@@ -1349,7 +1349,7 @@ The dialog's amount options are the full net paid and each line amount that is b
 - **Approve:** records a Refund transaction (method Cash) for `refund.amount`. **200** `{ "bill": Bill, "transaction": Transaction }`.
 - **Reject:** **200** `{ "bill": Bill }`.
 
-Either way, the person who asked for the refund is notified (**not built yet**, §14).
+Either way, the person who asked for the refund is notified: "Refund of ₦1,500 on BL-00040 approved" or "… rejected".
 
 | Status | Message |
 |---|---|
@@ -1674,13 +1674,15 @@ Account **Disabled** blocks sign-in but leaves staff status alone, so the person
 
 ## 14. Notifications
 
+**Built.** Notifications are sent only by the server, as a side effect of the actions in the table below, in the same transaction. Each person sees only their own.
+
 Notification shape:
 
 ```json
 {
   "id": "NT-000231",
   "type": "lab",
-  "text": "Results ready for Amaka Obi",
+  "text": "Results ready for Amaka Obi (LB-00009)",
   "link": { "type": "labTask", "id": "LB-00009" },
   "at": "2026-12-21T10:10:00Z",
   "read": false,
@@ -1689,38 +1691,54 @@ Notification shape:
 ```
 
 - `type` drives the icon and filter: `consult` | `pharmacy` | `lab` | `bill` | `roster` | `other`.
-- `email: true` means the notification was also emailed, and the UI shows "also emailed".
-- `link` uses the same targets as the dashboard (§4.1), and may be absent.
+- `email: true` means the notification was also emailed, and the UI shows "also emailed". The email has the same text as its subject, and a link to the page in the web app.
+- `link` uses the same targets as the dashboard (§4.1): `consultation`, `pharmacyTask`, `labTask` and `bill` with an `id`, or `{ "type": "inventory" }` for the drug inventory. It is left out when there is none.
+- Only **active** staff of the hospital receive notifications. A notification for a team (such as "pharmacy ≥ 2") isn't sent to the person whose action caused it.
 
-### 14.1 `GET /notifications` · signed in (staff and Super Admins) · Planned
+### 14.1 `GET /notifications` · signed in (staff and Super Admins) · Built
 
-Query: `show` = `all` | `unread`, `type`, `page`, `size` (default 20, for "Show more"). Newest first.
+Query: `show` = `all` (default) | `unread`, `type`, `page`, `size` (default 20, for "Show more"). Newest first. Any other `show` or `type` answers 400.
 
-**200** `Page<Notification>` + `"unread": 3` + `"types": ["lab", "bill"]` (the types present, for the filter).
+**200** a page with two extra fields:
 
-The top-bar dropdown calls `?size=30`.
+```json
+{ "content": [ Notification ], "page": 0, "size": 20, "totalElements": 41, "totalPages": 3, "last": false,
+  "unread": 3, "types": ["pharmacy", "lab", "bill"] }
+```
 
-### 14.2 `GET /notifications/unread-count` · Planned
+`unread` counts all your unread notifications, whatever the filter. `types` lists the types you have any of, for the filter. The top-bar dropdown calls `?size=30`.
+
+### 14.2 `GET /notifications/unread-count` · Built
 
 **200** `{ "unread": 3 }`. Use this for the bell dot, polled every 60 s or on window focus.
 
-### 14.3 `POST /notifications/{id}/read` · Planned
+### 14.3 `POST /notifications/{id}/read` · Built
 
-### 14.4 `POST /notifications/read-all` · Planned
+No body. **200** `{ "unread": 2 }`, the count left. Reading one twice is fine. Someone else's notification answers 404 "Notification not found." Opening a notification's link should also mark it read.
 
-**200** `{ "unread": 0 }` (or the remaining count). Opening a notification's link should also mark it read.
+### 14.4 `POST /notifications/read-all` · Built
 
-**Who gets notified** (sent by the server only):
+No body. **200** `{ "unread": 0 }`.
 
-| Event | Recipients | Also emailed |
-|---|---|---|
-| A substitution is proposed | The prescribing doctor | Yes |
-| A substitution is decided | The pharmacist who proposed it | No |
-| Lab results are complete, or a critical result is entered | The requesting doctor | Yes |
-| A refund is requested | Finance ≥ 3 | Yes |
-| A refund is approved or rejected | The person who requested it | No |
-| A shift is set or removed for you | That staff member | No |
-| A new prescription or lab request | The pharmacy or lab team | No |
+**Who gets notified:**
+
+| Event | Recipients | Text | Emailed |
+|---|---|---|---|
+| A consultation is paid | Its doctor, or everyone with consultation ≥ 3 if unassigned | "Amaka Obi is in the consultation queue" | No |
+| A new prescription | Pharmacy ≥ 2 | "New prescription for Amaka Obi" | No |
+| A prescription's bill is fully paid | Pharmacy ≥ 2 | "Prescription RX-00012 is paid and ready to dispense" | No |
+| A substitution is proposed | The prescribing doctor | "Pharmacy asks to substitute … with … for Amaka Obi" | Yes |
+| A substitution is decided | The pharmacist who proposed it | "Approved: substitute for Amaka Obi" | No |
+| A drug drops to its reorder level | Pharmacy ≥ 3 | "Paracetamol 500 mg is low: 8 tablet left" | No |
+| A new lab request | Laboratory ≥ 2 | "New lab request for Amaka Obi" | No |
+| A lab request's bill is fully paid | Laboratory ≥ 2 | "Lab request LB-00009 is paid and ready to start" | No |
+| A critical result is entered | The requesting doctor | "Critical result for Amaka Obi: Malaria Parasite Seen (+++)" | Yes |
+| Lab results are complete | The requesting doctor | "Results ready for Amaka Obi (LB-00009)" | Yes |
+| A refund is requested | Finance ≥ 3 | "Refund of ₦1,500 on BL-00040 needs approval" | Yes |
+| A refund is approved or rejected | The person who requested it | "Refund of ₦1,500 on BL-00040 approved" | No |
+| A shift is set or removed for you | That staff member | | No |
+
+**Not built yet:** the roster row. It arrives with the roster module (§12). Super Admins have nothing that notifies them yet, so their list is empty.
 
 ---
 
@@ -1998,6 +2016,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.5 | 26 Dec 2026 | Built: notifications (§14.1–14.4), and every sender in the table at the end of §14 except roster shifts. Notification texts follow the prototype's `notify` calls. Added: the full list of who is told what (with consultation-queue, paid-and-ready and low-stock rows that the prototype sends), `show` and `type` validation, `unread` in the read responses, the inventory link, and that team notifications skip the person who acted. Clarified in place: substitution, low-stock, critical-result, results-ready and refund notifications (§7.5–7.7, §8.5, §8.7, §9.6), and step 4 of completing a consultation (§6.7). Not built yet: emailing the patient each bill, and roster notifications. |
 | 1.4 | 26 Dec 2026 | Built: laboratory (§8.1–8.8) and the profile's lab section (§5.9). Completing a consultation with tests now creates the LB task and its bill (§6.7), so the 501 is gone, and `labTask` is in the response. `resultsReady` in the consultation counts is live (§6.2). Timeline gains `lab-request` and `lab-result` events. A cancelled Laboratory bill cancels its request (§9.7). Added: `readyToStart` on tasks and in counts, a `can` object, `cancelledAt`, field-keyed 400s, file IDs and the way to keep a file on a correction, `GET /lab/files/{id}` for signed links, and the "Choose a test from the price list." error. Clarified: the lab status order (`labStatus` in `core.ts`), what happens to money when a test can't be done, and that a part-paid bill can become fully paid when a test is struck out. Not built yet, marked in place: the critical-result and results-ready notifications. |
 | 1.3 | 21 Dec 2026 | Built: pharmacy (§7.1–7.12) and the profile's Prescriptions section (§5.8). Completing a consultation with a prescription now creates the RX task and its bill, with the allergy check (§6.7). Lab tests still answer 501, with a new message. Timeline gains `prescription` and `dispensing` events. Fixed: the pharmacy status order now matches `pharmStatus` in `core.ts`. Added: `view=open` (default) and `history`, `open` in counts, a `can` object on tasks, `GET /pharmacy/drugs/{id}`, `inStock=true`, field-keyed 400s, the category, unit and stock messages for drugs, and a 403 for a doctor answering another doctor's substitution. Changed: cancelling a paid prescription now raises the refund request itself (§7.8), and the message says so. Not built yet, marked in place: substitution and low-stock notifications. |
 | 1.2 | 21 Dec 2026 | Clarified in §3: roles come only from the signed-in account. There is no role switcher, so the prototype's switcher is a demo tool to leave out. Build the UI from `/auth/me` and `can`. Built: consultations (§6.1–6.8) and the patient's Visits table (§5.7). The history timeline now has `consultation` events. Fixed: "who sees what" now matches `seesAllConsults` in `core.ts` (Global Admin, consultation below 3, or settings 3), and hidden consultations return 404. Added: the `Cancelled` status and `cancelledAt` (a cancelled bill cancels a consultation not yet seen); field-keyed 400s for booking and completing; the amendment, draft and repeat-start rules. Not built yet, marked in place: creating pharmacy and lab tasks when completing (501 for now), `resultsReady`, and doctor notifications. |
