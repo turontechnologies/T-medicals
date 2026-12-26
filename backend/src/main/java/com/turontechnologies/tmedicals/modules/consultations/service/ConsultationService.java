@@ -9,7 +9,6 @@ import static com.turontechnologies.tmedicals.modules.consultations.entity.Consu
 import com.turontechnologies.tmedicals.common.api.FieldChange;
 import com.turontechnologies.tmedicals.common.api.PageResponse;
 import com.turontechnologies.tmedicals.common.api.StaffRef;
-import com.turontechnologies.tmedicals.common.exception.ApiException;
 import com.turontechnologies.tmedicals.common.exception.BadRequestException;
 import com.turontechnologies.tmedicals.common.exception.ConflictException;
 import com.turontechnologies.tmedicals.common.exception.FieldErrorsException;
@@ -51,6 +50,8 @@ import com.turontechnologies.tmedicals.modules.patients.entity.PatientStatus;
 import com.turontechnologies.tmedicals.modules.patients.service.PatientLookup;
 import com.turontechnologies.tmedicals.modules.patients.service.PatientLookup.Card;
 import com.turontechnologies.tmedicals.modules.patients.service.PatientVisits;
+import com.turontechnologies.tmedicals.modules.laboratory.entity.LabTask;
+import com.turontechnologies.tmedicals.modules.laboratory.service.LabTaskService;
 import com.turontechnologies.tmedicals.modules.pharmacy.entity.PharmacyTask;
 import com.turontechnologies.tmedicals.modules.pharmacy.service.PharmacyTaskService;
 import com.turontechnologies.tmedicals.modules.pharmacy.service.PrescriptionRequest;
@@ -75,7 +76,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,6 +100,7 @@ public class ConsultationService {
     private final FeesService fees;
     private final BillingService billing;
     private final PharmacyTaskService pharmacy;
+    private final LabTaskService lab;
 
     /** The list tabs (contract §6.1). */
     public enum View {
@@ -139,7 +140,7 @@ public class ConsultationService {
                 consultations.count(Specs.all(common, viewSpec(View.QUEUE))),
                 consultations.count(Specs.all(common, viewSpec(View.AWAITING_PAYMENT))),
                 consultations.count(Specs.all(common, viewSpec(View.COMPLETED_TODAY))),
-                List.of()); // lab results join when the lab module is built
+                resultsReady(me));
     }
 
     @Transactional(readOnly = true)
@@ -298,11 +299,7 @@ public class ConsultationService {
         List<PrescriptionInput> rx = in.prescription() == null ? List.of() : in.prescription();
         List<String> tests = in.tests() == null ? List.of() : in.tests();
         checkPrescription(rx);
-        if (!tests.isEmpty()) {
-            // Lab requests create a lab task with its bill; the lab module comes next.
-            throw new ApiException(HttpStatus.NOT_IMPLEMENTED,
-                    "Sending lab requests isn’t available yet. Finish without tests for now.");
-        }
+        List<String> testIds = tests.stream().map(t -> t == null ? "" : t.trim()).toList();
         Instant now = calendar.now();
         PharmacyTask rxTask = rx.isEmpty()
                 ? null
@@ -310,13 +307,28 @@ public class ConsultationService {
                         .map(r -> new PrescriptionRequest(r.drugId().trim(), r.qty(), clean(r.dose()), clean(r.freq()),
                                 clean(r.duration())))
                         .toList());
-        List<String> outcome = rxTask == null ? List.of() : List.of("Pharmacy");
-        c.complete(now, outcome, rxTask == null ? null : rxTask.getId());
+        LabTask labTask = testIds.isEmpty()
+                ? null
+                : lab.request(c.getHospitalId(), c.getPatientId(), c.getId(), c.getDoctorId(), testIds,
+                        clean(in.labNote()));
+        List<String> outcome = new ArrayList<>();
+        if (rxTask != null) outcome.add("Pharmacy");
+        if (labTask != null) outcome.add("Laboratory");
+        c.complete(now, outcome, rxTask == null ? null : rxTask.getId(), labTask == null ? null : labTask.getId());
         visits.visited(c.getPatientId(), now);
         audit.recordForPatient(c.getHospitalId(), c.getPatientId(), "Consultation completed", ENTITY, c.getId(),
                 List.of(new FieldChange("Diagnosis", null, c.getDiagnosis()),
                         new FieldChange("Outcome", null, outcome.isEmpty() ? "No referral" : String.join(" + ", outcome))));
-        return new Completed(view(c, me), rxTask == null ? null : pharmacy.view(rxTask));
+        return new Completed(view(c, me), rxTask == null ? null : pharmacy.view(rxTask),
+                labTask == null ? null : lab.view(labTask));
+    }
+
+    /** The doctor's own lab results from the last 3 days. Others see none. */
+    private List<Counts.ResultReady> resultsReady(AuthenticatedUser me) {
+        if (level(me, Module.CONSULTATION) < 3) return List.of();
+        return lab.resultsReady(currentUser.hospitalId(), me.id()).stream()
+                .map(r -> new Counts.ResultReady(r.labTaskId(), new Counts.Patient(r.patientId(), r.patientName())))
+                .toList();
     }
 
     /* ---------- Who sees what ---------- */

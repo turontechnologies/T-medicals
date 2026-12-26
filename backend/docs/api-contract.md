@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.3 (21 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.4 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -427,7 +427,7 @@ Patient shape (`Patient` in `domain.ts`), plus derived fields:
 - `nok` and `hmo` are `null` when none is recorded. `allergies`, `conditions` and `medications` are always arrays, possibly empty.
 - `registeredAt` is set once the registration fee is fully paid, which also moves the status from "Pending payment" to "Active".
 - `lastVisitAt` is the most recent completed consultation. It is absent if there has been none.
-- `credit` is money held for the patient after a cancelled lab test (§8.6).
+- `credit` is money held for the patient after a cancelled lab test (§8.6). It goes up when the lab chooses `credit`; nothing spends it yet.
 - `suspendedReason` is present only while the status is "Suspended".
 
 ### 5.1 `GET /patients` · patients ≥ 1 · Built
@@ -546,7 +546,7 @@ The timeline on the profile, newest first. **200** `HistoryEvent[]` (not paged):
 
 `ref` is a link, not an embedded record. Open it with the matching GET. The registration event links to its bill: `"ref": { "type": "bill", "id": "BL-00040" }`.
 
-**Built so far:** `registration`, `consultation` (one per completed consultation), `prescription` (one per prescription, titled "Prescription: <drug names>") and `dispensing` (one per hand-over, "Dispensed: Amoxicillin 500 mg × 10"). Both pharmacy kinds link with `"ref": { "type": "pharmacyTask", "id": "RX-00012" }`. The lab kinds appear with the lab module. The response shape won't change.
+**Built so far:** `registration`, `consultation` (one per completed consultation), `prescription` (one per prescription, titled "Prescription: <drug names>") and `dispensing` (one per hand-over, "Dispensed: Amoxicillin 500 mg × 10"). Both pharmacy kinds link with `"ref": { "type": "pharmacyTask", "id": "RX-00012" }`. `lab-request` (one per request, "Lab request: Malaria Parasite, Full Blood Count", by the doctor) and `lab-result` (once the request is completed, "Results: <tests done>", by whoever completed it) link with `"ref": { "type": "labTask", "id": "LB-00009" }`.
 
 ### 5.7 `GET /patients/{id}/consultations` · consultation ≥ 3 · Built
 
@@ -556,9 +556,16 @@ Query: `page`, `size`. `Page<ConsultationRow>` (§6.1) for this patient, newest 
 
 Query: `page`, `size`. `Page<PharmacyTaskRow>` (§7.1) for this patient, newest first. Needs consultation ≥ 3 or pharmacy ≥ 1, the same as the `prescriptions` section.
 
-### 5.9 `GET /patients/{id}/lab-tasks` · `lab` section · Planned
+### 5.9 `GET /patients/{id}/lab-tasks` · `lab` section · Built
 
-`Page<LabTaskRow>` (§8.1), plus each test's latest result. This gives the profile's results table.
+Query: `page`, `size`. `Page<LabTaskRow>` (§8.1) for this patient, newest first, with `results` filled in: one entry per test with its current result. Needs consultation ≥ 3 or laboratory ≥ 1, the same as the `lab` section.
+
+```json
+"results": [ { "testId": "mp", "name": "Malaria Parasite", "status": "Done", "value": "Seen (++)", "flag": "Critical",
+               "unit": "", "range": "Not seen", "at": "2026-12-21T10:05:00Z" } ]
+```
+
+`value`, `flag` and `at` are left out for a test without a result (Pending or Cancelled).
 
 ### 5.10 `GET /patients/{id}/bills` · `bills` section · Built
 
@@ -651,7 +658,7 @@ Query: `doctorId` (optional). **200**:
 { "queue": 4, "awaitingPayment": 2, "completedToday": 11, "resultsReady": [ { "labTaskId": "LB-00009", "patient": { "id": "HSH-000042", "name": "Amaka Obi" } } ] }
 ```
 
-`resultsReady` lists lab tasks completed in the last 3 days for the calling doctor's own consultations. It feeds the "Results ready" callout. **Not built yet:** it is always `[]` until the lab module exists. The counts follow the same who-sees-what rule as the list.
+`resultsReady` lists lab tasks completed in the last 3 days for the calling doctor's own consultations, latest first, at most 20. It feeds the "Results ready" callout. It is always for the caller, whatever `doctorId` says, and `[]` for anyone below consultation 3. The counts follow the same who-sees-what rule as the list.
 
 ### 6.3 `POST /consultations` · consultation ≥ 2 or patients ≥ 2 · Built
 
@@ -742,12 +749,14 @@ What the server does, all in one transaction:
 
 Field errors come back as 400 "Check the highlighted fields." with `data.diagnosis`, or `data["prescription[0].drugId"]` and `data["prescription[0].qty"]` for each bad line.
 
-**Built so far (1.3):**
+**Built (1.4):** steps 1 to 3. Step 4's notifications and emails are not built yet.
 
 - Steps 1 and 2, with the allergy check. Completing saves the notes, clears the draft, updates the patient's `lastVisitAt` and records "Consultation completed". With a prescription, it also creates the RX task and its Pharmacy bill: one line per drug, `"Amoxicillin 500 mg × 21"` at the drug's current price. `outcome` becomes `["Pharmacy"]` and `consultation.pharmacyTaskId` is set. The response carries `pharmacyTask` (§7), or `null` when nothing was prescribed.
 - A `drugId` that isn't on this hospital's drug list gives 400 `data["prescription[i].drugId"]` "Choose a drug for every prescription line."
 - The allergy check compares each drug's name with the patient's allergies. A drug clashes when its name contains the allergy, or when the allergy is a known class and the drug belongs to it: penicillin → amoxicillin, sulfa → co-trimoxazole, plus aspirin and codeine. This is the same rule as `clash` in the consultation screen. On a clash, nothing is saved.
-- **Not built yet:** step 3. A request with a non-empty `tests` is refused with **501** "Sending lab requests isn’t available yet. Finish without tests for now." Nothing is saved. Keep the tests in the draft until the lab module exists. Step 4's notifications are not built either. The request shape won't change.
+- Step 3. With `tests`, it creates the LB task and its Laboratory bill: one line per test, named after the test (`"Malaria Parasite"`), at its current price. A repeated test ID is ordered once. `labNote` becomes the task's `clinicalNote`. `outcome` gets `"Laboratory"` (after `"Pharmacy"` when both are ordered), `consultation.labTaskId` is set, and the response carries `labTask` (§8).
+- A test ID that isn't on the hospital's price list, or is archived, gives 400 `data["tests[i]"]` "Choose a test from the price list." Nothing is saved.
+- `pharmacyTask` and `labTask` are always in the response: `null` when nothing of that kind was ordered.
 
 ### 6.8 `GET /consultations/doctors` · consultation ≥ 1 or patients ≥ 2 · Built
 
@@ -981,84 +990,134 @@ The receive-stock dialog (story PH-03).
 
 ## 8. Laboratory
 
+**Built.** Every endpoint in this section is live, except where an item says "not built yet".
+
 Lab task shape (`LabTask`), with refs:
 
 ```json
 {
   "id": "LB-00009",
+  "hospitalId": "H-001",
   "patient": { },
   "patientId": "HSH-000042",
   "consultationId": "CN-00057",
   "doctor": { "id": "HSH-ST004", "name": "Dr. Kemi Ade", "title": "Medical Officer" },
+  "doctorId": "HSH-ST004",
   "status": "Processing",
+  "readyToStart": false,
   "createdAt": "2026-12-21T09:30:00Z",
   "paidAt": "2026-12-21T09:40:00Z",
   "startedAt": "2026-12-21T09:45:00Z",
-  "startedBy": { },
+  "startedBy": { "id": "HSH-ST007", "name": "Tolu Bello", "role": "Lab Scientist" },
   "clinicalNote": "Rule out malaria",
   "tests": [
     { "testId": "mp", "name": "Malaria Parasite", "price": 2000, "unit": "", "range": "Not seen", "status": "Done",
-      "result": { "value": "Seen (++)", "flag": "Abnormal", "comment": "", "file": null, "by": { }, "at": "…" },
-      "previous": [] }
+      "result": { "value": "Seen (++)", "flag": "Critical", "comment": "Repeat in 48h",
+                  "file": { "id": "LF-000003", "name": "mp-slide.jpg", "size": 48213, "contentType": "image/jpeg",
+                            "url": "/api/v1/lab/files/LF-000003?expires=1797890000&signature=…" },
+                  "by": { }, "at": "2026-12-21T10:05:00Z" },
+      "previous": [ { "value": "Seen (+)", "flag": "Abnormal", "comment": "", "file": null, "by": { }, "at": "…",
+                      "replacedAt": "2026-12-21T10:05:00Z", "replacedBy": { }, "reason": "Wrong sample keyed in" } ] },
+    { "testId": "fbc", "name": "Full Blood Count", "price": 4500, "unit": "", "range": "See panel", "status": "Cancelled",
+      "result": null, "previous": [],
+      "cancelled": { "by": { }, "at": "…", "reason": "Analyser down", "resolution": "credit" } }
   ],
   "billId": "BL-00059",
-  "bill": { "total": 4500, "paid": 4500, "refunded": 0, "net": 4500, "balance": 0, "credit": 0, "status": "Fully Paid" }
+  "bill": { "total": 2000, "paid": 6500, "refunded": 0, "net": 6500, "balance": 0, "credit": 4500, "status": "Fully Paid" },
+  "can": { "start": false, "enterResults": true, "cancelTests": false, "complete": true }
 }
 ```
 
-- `status` runs Pending → Processing → Completed, or ends as Cancelled. The list shows **"Ready to start"** for a task that is Pending but already has `paidAt`.
-- `result.file` is `{ name, size, url }`. The server stores the file and returns a short-lived URL for it.
+- `status` follows `labStatus` in `core.ts`, and the first rule that matches wins:
+  1. Cancelled: the bill was cancelled, or every test was cancelled.
+  2. Completed: the lab completed it (§8.7).
+  3. Processing: started.
+  4. Pending.
+- `readyToStart` is Pending with `paidAt` set: the list's **"Ready to start"** label.
+- `paidAt` is always present (`null` until paid). It is set the first time the bill becomes fully paid, and stays set.
+- `completedAt`, `completedBy` and `cancelledAt` appear once they happen.
+- A test's `status` is Pending, Done or Cancelled. `price`, `unit` and `range` are copied from the price list when the test was ordered, so later price changes don't change the request.
+- `result` is `null` until a result is recorded. `previous` holds earlier results that were corrected, oldest first.
+- `result.file` is `null` or `{ id, name, size, contentType, url }`. `url` is a signed link that works **without a token** for 15 minutes, so it can go straight into an `<img src>` or open in a new tab. Prefix it with the API host. Fetch the task again for a fresh link.
+- `can` lists what the caller may do now:
+  - `start`: laboratory ≥ 2, Pending, and the bill is fully paid.
+  - `enterResults`: laboratory ≥ 2, started and not cancelled. This stays true after completion, for corrections.
+  - `cancelTests`: laboratory ≥ 2, Pending or Processing, and a test is still Pending.
+  - `complete`: laboratory ≥ 2, Processing, and no test is Pending.
+- **Who sees what.** Anyone with laboratory ≥ 1 sees every request. A doctor (consultation ≥ 3) sees the requests they made. Anything else answers 404 "Lab request not found."
+- Writes on a cancelled request answer 409 "This lab request was cancelled." Starting, cancelling tests and completing a completed one answer 409 "This lab request is already completed."
 
-### 8.1 `GET /lab/tasks` · laboratory ≥ 1 · Planned
+`{i}` in the paths below is the test's zero-based index in `tests`. An index that doesn't exist answers 404.
 
-Query: `view` = `pending` | `processing` | `completed-today` | `history` (as in story LB-01), plus `q` (patient or test name) and paging. In `pending`, paid tasks come first, then the oldest.
+Lab IDs look like `LB-00009`. File IDs look like `LF-000003`.
+
+### 8.1 `GET /lab/tasks` · laboratory ≥ 1 · Built
+
+Query: `view`, `q` (patient name, patient ID or test name), `page`, `size`.
+
+| `view` | Statuses | Order |
+|---|---|---|
+| `pending` (default) | Pending | paid ones first, then oldest |
+| `processing` | Processing | oldest first |
+| `completed-today` | Completed since midnight, hospital time | latest finish first |
+| `history` | Completed, Cancelled | newest first |
+
+Any other `view` answers 400.
 
 **200** `Page<LabTaskRow>`:
 
 ```ts
-type LabTaskRow = Pick<LabTask, "id" | "status" | "createdAt" | "paidAt" | "completedAt" | "consultationId" | "billId">
-  & { patient: PatientRef; doctor: StaffRef; tests: string[]; billTotal: number; billStatus: BillStatus; readyToStart: boolean };
+type LabTaskRow = Pick<LabTask, "id" | "status" | "createdAt" | "paidAt" | "completedAt" | "consultationId" | "billId" | "readyToStart">
+  & { patient: PatientRef; doctor: StaffRef; tests: string[]; billTotal: number; billStatus: BillStatus;
+      results?: LabResultRow[] };  // results: only in §5.9
 ```
 
-### 8.2 `GET /lab/tasks/counts` · laboratory ≥ 1 · Planned
+### 8.2 `GET /lab/tasks/counts` · laboratory ≥ 1 · Built
 
-**200** `{ "pending": 3, "processing": 1, "completedToday": 4, "history": 120 }`. The sidebar badge shows paid pending tasks plus processing ones.
+**200** `{ "pending": 3, "readyToStart": 2, "processing": 1, "completedToday": 4, "history": 120 }`. `readyToStart` is the paid part of `pending`. The sidebar badge shows `readyToStart + processing`.
 
-### 8.3 `GET /lab/tasks/{id}` · laboratory ≥ 1, or consultation ≥ 3 for the doctor's own · Planned
+### 8.3 `GET /lab/tasks/{id}` · laboratory ≥ 1, or consultation ≥ 3 for the doctor's own · Built
 
 **200** `LabTask`.
 
-### 8.4 `POST /lab/tasks/{id}/start` · laboratory ≥ 2 · Planned
+### 8.4 `POST /lab/tasks/{id}/start` · laboratory ≥ 2 · Built
 
-No body. **200** `LabTask` (Processing).
+No body. **200** `LabTask` (Processing), message "Processing started." Audit: "Lab processing started".
 
-409 "Investigations can’t start until the bill is fully paid." · "This request is already being processed."
+409 "This request is already being processed." · "Investigations can’t start until the bill is fully paid."
 
-### 8.5 `PUT /lab/tasks/{id}/tests/{i}/result` · laboratory ≥ 2 · Planned
+### 8.5 `PUT /lab/tasks/{id}/tests/{i}/result` · laboratory ≥ 2 · Built
 
 ```json
 {
   "value": "Seen (++)",
-  "flag": "Abnormal",
+  "flag": "Critical",
   "comment": "Repeat in 48h",
   "file": { "name": "mp-slide.jpg", "dataUrl": "data:image/jpeg;base64,…" },
   "reason": "Wrong sample keyed in"
 }
 ```
 
-- `flag` is one of `Normal` | `High` | `Low` | `Abnormal` | `Critical`.
-- `file` is optional, at most 5 MB, and may be an image or a PDF. Send `"file": null` to remove one.
-- `reason` is **required when replacing** a result that is already recorded. The old result moves to `previous[]`, along with `replacedAt`, `replacedBy` and `reason`.
+- `value` is required, up to 500 characters. `comment` is optional, up to 2,000.
+- `flag` is required: `Normal` | `High` | `Low` | `Abnormal` | `Critical`.
+- `file` is one of:
+  - a new upload: `{ name, dataUrl }`, an image or a PDF of at most 5 MB;
+  - the file already on this result, kept: `{ "id": "LF-000003" }`;
+  - `null` or left out: no file.
+- `reason` is **required when replacing** a result that is already recorded. The old result moves to `previous[]` with `replacedAt`, `replacedBy` and `reason`. Corrections are allowed after the request is completed.
 
 | Status | Message |
 |---|---|
-| 409 | "Start processing first." |
-| 400 | "Enter a result." · "Give a reason for changing a recorded result." · "Use a file under 5 MB." |
-| 409 | "This test was cancelled." |
+| 409 | "Start processing first." · "This test was cancelled." |
+| 400 | `data.value` "Enter a result." · `data.flag` "Choose Normal, High, Low, Abnormal or Critical." |
+| 400 | `data.reason` "Give a reason for changing a recorded result." |
+| 400 | `data.file` "Use an image or a PDF." · "Use a file under 5 MB." · "That file couldn’t be read. Choose it again." · "Choose the file again." (an `id` that isn't this result's file) |
 
-**200** `LabTask`. A "Critical" flag also notifies the doctor straight away.
+**200** `LabTask`, message "Result saved." Audit: "Lab result recorded", or "Lab result corrected" with the old and new values and the reason.
 
-### 8.6 `POST /lab/tasks/{id}/tests/{i}/cancel` · laboratory ≥ 2 · Planned
+**Not built yet:** a "Critical" flag notifying the doctor straight away. It arrives with notifications (§14).
+
+### 8.6 `POST /lab/tasks/{id}/tests/{i}/cancel` · laboratory ≥ 2 · Built
 
 This is "can’t do test" (story LB-02).
 
@@ -1066,20 +1125,33 @@ This is "can’t do test" (story LB-02).
 { "reason": "Reagent out of stock", "resolution": "refund" }
 ```
 
-`resolution` is `refund` or `credit`, and only matters when the bill has been paid:
+`resolution` is `refund` (the default) or `credit`. The test's bill line is struck out (amount 0) and an adjustment "Malaria Parasite cancelled: Reagent out of stock" is added to the bill. If the patient has now paid more than the bill costs, the extra is handled by `resolution`:
 
-- `refund` raises a refund request for the test's price, which finance then approves (§9.6).
-- `credit` adds the price to the patient's `credit` straight away.
+- `refund` raises a refund request for it, which finance then approves (§9.6). `message`: "Test cancelled. A refund of ₦2,000 is waiting for finance approval."
+- `credit` adds it to the patient's `credit` straight away (audit "Credit added"). The bill keeps the payment and shows it as `totals.credit`. `message`: "Test cancelled. ₦2,000 was added to the patient’s credit."
+- Nothing extra paid: `message` "Test cancelled." If what was paid now covers the remaining tests, the bill becomes Fully Paid and the request is ready to start.
 
-Either way, the test's bill line is zeroed and noted as an adjustment. **200** `LabTask`.
+When the last remaining test is cancelled, the request becomes Cancelled, and an unpaid bill is cancelled too.
 
-409 "This test already has a result."
+| Status | Message |
+|---|---|
+| 400 | `data.reason` "Give a reason." · `data.resolution` "Choose refund or credit." |
+| 409 | "This test already has a result." · "This test was cancelled." |
+| 409 | "This bill already has a refund waiting for approval." (only when a refund is needed) |
 
-### 8.7 `POST /lab/tasks/{id}/complete` · laboratory ≥ 2 · Planned
+**200** `LabTask`. Audit: "Lab test cancelled".
 
-No body. **200** `LabTask` (Completed). The doctor gets an in-app notification and an email: "Results ready for Amaka Obi".
+### 8.7 `POST /lab/tasks/{id}/complete` · laboratory ≥ 2 · Built
+
+No body. **200** `LabTask` (Completed), message "Results sent to the doctor." Audit: "Lab request completed". The request shows in the doctor's `resultsReady` (§6.2) for 3 days.
 
 409 "Record a result for every test, or cancel the ones you can’t do."
+
+**Not built yet:** the in-app notification and email to the doctor ("Results ready for Amaka Obi").
+
+### 8.8 `GET /lab/files/{id}?expires=…&signature=…` · no token · Built
+
+The `url` of a result file. **200** the file's bytes, with its `Content-Type`, `Content-Disposition: inline` and `Cache-Control: no-store`. **403** "This link has expired. Open the result again to get a new one." for an expired or altered link.
 
 ---
 
@@ -1290,7 +1362,7 @@ Either way, the person who asked for the refund is notified (**not built yet**, 
 
 ### 9.7 `POST /bills/{id}/cancel` · finance ≥ 3 · Built
 
-`{ "reason": "Booked twice by mistake" }` → **200** `Bill` (Cancelled). The linked record is cancelled too: a consultation if the patient hasn't been seen yet (Awaiting payment or Waiting), or a pharmacy task (an unpaid bill means nothing was dispensed). **Built** for consultations and pharmacy. Lab tasks arrive with the lab module.
+`{ "reason": "Booked twice by mistake" }` → **200** `Bill` (Cancelled). The linked record is cancelled too: a consultation if the patient hasn't been seen yet (Awaiting payment or Waiting), a pharmacy task (an unpaid bill means nothing was dispensed), or a lab task (nothing was started). **Built** for all three.
 
 400 `data.reason` "Give a reason." · 409 "This bill has payments. Refund them instead of cancelling." · "This bill is already cancelled." · "Registration bills can’t be cancelled. Suspend the patient instead."
 
@@ -1926,6 +1998,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4 | 26 Dec 2026 | Built: laboratory (§8.1–8.8) and the profile's lab section (§5.9). Completing a consultation with tests now creates the LB task and its bill (§6.7), so the 501 is gone, and `labTask` is in the response. `resultsReady` in the consultation counts is live (§6.2). Timeline gains `lab-request` and `lab-result` events. A cancelled Laboratory bill cancels its request (§9.7). Added: `readyToStart` on tasks and in counts, a `can` object, `cancelledAt`, field-keyed 400s, file IDs and the way to keep a file on a correction, `GET /lab/files/{id}` for signed links, and the "Choose a test from the price list." error. Clarified: the lab status order (`labStatus` in `core.ts`), what happens to money when a test can't be done, and that a part-paid bill can become fully paid when a test is struck out. Not built yet, marked in place: the critical-result and results-ready notifications. |
 | 1.3 | 21 Dec 2026 | Built: pharmacy (§7.1–7.12) and the profile's Prescriptions section (§5.8). Completing a consultation with a prescription now creates the RX task and its bill, with the allergy check (§6.7). Lab tests still answer 501, with a new message. Timeline gains `prescription` and `dispensing` events. Fixed: the pharmacy status order now matches `pharmStatus` in `core.ts`. Added: `view=open` (default) and `history`, `open` in counts, a `can` object on tasks, `GET /pharmacy/drugs/{id}`, `inStock=true`, field-keyed 400s, the category, unit and stock messages for drugs, and a 403 for a doctor answering another doctor's substitution. Changed: cancelling a paid prescription now raises the refund request itself (§7.8), and the message says so. Not built yet, marked in place: substitution and low-stock notifications. |
 | 1.2 | 21 Dec 2026 | Clarified in §3: roles come only from the signed-in account. There is no role switcher, so the prototype's switcher is a demo tool to leave out. Build the UI from `/auth/me` and `can`. Built: consultations (§6.1–6.8) and the patient's Visits table (§5.7). The history timeline now has `consultation` events. Fixed: "who sees what" now matches `seesAllConsults` in `core.ts` (Global Admin, consultation below 3, or settings 3), and hidden consultations return 404. Added: the `Cancelled` status and `cancelledAt` (a cancelled bill cancels a consultation not yet seen); field-keyed 400s for booking and completing; the amendment, draft and repeat-start rules. Not built yet, marked in place: creating pharmacy and lab tasks when completing (501 for now), `resultsReady`, and doctor notifications. |
 | 1.1 | 21 Dec 2026 | Built: patients (§5.1–5.6, 5.10, 5.11) and bills, payments, refunds, transactions and Paystack (§9). Fixed: consult type and lab test IDs are lower-case codes (`general`, `fbc`), not `CT-`/`LT-` numbers. Added messages: photo type, nested field errors, refund approval when less is left, "Registration bills can’t be cancelled…", 502/503 for Paystack, export row limit, date-range errors. Clarified: PATCH can't clear required fields, reactivating an unpaid patient, the webhook signature, credit after a double payment. Not built yet, marked in place: refund notifications, and the consultation, pharmacy and lab side effects of paying or cancelling a bill. |
