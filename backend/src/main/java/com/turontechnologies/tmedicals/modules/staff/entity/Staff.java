@@ -133,6 +133,16 @@ public class Staff extends StringIdEntity {
 
     public void suspend() { this.status = StaffStatus.SUSPENDED; }
 
+    /** Blocks sign-in without suspending, so the person stays on the roster (contract §13.5). */
+    public void disableAccount() { this.accountStatus = AccountStatus.DISABLED; }
+
+    /** Back to Active, or Invited if they never set a password. */
+    public void enableAccount() {
+        this.accountStatus = passwordHash == null ? AccountStatus.INVITED : AccountStatus.ACTIVE;
+    }
+
+    public boolean hasPassword() { return passwordHash != null; }
+
     public void reactivate() { this.status = StaffStatus.ACTIVE; }
 
     /** What the account shows: Disabled while suspended. */
