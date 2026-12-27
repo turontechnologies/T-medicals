@@ -43,6 +43,14 @@ public interface AuditEntryRepository extends Repository<AuditEntry, String> {
     long countRecords(String hospitalId, String byId, java.util.Collection<String> actions, java.time.Instant from,
             java.time.Instant to);
 
+    /** The dashboard's recent activity: leaves out bill creation and record views (contract §4.1). */
+    @org.springframework.data.jpa.repository.Query("""
+            select e from AuditEntry e where e.hospitalId = :hospitalId
+            and e.action not like '%Bill created%' and e.action not like '%Viewed%'
+            order by e.at desc, e.id desc
+            """)
+    List<AuditEntry> recent(String hospitalId, Pageable page);
+
     interface ActedOn {
         String getEntityId();
 

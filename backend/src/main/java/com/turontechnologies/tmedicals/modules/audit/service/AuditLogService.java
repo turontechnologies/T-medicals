@@ -39,6 +39,7 @@ public class AuditLogService {
     private final HospitalLookup hospitals;
     private final SuperAdminAccounts superAdmins;
     private final JsonMapper json;
+    private final com.turontechnologies.tmedicals.modules.audit.repository.AuditEntryRepository entries;
 
     public record HospitalQuery(String q, String entity, String entityId, String patientId, String byId,
             LocalDate from, LocalDate to) {}
@@ -65,6 +66,12 @@ public class AuditLogService {
                 "super".equals(kind) ? superAdmins.allIds() : null, "views".equals(kind) ? VIEW_MARK : null,
                 range.from(), range.to());
         return PageResponse.from(named(query.search(f, pageable(page, size)), true));
+    }
+
+    /** The latest entries for the dashboard, with patient names. No permission check: the caller decides. */
+    public java.util.List<AuditEntryResponse> recent(String hospitalId, int limit) {
+        var rows = entries.recent(hospitalId, PageRequest.of(0, limit));
+        return named(new org.springframework.data.domain.PageImpl<>(rows), false).getContent();
     }
 
     /** Adds patient names (one query a page) and, for the platform, hospital names. */
