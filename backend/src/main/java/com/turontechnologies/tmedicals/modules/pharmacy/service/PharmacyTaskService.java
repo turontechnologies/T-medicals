@@ -59,6 +59,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
@@ -238,6 +239,21 @@ public class PharmacyTaskService {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100), NEWEST);
         return rows(tasks.findAll(Specs.all(PharmacyTaskSpecs.inHospital(currentUser.hospitalId()),
                 PharmacyTaskSpecs.patient(patientId)), pageable), pageable);
+    }
+
+    /* ---------- Read-only, for Super Admins (contract §16.4). The caller checks access. ---------- */
+
+    /** Every prescription of one patient, newest first, with no actions. */
+    @Transactional(readOnly = true)
+    public List<PharmacyTaskRow> readOnlyRows(String hospitalId, String patientId) {
+        return rows(hospitalId, tasks.findAll(Specs.all(PharmacyTaskSpecs.inHospital(hospitalId),
+                PharmacyTaskSpecs.patient(patientId)), NEWEST));
+    }
+
+    /** One prescription of this patient, with every action off. Empty when it isn't theirs. */
+    @Transactional(readOnly = true)
+    public Optional<PharmacyTaskResponse> readOnly(String patientId, String id) {
+        return tasks.findById(id).filter(t -> t.getPatientId().equals(patientId)).map(t -> full(t, null));
     }
 
     /* ---------- Working a prescription ---------- */
@@ -500,14 +516,18 @@ public class PharmacyTaskService {
     }
 
     private PageResponse<PharmacyTaskRow> rows(Page<PharmacyTask> page, Pageable pageable) {
-        List<PharmacyTask> list = page.getContent();
-        if (list.isEmpty()) return PageResponse.from(new PageImpl<>(List.of(), pageable, page.getTotalElements()));
+        return PageResponse.from(new PageImpl<>(rows(currentUser.hospitalId(), page.getContent()), pageable,
+                page.getTotalElements()));
+    }
+
+    private List<PharmacyTaskRow> rows(String hospitalId, List<PharmacyTask> list) {
+        if (list.isEmpty()) return List.of();
         Map<String, Card> cards = patients.cards(list.stream().map(PharmacyTask::getPatientId).toList());
         Map<String, StaffRef> doctors =
                 staff.refs(list.stream().map(PharmacyTask::getDoctorId).collect(Collectors.toSet()));
-        Map<String, BillTotals> bills = billing.totals(currentUser.hospitalId(),
+        Map<String, BillTotals> bills = billing.totals(hospitalId,
                 list.stream().map(PharmacyTask::getBillId).filter(Objects::nonNull).toList());
-        List<PharmacyTaskRow> rows = list.stream()
+        return list.stream()
                 .map(t -> {
                     BillTotals b = t.getBillId() == null ? null : bills.get(t.getBillId());
                     return new PharmacyTaskRow(t.getId(), t.getStatus(), t.getCreatedAt(), t.getCompletedAt(),
@@ -516,10 +536,10 @@ public class PharmacyTaskService {
                             b == null ? 0 : b.total(), b == null ? null : b.status());
                 })
                 .toList();
-        return PageResponse.from(new PageImpl<>(rows, pageable, page.getTotalElements()));
     }
 
+    /** 0 for no signed-in staff member: the read-only views for Super Admins offer no actions. */
     private static int level(AuthenticatedUser u, Module m) {
-        return u.level(m.label());
+        return u == null ? 0 : u.level(m.label());
     }
 }

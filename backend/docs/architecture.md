@@ -63,7 +63,8 @@ com.turontechnologies.tmedicals
    Super Admins (`PlatformPatients`, `PlatformStaff`, `ConsultationStats`, `PlatformTransactions`,
    `PlatformActivity`) that takes the hospital id and leaves the access check to the caller.
    The platform patient record (`PlatformPatientRecords`) reuses each module's own views in a read-only form:
-   `PatientService.readOnly`, `ConsultationService.readOnly…` and `BillingService.readOnly…` pass no caller, which
+   `PatientService.readOnly`, `ConsultationService.readOnly…`, `PharmacyTaskService.readOnly…`, `LabTaskService.readOnly…`
+   and `BillingService.readOnly…` pass no caller, which
    shows every clinical field and sets every `can` flag to false. Each opening is logged in the hospital's audit log.
    Platform finance (`PlatformFinanceService`) reads commission through `PlatformRevenue` in billing. The chart
    buckets (`common/time/ChartBuckets`) and the CSV export rules (`common/csv/Exports`) are shared with the

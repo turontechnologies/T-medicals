@@ -55,7 +55,7 @@ Lost the email? `POST /auth/forgot-password` with the address sends a new invita
 | Platform users and roles | `/platform/users` (list, invite, edit, status, invite, password reset), `/platform/roles` (list, create, edit, delete) |
 | Platform settings | `GET`/`PATCH /platform/settings`, `PUT /platform/settings/commission` |
 | Platform finance | `GET /platform/finance`, `/series`, `/export` |
-| Platform patient record | `GET /platform/patients/{id}`, `/consultations/{id}`, `/bills/{id}` |
+| Platform patient record | `GET /platform/patients/{id}`, `/consultations/{id}`, `/prescriptions/{id}`, `/lab-requests/{id}`, `/bills/{id}` |
 | Platform hospital tabs | `GET /platform/hospitals/{id}/overview`, `/patients`, `/staff`, `/transactions`, `/audit` |
 | Platform dashboard | `GET /platform/dashboard` |
 | Finance reports | `GET /finance/summary`, `GET /finance/series` |

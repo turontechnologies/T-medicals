@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.19 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.20 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2165,14 +2165,17 @@ The read-only patient record (story SA-05). It follows the profile in `patients.
   "hospital": { "id": "H-001", "name": "Harmony Specialist Hospital", "code": "HSH" },
   "history": [ /* HistoryEvent (§5.6) */ ],
   "consultations": [ /* ConsultationRow (§6.1) */ ],
+  "prescriptions": [ /* PharmacyTaskRow (§7.1) */ ],
+  "labRequests": [ /* LabTaskRow (§8.1), with results */ ],
   "bills": [ /* BillRow (§9.1) */ ]
 }
 ```
 
 - `history` holds **every** kind of event (Super Admins see all sections), newest first.
 - `consultations` lists all of the patient's consultations, newest booking first, with `diagnosis` filled in.
+- `prescriptions` and `labRequests` list all of the patient's prescriptions and lab requests, newest first. `labRequests` has `results` filled in, as on the profile (§5.9). Each row's `consultationId` links it to its visit, so the visits table's Prescription and Tests columns ("2 items", "1 test", or "None") come from these lists.
 - `bills` lists all of the patient's bills, newest first.
-- Neither list is paged.
+- None of the lists is paged.
 - Every `can` flag is `false`, so the UI shows no buttons.
 
 Every call writes "Viewed patient record (Super Admin)" (entity `Patient`) into the **hospital's** audit log, with the patient attached. It shows on the patient's activity (§5.11), on the hospital's Activity tab and in the platform audit log under `kind=views` (§16.9). The UI shows "Opening a record is logged."
@@ -2185,7 +2188,17 @@ The visit popup. **200** the full `Consultation` (§6), notes included. Every `c
 
 The bill popup. **200** the full `Bill` (§9), with its transactions. Every `can` flag is `false`, so an unpaid bill shows no pay button. It writes "Viewed bill (Super Admin)".
 
-Errors: 404 "Patient not found.", "Consultation not found." or "Bill not found.". The last two are also returned when the consultation or bill belongs to another patient. 403 for Super Admins without patients access, and for hospital staff.
+#### `GET /platform/patients/{id}/prescriptions/{taskId}`
+
+The visit popup's Prescription section. **200** the full `PharmacyTask` (§7.3): its items with dose, frequency, duration and what was dispensed, any substitutions, its dispensings and bill totals. Every `can` flag is `false`. It writes "Viewed prescription (Super Admin)" (entity `Prescription`).
+
+#### `GET /platform/patients/{id}/lab-requests/{taskId}`
+
+The visit popup's Laboratory section. **200** the full `LabTask` (§8.3): its tests with results, flags, comments and earlier results, and the clinical note. A result file's `url` is a signed link, as in §8.8. Every `can` flag is `false`. It writes "Viewed lab request (Super Admin)" (entity `Lab request`).
+
+Use `pharmacyTaskId` and `labTaskId` from the consultation (§6) to call these when the visit popup opens.
+
+Errors: 404 "Patient not found.", "Consultation not found.", "Bill not found.", "Prescription not found." or "Lab request not found.". The last four are also returned when the item belongs to another patient. 403 for Super Admins without patients access, and for hospital staff.
 
 ### 16.5 Platform finance · finance ≥ 1 · Built
 
@@ -2476,6 +2489,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.20 | 27 Dec 2026 | Added: prescription and lab details on the Super Admin patient record (§16.4). The record now has `prescriptions` and `labRequests` lists, and two new read-only endpoints, `GET /platform/patients/{id}/prescriptions/{taskId}` and `GET /platform/patients/{id}/lab-requests/{taskId}`, each logged in the hospital's audit log. |
 | 1.19 | 27 Dec 2026 | Fixed: the commission a refund hands back (`platformFee`, §16.3) no longer depends on the commission settings at the time of the refund. Before, after a switch from a percentage to a flat fee, refunding an earlier payment handed nothing back, and a higher rate handed back more than that payment had earned. Now each payment records how its commission was worked out, and a refund hands back the same share of the bill’s percentage commission as the share of its money it returns. Changed: a partial refund of a payment that hit the cap now hands back its share of the capped fee (₦100,000 of ₦400,000 hands back ₦1,250, not ₦2,500). Past refunds are not rewritten. |
 | 1.18 | 27 Dec 2026 | Built: platform users (§16.7) and roles (§16.8). Changed: viewing both now needs settings ≥ 1 (changing still needs 3). Added: `role.locked`, `createdAt` and when `lastSignIn` is left out; the search, status filter and order; the rule that nobody hands out more access than they have; disabling signs people out; the toast messages for invite and reset; role IDs, per-area maximum levels, `userCount` on the list only, the delete message; every error; the audit entries. |
 | 1.17 | 27 Dec 2026 | Built: platform settings (§16.6). Added: `defaultRegFee`, `defaultGeneral` and the default currency now apply to new hospitals; validation for every field; `commission` refused on PATCH; which commission fields are kept; audit entries. Changed: the commission errors now match the prototype ("Enter a rate between 0 and 100%.", "Enter the fee per payment."). |

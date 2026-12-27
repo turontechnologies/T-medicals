@@ -109,6 +109,70 @@ class PlatformPatientRecordTests extends HospitalApiTestBase {
         send(get(API + "/platform/patients/" + patientId), admin, null).andExpect(status().isForbidden());
     }
 
+    @Test
+    void aSuperAdminOpensTheVisitsPrescriptionAndLabRequestReadOnly() throws Exception {
+        String doctor = staffToken(Map.of(Module.CONSULTATION, 3, Module.PATIENTS, 1), Set.of(Department.CONSULTATION));
+        String drug = data(send(post(API + "/pharmacy/drugs"), admin, Map.of("name", "Paracetamol 500 mg",
+                        "category", "Analgesics", "unit", "tab", "price", 20, "qty", 100, "reorder", 10,
+                        "expiry", java.time.LocalDate.now().plusYears(2).toString()))
+                .andExpect(status().isCreated())).get("id").asString();
+        String patientId = paidPatient("Musa Bello", "0803 930 0004");
+        JsonNode booked = data(send(post(API + "/consultations"), admin,
+                        Map.of("patientId", patientId, "typeId", "general"))
+                .andExpect(status().isCreated()));
+        String consultation = booked.get("consultation").get("id").asString();
+        pay(admin, booked.get("bill").get("id").asString(), 5000, "Cash", null).andExpect(status().isOk());
+        send(post(API + "/consultations/" + consultation + "/start"), doctor, null).andExpect(status().isOk());
+        JsonNode done = data(send(post(API + "/consultations/" + consultation + "/complete"), doctor, Map.of(
+                        "notes", Map.of("diagnosis", "Malaria"),
+                        "prescription", List.of(Map.of("drugId", drug, "qty", 21, "dose", "500 mg",
+                                "freq", "Three times daily", "duration", "7 days")),
+                        "tests", List.of("mp", "fbc"), "labNote", "Rule out malaria"))
+                .andExpect(status().isOk()));
+        String rx = done.get("consultation").get("pharmacyTaskId").asString();
+        String labTask = done.get("consultation").get("labTaskId").asString();
+
+        String superAdmin = superWith(Map.of(PlatformArea.PATIENTS, 1));
+        String base = API + "/platform/patients/" + patientId;
+
+        // The record lists them, linked to the visit, so the visits table can show what each one had.
+        JsonNode r = data(send(get(base), superAdmin, null).andExpect(status().isOk()));
+        assertThat(r.get("prescriptions")).hasSize(1);
+        assertThat(r.get("prescriptions").get(0).get("id").asString()).isEqualTo(rx);
+        assertThat(r.get("prescriptions").get(0).get("consultationId").asString()).isEqualTo(consultation);
+        assertThat(r.get("labRequests")).hasSize(1);
+        assertThat(r.get("labRequests").get(0).get("id").asString()).isEqualTo(labTask);
+        assertThat(r.get("labRequests").get(0).get("results")).hasSize(2);
+
+        JsonNode p = data(send(get(base + "/prescriptions/" + rx), superAdmin, null).andExpect(status().isOk()));
+        assertThat(p.get("items").get(0).get("dose").asString()).isEqualTo("500 mg");
+        assertThat(p.get("items").get(0).get("dispensed").asInt()).isZero();
+        p.get("can").properties().forEach(e -> assertThat(e.getValue().asBoolean()).as(e.getKey()).isFalse());
+
+        JsonNode l = data(send(get(base + "/lab-requests/" + labTask), superAdmin, null).andExpect(status().isOk()));
+        assertThat(l.get("clinicalNote").asString()).isEqualTo("Rule out malaria");
+        assertThat(l.get("tests")).hasSize(2);
+        assertThat(l.get("tests").get(0).get("name").asString()).isEqualTo("Malaria Parasite");
+        l.get("can").properties().forEach(e -> assertThat(e.getValue().asBoolean()).as(e.getKey()).isFalse());
+
+        // Each opening is in the hospital's audit log, on the patient's activity.
+        send(get(API + "/patients/" + patientId + "/activity"), admin, null)
+                .andExpect(jsonPath("$.data.content[*].action", hasItem("Viewed prescription (Super Admin)")))
+                .andExpect(jsonPath("$.data.content[*].action", hasItem("Viewed lab request (Super Admin)")));
+
+        // Another patient's link doesn't open them, and Super Admins without patient access can't.
+        String other = paidPatient("Zainab Musa", "0803 930 0005");
+        send(get(API + "/platform/patients/" + other + "/prescriptions/" + rx), superAdmin, null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Prescription not found."));
+        send(get(API + "/platform/patients/" + other + "/lab-requests/" + labTask), superAdmin, null)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Lab request not found."));
+        send(get(base + "/lab-requests/" + labTask), superWith(Map.of(PlatformArea.HOSPITALS, 3)), null)
+                .andExpect(status().isForbidden());
+        send(get(base + "/prescriptions/" + rx), admin, null).andExpect(status().isForbidden());
+    }
+
     private String superWith(Map<PlatformArea, Integer> perms) throws Exception {
         int k = SEQ.incrementAndGet();
         PlatformRole role = platformRoles.save(new PlatformRole("PR-R" + k, "Records " + k, null, false, perms));
