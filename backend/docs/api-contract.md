@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.8 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.9 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -1582,7 +1582,7 @@ Query: `from` and `to` as `YYYY-MM-DD` (by default, from 7 days ago to 13 days a
 
 ### 11.8 `GET /staff/{id}/activity` · staff ≥ 1 · Built
 
-Query: `page`, `size` (default 20). **200** `Page<AuditEntry>` (§15) of actions this person took in this hospital, newest first. `patientName` is not filled in yet.
+Query: `page`, `size` (default 20). **200** `Page<AuditEntry>` (§15) of actions this person took in this hospital, newest first, with `patientName` filled in.
 
 ---
 
@@ -1894,11 +1894,28 @@ Super Admins have nothing that notifies them yet, so their list is empty.
 
 The audit log is append-only and never edited.
 
-### 15.1 `GET /audit` · settings ≥ 1 · Planned
+- `hospitalId` is `null` for platform-level actions. `by` is `{ "id": "system", "name": "System", "role": "" }` for actions the server takes on its own (a Paystack webhook, for example).
+- `patientName` is filled in on `GET /audit`, `GET /platform/audit` and a staff member's activity (§11.8), and left out when there is no patient. `hospitalName` is only on `GET /platform/audit`.
+- `changes` is `[]` when there is nothing to list.
 
-Query: `q` (action, person or record ID), `entity`, `entityId`, `patientId`, `byId`, `from`, `to`, paging. Newest first.
+### 15.1 `GET /audit` · settings ≥ 1 · Built
+
+The hospital's own log, newest first.
+
+| Query | Meaning |
+|---|---|
+| `q` | Part of the action, the person's name or ID, the record ID or the patient ID, whatever the case |
+| `entity` | Exact record type, e.g. `Patient`, `Bill`, `Role`, `Staff`, `Fees` |
+| `entityId` | Exact record ID |
+| `patientId` | Everything recorded against one patient |
+| `byId` | Everything one person did |
+| `from`, `to` | Dates (`YYYY-MM-DD`), both included, in the hospital's time zone |
+| `page`, `size` | Default 0 and 20; `size` at most 100 |
 
 **200** `Page<AuditEntry>`.
+
+- 400 "The end date is before the start date."
+- There is no way to change or delete an entry: the API has no such endpoint.
 
 ---
 
@@ -2113,11 +2130,22 @@ Story SA-08.
 
 The checklist ticks cascade (story SA-08): ticking a higher level ticks the lower ones. That logic lives in the UI. The server only stores a level per area.
 
-### 16.9 `GET /platform/audit` · settings ≥ 1 · Planned
+### 16.9 `GET /platform/audit` · settings ≥ 1 · Built
 
-Query: `q`, `where` (`platform` or a hospital ID), `kind` (`super` for actions by Super Admins, `views` for record views), `from`, `to`, paging.
+The Audit Logs tab: every hospital's entries and the platform's own, newest first.
 
-**200** `Page<AuditEntry & { hospitalName?: string }>`.
+| Query | Meaning |
+|---|---|
+| `q` | As §15.1 |
+| `where` | `platform` for platform-level entries only, or a hospital ID. Leave out for everywhere. |
+| `kind` | `super` for actions by Super Admins (anywhere), `views` for Super Admins viewing a patient record ("Viewed patient record (Super Admin)", §16.4). Leave out for all. |
+| `from`, `to` | As §15.1 |
+| `page`, `size` | As §15.1 |
+
+**200** `Page<AuditEntry & { hospitalName?: string }>`. The "Where" column shows `hospitalName`, or "T-Medical platform" when `hospitalId` is `null`.
+
+- 400 "Choose super or views." · "The end date is before the start date."
+- Hospital staff get 403 here, and Super Admins get 403 on `GET /audit`.
 
 ---
 
@@ -2147,6 +2175,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.9 | 26 Dec 2026 | Built: the audit log (§15.1) and the platform audit log (§16.9). Added: what each query does, dates in the hospital's time zone with both ends included, `size` at most 100, the system actor, `patientName` on both logs and on staff activity (§11.8), `hospitalName` on the platform log, the 400 messages, and which side gets 403. |
 | 1.8 | 26 Dec 2026 | Built: hospital settings (§13.1–13.5). Added: the settings response shape, currency locked to support (409), exact toast messages, who may read fees (also consultation ≥ 2 and laboratory ≥ 1), sample `ConsultType`, `LabTestDef`, `Role` and `ModuleDef`, how new fee IDs are made, names unique whatever the case, `consultTypes` including archived ones, role PUT replacing the whole role, `perms` always listing all modules, departments following role changes, re-enabled accounts going back to Invited if no password was set, and every 400/403/404/409 message. New rules: you can't change your own role from the Users tab, only a Global Admin can change a Global Admin's account, and invite or reset is refused while suspended or disabled. |
 | 1.7 | 26 Dec 2026 | Built: staff management (§11.1–11.6, §11.8). Suspending now removes roster shifts from today on, as §11.5 always said. Added: how departments come from custom roles, `account.status` Disabled while suspended, the add-staff toast message, the full list of 400 messages, the optional `nok`, the email check ignoring case, null clearing optional fields on PATCH, the exact Work tab titles, stats and row meanings, and paging defaults. New rules: only a Global Admin can edit, suspend or reactivate a Global Admin (403, so no one can take over an admin account by changing its email), you can't change your own role (409), and `can.edit` reflects both. |
 | 1.6 | 26 Dec 2026 | Built: the roster (§12.1–12.3), a staff member's shifts (§11.7), and roster notifications (§14). Fixed to match `core.ts`: the presets are 7am–3pm, 3pm–11pm and 11pm–7am, bands come from the start time, shift labels read "7am – 3pm", and the warning texts are the prototype's. Added: the `Shift` shape with `bandLabel`, `time` on presets, any date choosing its week, the department filter's 400, the extra 400 and 404 messages, what `overwrite` does in copy-week, and the date limits on §11.7. Not built yet: removing future shifts when someone is suspended (§11.5) arrives with staff management. |
