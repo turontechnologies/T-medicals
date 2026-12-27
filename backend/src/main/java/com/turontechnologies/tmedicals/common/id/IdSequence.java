@@ -15,7 +15,8 @@ public enum IdSequence {
     LAB_FILE("seq_lab_file", "LF", 6),
     NOTIFICATION("seq_notification", "NT", 6),
     SHIFT("seq_shift", "SF", 7),
-    ROLE("seq_role", "RL", 3);
+    ROLE("seq_role", "RL", 3),
+    PLATFORM_ROLE("seq_platform_role", "PR", 2);
 
     private final String dbName;
     private final String prefix;

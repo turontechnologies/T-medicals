@@ -65,4 +65,26 @@ public class SuperAdmin extends StringIdEntity {
         this.passwordHash = hash;
         if (status == AccountStatus.INVITED) this.status = AccountStatus.ACTIVE;
     }
+
+    public void update(String name, String phone) {
+        this.name = name;
+        this.phone = phone;
+    }
+
+    public void setRole(PlatformRole role) {
+        this.role = role;
+    }
+
+    public void disable() {
+        this.status = AccountStatus.DISABLED;
+    }
+
+    /** Back to Active, or Invited if they never set a password. */
+    public void enable() {
+        this.status = passwordHash == null ? AccountStatus.INVITED : AccountStatus.ACTIVE;
+    }
+
+    public boolean hasPassword() {
+        return passwordHash != null;
+    }
 }

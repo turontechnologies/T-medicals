@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.17 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.18 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2323,28 +2323,111 @@ Errors (as `message`):
 
 All three endpoints: 403 for Super Admins without enough settings access, and for hospital staff.
 
-### 16.7 Platform users · settings ≥ 3 · Planned
+### 16.7 Platform users · settings ≥ 1 to view, ≥ 3 to change · Built
 
-Story SA-08.
+The Users tab (story SA-08): people at T-Medical who can sign in to this admin. It follows `PlatformUsers` in `admin.tsx` and `savePlatformUser` in `core.ts`.
 
-| Method & path | Body | Returns / notes |
-|---|---|---|
-| `GET /platform/users` | `q`, `status`, paging | `Page<SuperAdmin & { role: {id, name} }>` |
-| `POST /platform/users` | `{ "name": "…", "email": "…", "phone": "", "roleId": "PR-02" }` | `SuperAdmin` (201), status Invited, with an invite emailed. 409 "Someone already uses that email." |
-| `PATCH /platform/users/{id}` | any of `name`, `phone`, `roleId` | `SuperAdmin`. Email can't change. 409 "You can’t change your own role." |
-| `PUT /platform/users/{id}/status` | `{ "status": "Disabled" }` or `{ "status": "Active" }` | `SuperAdmin`. 409 "You can’t disable your own account." · "Keep at least one active Super Admin with full access." |
-| `POST /platform/users/{id}/invite` · `POST /platform/users/{id}/password-reset` | – | The same rules as §13.5. |
+**`SuperAdmin`**
 
-### 16.8 Platform roles · settings ≥ 3 · Planned
+```json
+{
+  "id": "SA-005", "name": "Kemi Adeleke", "email": "kemi@tmedical.ng", "phone": "0803 123 4567",
+  "role": { "id": "PR-02", "name": "Operations", "locked": false },
+  "status": "Invited", "lastSignIn": "2026-12-27T09:12:00Z", "createdAt": "2026-12-20T10:00:00Z"
+}
+```
+
+- `status` is `Active`, `Invited` or `Disabled`.
+- `lastSignIn` is left out until they first sign in. The UI shows "Never".
 
 | Method & path | Body | Returns |
 |---|---|---|
-| `GET /platform/roles` | – | `(PlatformRole & { userCount: number })[]` |
-| `POST /platform/roles` | `{ "name": "Auditor", "description": "", "perms": { "dashboard": 1, "finance": 1 } }` | `PlatformRole` (201) |
-| `PUT /platform/roles/{id}` | same body | `PlatformRole`. 409 "This role can’t be changed." (PR-01 is locked) |
-| `DELETE /platform/roles/{id}` | – | 409 "People still have this role. Move them to another role first." |
+| `GET /platform/users?q=&status=&page=&size=` | – | `Page<SuperAdmin>`, ordered by name. `q` searches name and email. `status` is one of the three above. `size` defaults to 20, at most 100 |
+| `POST /platform/users` | `{ "name": "Kemi Adeleke", "email": "kemi@tmedical.ng", "phone": "", "roleId": "PR-02" }` | **201** `SuperAdmin`, status `Invited`. An invite is emailed ("You’ve been invited to T-Medical admin"). They set a password with `POST /auth/accept-invite` (§3.5) |
+| `PATCH /platform/users/{id}` | any of `name`, `phone`, `roleId` | `SuperAdmin` |
+| `PUT /platform/users/{id}/status` | `{ "status": "Disabled" }` or `{ "status": "Active" }` | `SuperAdmin` |
+| `POST /platform/users/{id}/invite` | – | `message` "Invite sent to kemi@tmedical.ng." |
+| `POST /platform/users/{id}/password-reset` | – | `message` "Password reset link sent to kemi@tmedical.ng." |
 
-The checklist ticks cascade (story SA-08): ticking a higher level ticks the lower ones. That logic lives in the UI. The server only stores a level per area.
+**Rules**
+
+- The email is stored lower-case. It must not be in use by anyone, Super Admin or hospital staff.
+- The email can't change, because it is what they sign in with.
+- A new role applies on the person's next request.
+- Disabling someone signs them out everywhere at once. Enabling them brings back `Active`, or `Invited` if they never set a password.
+- You can't hand out more access than you have:
+  - You can't give someone a role with a higher level in any area than your own.
+  - You can't change, disable or enable someone whose role has more access than yours.
+- The platform must keep at least one active Super Admin on the locked full-access role (PR-01). Disabling the last one, or moving them to another role, is refused.
+- Invite and password reset follow §13.5:
+  - Resend the invite only to someone who hasn't set a password.
+  - Send a password reset only to someone who has.
+  - Neither goes to a disabled account.
+- Each change writes to the platform audit log (§16.9, `where=platform`), entity `Platform user`:
+  - "Platform user invited", with the role
+  - "Platform user updated", with each change
+  - "Platform user disabled" or "Platform user enabled"
+  - "Invite resent"
+  - "Password reset sent"
+
+**Errors**
+
+| Status | Message |
+|---|---|
+| 400 (in `data`, with "Check the highlighted fields.") | `name` "Enter their name." · `email` "Enter their email address." or "Check the highlighted email address." · `roleId` "Choose a role." (also for an unknown role) · `status` "Choose Active or Disabled." |
+| 403 | "You can’t give more access than you have yourself." · "You can’t change someone who has more access than you." |
+| 404 | "Platform user not found." |
+| 409 | "Someone already uses that email." · "The email can’t change. It’s what they sign in with." · "You can’t change your own role." · "You can’t disable your own account." · "Keep at least one active Super Admin with full access." · "This person has already accepted their invite. Send a password reset instead." · "This person hasn’t accepted their invite yet. Resend the invite instead." · "This account is disabled. Enable it first." |
+
+### 16.8 Platform roles · settings ≥ 1 to view, ≥ 3 to change · Built
+
+The Roles tab. It follows `PlatformRoles` in `admin.tsx` and `savePlatformRole` in `core.ts`.
+
+**`PlatformRole`**
+
+```json
+{
+  "id": "PR-05", "name": "Auditor", "description": "Reads money.", "locked": false,
+  "perms": { "dashboard": 1, "hospitals": 0, "patients": 0, "finance": 1, "settings": 0 },
+  "userCount": 2
+}
+```
+
+- `perms` always lists all five areas, 0 for no access.
+- The highest level of each area, as `PLATFORM_AREAS` in `core.ts` lists them:
+  - `dashboard`: 1
+  - `hospitals`: 3
+  - `patients`: 1
+  - `finance`: 3
+  - `settings`: 3
+- `userCount` is how many Super Admins hold the role. It is on the list only.
+
+| Method & path | Body | Returns |
+|---|---|---|
+| `GET /platform/roles` | – | `PlatformRole[]`: the locked role first, then by name |
+| `POST /platform/roles` | `{ "name": "Auditor", "description": "", "perms": { "dashboard": 1, "finance": 1 } }` | **201** `PlatformRole`. IDs continue after the seeded PR-01 to PR-04 |
+| `PUT /platform/roles/{id}` | same body: the whole role | `PlatformRole` |
+| `DELETE /platform/roles/{id}` | – | `message` "Role deleted." |
+
+**Rules**
+
+- `name` is trimmed, up to 60 characters, and unique, ignoring case. `description` is up to 300 characters.
+- Areas left out of `perms` get 0.
+- You can't give a role more access in any area than you have. When editing, that covers both the role's current access and its new access.
+- PR-01 (Super Admin) is locked: it can't be edited or deleted.
+- A role someone holds can't be deleted.
+- Changes to a role apply to everyone holding it on their next request.
+- The checklist ticks cascade (story SA-08): ticking a higher level ticks the lower ones. That logic lives in the UI. The server only stores a level per area.
+- Each change writes "Platform role created", "Platform role changed" (with each change) or "Platform role deleted" to the platform audit log, entity `Platform role`.
+
+**Errors**
+
+| Status | Message |
+|---|---|
+| 400 (in `data`) | `name` "Enter a name." or "Use a shorter name." · `description` "Use a shorter description." · `perms.<area>` "Choose a level from 0 to N." · `perms` "Unknown area: …." |
+| 403 | "You can’t give more access than you have yourself." |
+| 404 | "Role not found." |
+| 409 | "A role called … already exists." · "This role can’t be changed." · "This role can’t be deleted." · "People still have this role. Move them to another role first." |
 
 ### 16.9 `GET /platform/audit` · settings ≥ 1 · Built
 
@@ -2391,6 +2474,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.18 | 27 Dec 2026 | Built: platform users (§16.7) and roles (§16.8). Changed: viewing both now needs settings ≥ 1 (changing still needs 3). Added: `role.locked`, `createdAt` and when `lastSignIn` is left out; the search, status filter and order; the rule that nobody hands out more access than they have; disabling signs people out; the toast messages for invite and reset; role IDs, per-area maximum levels, `userCount` on the list only, the delete message; every error; the audit entries. |
 | 1.17 | 27 Dec 2026 | Built: platform settings (§16.6). Added: `defaultRegFee`, `defaultGeneral` and the default currency now apply to new hospitals; validation for every field; `commission` refused on PATCH; which commission fields are kept; audit entries. Changed: the commission errors now match the prototype ("Enter a rate between 0 and 100%.", "Enter the fee per payment."). |
 | 1.16 | 27 Dec 2026 | Built: platform finance (§16.5). Added: `hospitalId` on `topThisYear`, `granularity` on the series, optional `from`/`to` on the export, the export file name and row limit, the field meanings and the 400 for an unknown granularity. |
 | 1.15 | 27 Dec 2026 | Built: platform patient record (§16.4). Added: the visit and bill popups (`/platform/patients/{id}/consultations/{consultationId}`, `/bills/{billId}`), each logged as its own view; `hospital` on the record; every history kind shown; lists not paged; every `can` flag false; and the 404s. Changed: `recordViewsByTMedical` (§16.3) counts record openings only. |

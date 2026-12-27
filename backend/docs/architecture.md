@@ -70,6 +70,8 @@ com.turontechnologies.tmedicals
    hospital finance report.
    Platform settings (`PlatformSettingsService`) hold one row. Onboarding reads the default currency from it, and
    `FeesService.createDefaults` the starting registration and General consultation fees.
+   Platform users and roles (`PlatformUserService`, `PlatformRoleService`) follow the hospital ones in the staff
+   module. On top of those rules, nobody may give a role or a person more access than they have themselves.
    Finance reports live in the billing module (`FinanceReportService`): totals come from grouped queries on
    successful transactions, and each chart point is its own small query, so day edges follow the hospital's
    time zone on any database.
