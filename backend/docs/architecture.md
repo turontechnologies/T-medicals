@@ -43,7 +43,11 @@ com.turontechnologies.tmedicals
    Modules send notifications through `Notifier.toStaff` and `toTeam`, in their own transaction; emailed ones
    go through the mail outbox, so nothing is sent if the change rolls back.
    The roster stores one `roster_shift` row per person per day as "HH:mm" times; bands, labels and the
-   rest and gap warnings are worked out on each read, so they never go stale. Where the patients
+   rest and gap warnings are worked out on each read, so they never go stale.
+   A staff member's Work tab comes from a `StaffWorkSource` in each module (consultations, pharmacy, lab,
+   billing), so the staff module never reads another module's tables. Pharmacy, lab and registration work
+   is found through the audit log by who acted (index `ix_audit_actor`). Suspending publishes
+   `StaffSuspended`, and the roster removes that person's shifts in the same transaction. Where the patients
    module shows another module's data (the history timeline), that module provides a `PatientHistorySource` bean.
 6. **Schema changes go through Flyway** (`src/main/resources/db/migration`). Hibernate only validates.
 7. **Configuration goes in `AppProperties`**, bound from `app.*` in `application.yml`. Secrets only via env vars.

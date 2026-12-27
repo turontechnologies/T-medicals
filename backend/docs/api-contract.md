@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.6 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.7 (26 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -1431,6 +1431,8 @@ Points are oldest first. `value` is collected minus refunded in that bucket.
 
 ## 11. Staff
 
+**Built.** Rules follow `saveStaff` and `deptForRole` in `core.ts`.
+
 Staff shape (`Staff`), with role and next of kin:
 
 ```json
@@ -1457,19 +1459,22 @@ Staff shape (`Staff`), with role and next of kin:
 }
 ```
 
-`departments` is derived from the role (as `deptForRole` does), so the client never sends it. `can.suspend` is false on your own record.
+- `departments` is derived from the role (as `deptForRole` does), so the client never sends it. The default roles map straight to a department (Doctor → Consultation, Pharmacist → Pharmacy, and so on). A custom role goes to Administration if it has settings 3, otherwise to the module it has the highest level in.
+- `account.status` is `Invited` until the person sets a password, then `Active`. It shows `Disabled` while they are suspended. `lastSignIn` is `null` until they first sign in.
+- `dob`, `address`, `nok` and `photo` are left out when empty. Emails are stored in lower case.
+- `can.edit` needs staff ≥ 2. Only a Global Admin can edit a Global Admin, so `can.edit` is false on a Global Admin's record for anyone else. `can.suspend` is `can.edit`, and false on your own record.
 
-### 11.1 `GET /staff` · staff ≥ 1 · Planned
+### 11.1 `GET /staff` · staff ≥ 1 · Built
 
-Query: `q` (name, staff ID or email), `roleId`, `department`, `status` (`Active` | `Suspended`), paging. Sorted by name.
+Query: `q` (part of the name, staff ID or email), `roleId`, `department` (a name such as `Pharmacy`), `status` (`Active` | `Suspended`), `page`, `size` (default 20, at most 100). Sorted by name.
 
-**200** `Page<Staff>`, without `nok`, `dob` and `address`.
+**200** `Page<Staff>`, without `nok`, `dob` and `address`. 400 "Choose a department from the list." · "Choose Active or Suspended."
 
-### 11.2 `GET /staff/{id}` · staff ≥ 1 · Planned
+### 11.2 `GET /staff/{id}` · staff ≥ 1 · Built
 
-**200** `Staff` (Overview tab).
+**200** `Staff` (Overview tab). 404 "Staff member not found." for anyone outside your hospital.
 
-### 11.3 `POST /staff` · staff ≥ 2 · Planned
+### 11.3 `POST /staff` · staff ≥ 2 · Built
 
 The add-staff dialog (story HA-02). Step 1 covers personal details, contact and employment. Step 2 covers role and next of kin. The client sends one request at the end.
 
@@ -1490,34 +1495,53 @@ The add-staff dialog (story HA-02). Step 1 covers personal details, contact and 
 }
 ```
 
-The required fields are `name`, `title`, `email`, `phone`, `sex`, `employedAt` and `roleId`.
+- The required fields are `name`, `title`, `email`, `phone`, `sex` (`Female` | `Male`), `employedAt` and `roleId`.
+- `nok` is optional. When it is sent, its `name` and `phone` are required.
+- `photo` follows the patient photo rules (§5): a JPG or PNG data URL under 2 MB.
 
-**201** `Staff`, with `account.status` set to "Invited". An invite email goes out (link to `/accept-invite`), so a toast can say "Kemi Ade added. An invite was sent to kemi@hsh.ng."
+**201** `Staff`, with `account.status` set to "Invited", and the message "Kemi Ade added. An invite was sent to kemi@hsh.ng." for the toast. An invite email goes out ("Your T-Medical account at {hospital}", link to `/accept-invite`).
 
 | Status | Message |
 |---|---|
 | 400 | `data.email` "Check the email address." · `data.roleId` "Choose a role." · `data.employedAt` "Enter the employment date." |
-| 409 | "Someone already uses that email." (checked across the whole platform, because the email is the sign-in) |
+| 400 | `data.name` "Enter the staff member’s name." · `data.title` "Enter a job title." · `data.phone` "Enter a phone number." · `data.sex` "Choose sex." · `data.dob` "Enter a date of birth in the past." · `data["nok.name"]` "Enter the next of kin’s name." · `data["nok.phone"]` "Enter the next of kin’s phone number." · `data.photo` "Use a JPG or PNG photo." · "Use a photo under 2 MB." |
+| 409 | "Someone already uses that email." (checked across the whole platform, Super Admins included, because the email is the sign-in) |
 | 403 | "Only a Global Admin can give someone the Global Admin role." |
 
-**Tip:** to show "Someone already uses that email" on step 1 before submitting, call `GET /staff/email-available?email=…`, which returns `{ "available": false }`.
+**Tip:** to show "Someone already uses that email" on step 1 before submitting, call `GET /staff/email-available?email=…` (staff ≥ 2), which returns `{ "available": false }`. The check ignores case.
 
-### 11.4 `PATCH /staff/{id}` · staff ≥ 2 · Planned
+### 11.4 `PATCH /staff/{id}` · staff ≥ 2 · Built
 
-Send only the fields that changed (the same fields as §11.3). Changing `roleId` updates `departments`. **200** `Staff`. Audit: "Staff updated", with one change per field.
+Send only the fields that changed (the same fields as §11.3). A field sent as `null` is cleared; the required fields can't be cleared and answer 400 with the same messages as §11.3. Changing `roleId` updates `departments`.
 
-### 11.5 `PUT /staff/{id}/status` · staff ≥ 2 · Planned
+**200** message "Staff details saved." and `Staff`. Audit: "Staff updated", with one change per field that really changed (Name, Title, Email, Phone, Sex, Date of birth, Employed, Licence, Address, Photo, Next of kin, Role).
+
+| Status | Message |
+|---|---|
+| 403 | "Only a Global Admin can edit a Global Admin." · "Only a Global Admin can give someone the Global Admin role." |
+| 409 | "You can’t change your own role." · "Someone already uses that email." |
+
+Changing someone's email changes what they sign in with. Their current sessions keep working.
+
+### 11.5 `PUT /staff/{id}/status` · staff ≥ 2 · Built
 
 `{ "status": "Suspended" }` or `{ "status": "Active" }`.
 
-- **Suspending** also disables sign-in, ends that person's sessions straight away, and removes their future roster shifts. (Until staff management is built, a suspended person already drops off the roster week and can't be given new shifts, §12.2.)
-- **Reactivating** sets the account back to Active, or to Invited if they never signed in.
+- **Suspending** also disables sign-in, ends that person's sessions straight away (their next request answers 401), and removes their roster shifts from today on. Past shifts stay. The roster removal is audited as "Shifts removed".
+- **Reactivating** sets the account back to Active, or to Invited if they never set a password.
+- Sending the status they already have changes nothing.
 
-409 "You can’t suspend yourself." **200** `Staff`.
+| Status | Message |
+|---|---|
+| 400 | `data.status` "Choose Active or Suspended." |
+| 403 | "Only a Global Admin can suspend or reactivate a Global Admin." |
+| 409 | "You can’t suspend yourself." |
 
-### 11.6 `GET /staff/{id}/work` · staff ≥ 1 · Planned
+**200** `Staff`. Audit: "Staff suspended" or "Staff reactivated".
 
-The Work tab. Its content depends on what the person does.
+### 11.6 `GET /staff/{id}/work` · staff ≥ 1 · Built
+
+The Work tab. Its content depends on what the person does, checked in this order (as `workFor` in the prototype's staff screen does):
 
 **200**
 
@@ -1530,14 +1554,16 @@ The Work tab. Its content depends on what the person does.
 }
 ```
 
-| `kind` | Who | Row shape |
-|---|---|---|
-| `consultations` | consultation 3 in the Consultation department | `{ id, patient: PatientRef, at, diagnosis, status }` |
-| `dispensings` | pharmacy ≥ 2 | `{ id, patient, drugs: string[], at, status }` |
-| `labResults` | laboratory ≥ 2 | `{ id, patient, tests: string[], at, status }` |
-| `registrations` | everyone else | `{ id, patient, at, status }` (patients this person registered). Its stats also show payments taken and money collected today. |
+| `kind` | Who | `title` | `stats` | Row shape |
+|---|---|---|---|---|
+| `consultations` | consultation 3 in the Consultation department | "Consultations" | Seen today · Waiting now · Patients all time | `{ id, patient: PatientRef, at, diagnosis, status }`, the consultations booked with them (not those awaiting payment). `at` is when it was completed, or booked if not yet. |
+| `dispensings` | pharmacy ≥ 2 | "Prescriptions dispensed" | Dispensed today · All time | `{ id, patient, drugs: string[], at, status }`, the prescriptions they handed drugs over on. `at` is their latest hand-over. |
+| `labResults` | laboratory ≥ 2 | "Lab requests processed" | Results today · Requests all time | `{ id, patient, tests: string[], at, status }`, the requests they entered results on. `at` is their latest result. |
+| `registrations` | everyone else | "Patients registered" | Registered today · Payments taken today · Collected today | `{ id, patient, at, status }`, the patients they registered, with the patient's status. |
 
-Query: `page`, `size`.
+- Rows are newest first. `id` is the consultation, RX, LB or patient ID, for the row link.
+- A stat's `value` is a number, except "Collected today", which is money text such as "₦7,000". "Payments taken today" counts every successful transaction they recorded today, refunds included; "Collected today" adds up payments only.
+- Query: `page`, `size` (default 10).
 
 ### 11.7 `GET /staff/{id}/shifts` · staff ≥ 1 · Built
 
@@ -1554,9 +1580,9 @@ Query: `from` and `to` as `YYYY-MM-DD` (by default, from 7 days ago to 13 days a
 - `hoursThisWeek` adds up this Monday to Sunday. `upcoming14Days` counts shifts from today to 13 days ahead. Neither depends on `from` and `to`.
 - 400 "Use a date like 2026-12-21." · "The end date can’t be before the start date." · "Choose at most 92 days." 404 "Staff member not found." for someone outside your hospital.
 
-### 11.8 `GET /staff/{id}/activity` · staff ≥ 1 · Planned
+### 11.8 `GET /staff/{id}/activity` · staff ≥ 1 · Built
 
-**200** `Page<AuditEntry>` of actions this person took, newest first.
+Query: `page`, `size` (default 20). **200** `Page<AuditEntry>` (§15) of actions this person took in this hospital, newest first. `patientName` is not filled in yet.
 
 ---
 
@@ -2051,6 +2077,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.7 | 26 Dec 2026 | Built: staff management (§11.1–11.6, §11.8). Suspending now removes roster shifts from today on, as §11.5 always said. Added: how departments come from custom roles, `account.status` Disabled while suspended, the add-staff toast message, the full list of 400 messages, the optional `nok`, the email check ignoring case, null clearing optional fields on PATCH, the exact Work tab titles, stats and row meanings, and paging defaults. New rules: only a Global Admin can edit, suspend or reactivate a Global Admin (403, so no one can take over an admin account by changing its email), you can't change your own role (409), and `can.edit` reflects both. |
 | 1.6 | 26 Dec 2026 | Built: the roster (§12.1–12.3), a staff member's shifts (§11.7), and roster notifications (§14). Fixed to match `core.ts`: the presets are 7am–3pm, 3pm–11pm and 11pm–7am, bands come from the start time, shift labels read "7am – 3pm", and the warning texts are the prototype's. Added: the `Shift` shape with `bandLabel`, `time` on presets, any date choosing its week, the department filter's 400, the extra 400 and 404 messages, what `overwrite` does in copy-week, and the date limits on §11.7. Not built yet: removing future shifts when someone is suspended (§11.5) arrives with staff management. |
 | 1.5 | 26 Dec 2026 | Built: notifications (§14.1–14.4), and every sender in the table at the end of §14 except roster shifts. Notification texts follow the prototype's `notify` calls. Added: the full list of who is told what (with consultation-queue, paid-and-ready and low-stock rows that the prototype sends), `show` and `type` validation, `unread` in the read responses, the inventory link, and that team notifications skip the person who acted. Clarified in place: substitution, low-stock, critical-result, results-ready and refund notifications (§7.5–7.7, §8.5, §8.7, §9.6), and step 4 of completing a consultation (§6.7). Not built yet: emailing the patient each bill, and roster notifications. |
 | 1.4 | 26 Dec 2026 | Built: laboratory (§8.1–8.8) and the profile's lab section (§5.9). Completing a consultation with tests now creates the LB task and its bill (§6.7), so the 501 is gone, and `labTask` is in the response. `resultsReady` in the consultation counts is live (§6.2). Timeline gains `lab-request` and `lab-result` events. A cancelled Laboratory bill cancels its request (§9.7). Added: `readyToStart` on tasks and in counts, a `can` object, `cancelledAt`, field-keyed 400s, file IDs and the way to keep a file on a correction, `GET /lab/files/{id}` for signed links, and the "Choose a test from the price list." error. Clarified: the lab status order (`labStatus` in `core.ts`), what happens to money when a test can't be done, and that a part-paid bill can become fully paid when a test is struck out. Not built yet, marked in place: the critical-result and results-ready notifications. |

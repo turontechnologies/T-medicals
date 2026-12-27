@@ -17,4 +17,23 @@ public interface PaymentTransactionRepository
     Optional<PaymentTransaction> findById(String id);
 
     List<PaymentTransaction> findByBillIdOrderByAtDescIdDesc(String billId);
+
+    /* ---------- A staff member's Work tab (contract §11.6) ---------- */
+
+    @org.springframework.data.jpa.repository.Query("""
+            select count(t) from PaymentTransaction t where t.hospitalId = :hospitalId
+            and t.recordedBy.id = :staffId and t.status = :status and t.at >= :from and t.at < :to
+            """)
+    long countRecordedBy(String hospitalId, String staffId,
+            com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status, java.time.Instant from,
+            java.time.Instant to);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select coalesce(sum(t.amount), 0) from PaymentTransaction t where t.hospitalId = :hospitalId
+            and t.recordedBy.id = :staffId and t.status = :status and t.type = :type and t.at >= :from and t.at < :to
+            """)
+    long sumRecordedBy(String hospitalId, String staffId,
+            com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            com.turontechnologies.tmedicals.modules.billing.entity.TransactionType type, java.time.Instant from,
+            java.time.Instant to);
 }
