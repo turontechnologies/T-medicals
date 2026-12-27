@@ -62,6 +62,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -250,6 +251,21 @@ public class LabTaskService {
                 LabTaskSpecs.patient(patientId)), pageable), pageable, true);
     }
 
+    /* ---------- Read-only, for Super Admins (contract §16.4). The caller checks access. ---------- */
+
+    /** Every lab request of one patient, newest first, with its results and no actions. */
+    @Transactional(readOnly = true)
+    public List<LabTaskRow> readOnlyRows(String hospitalId, String patientId) {
+        return rows(hospitalId, tasks.findAll(Specs.all(LabTaskSpecs.inHospital(hospitalId),
+                LabTaskSpecs.patient(patientId)), NEWEST), true);
+    }
+
+    /** One lab request of this patient, with every action off. Empty when it isn't theirs. */
+    @Transactional(readOnly = true)
+    public Optional<LabTaskResponse> readOnly(String patientId, String id) {
+        return tasks.findById(id).filter(t -> t.getPatientId().equals(patientId)).map(t -> full(t, null));
+    }
+
     /* ---------- Working a request ---------- */
 
     public LabTaskResponse start(String id) {
@@ -428,13 +444,17 @@ public class LabTaskService {
     }
 
     private PageResponse<LabTaskRow> rows(Page<LabTask> page, Pageable pageable, boolean withResults) {
-        List<LabTask> list = page.getContent();
-        if (list.isEmpty()) return PageResponse.from(new PageImpl<>(List.of(), pageable, page.getTotalElements()));
+        return PageResponse.from(new PageImpl<>(rows(currentUser.hospitalId(), page.getContent(), withResults), pageable,
+                page.getTotalElements()));
+    }
+
+    private List<LabTaskRow> rows(String hospitalId, List<LabTask> list, boolean withResults) {
+        if (list.isEmpty()) return List.of();
         Map<String, Card> cards = patients.cards(list.stream().map(LabTask::getPatientId).toList());
         Map<String, StaffRef> doctors = staff.refs(list.stream().map(LabTask::getDoctorId).collect(Collectors.toSet()));
-        Map<String, BillTotals> bills = billing.totals(currentUser.hospitalId(),
+        Map<String, BillTotals> bills = billing.totals(hospitalId,
                 list.stream().map(LabTask::getBillId).filter(Objects::nonNull).toList());
-        List<LabTaskRow> rows = list.stream()
+        return list.stream()
                 .map(t -> {
                     BillTotals b = t.getBillId() == null ? null : bills.get(t.getBillId());
                     List<LabTaskRow.Result> results = withResults
@@ -451,14 +471,14 @@ public class LabTaskService {
                             b == null ? 0 : b.total(), b == null ? null : b.status(), t.readyToStart(), results);
                 })
                 .toList();
-        return PageResponse.from(new PageImpl<>(rows, pageable, page.getTotalElements()));
     }
 
     private static String trim(String s) {
         return s == null ? "" : s.trim();
     }
 
+    /** 0 for no signed-in staff member: the read-only views for Super Admins offer no actions. */
     private static int level(AuthenticatedUser u, Module m) {
-        return u.level(m.label());
+        return u == null ? 0 : u.level(m.label());
     }
 }
