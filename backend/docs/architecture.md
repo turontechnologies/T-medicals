@@ -65,6 +65,9 @@ com.turontechnologies.tmedicals
    The platform patient record (`PlatformPatientRecords`) reuses each module's own views in a read-only form:
    `PatientService.readOnly`, `ConsultationService.readOnly…` and `BillingService.readOnly…` pass no caller, which
    shows every clinical field and sets every `can` flag to false. Each opening is logged in the hospital's audit log.
+   Platform finance (`PlatformFinanceService`) reads commission through `PlatformRevenue` in billing. The chart
+   buckets (`common/time/ChartBuckets`) and the CSV export rules (`common/csv/Exports`) are shared with the
+   hospital finance report.
    Finance reports live in the billing module (`FinanceReportService`): totals come from grouped queries on
    successful transactions, and each chart point is its own small query, so day edges follow the hospital's
    time zone on any database.

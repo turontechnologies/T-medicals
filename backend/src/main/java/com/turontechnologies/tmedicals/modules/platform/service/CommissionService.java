@@ -82,4 +82,21 @@ public class CommissionService {
                 ? ", up to " + com.turontechnologies.tmedicals.modules.billing.service.Money.naira(s.getCommissionCap())
                 : "");
     }
+
+    /** The sentence at the top of platform finance, as {@code commissionLong} in admin.tsx. */
+    @Transactional(readOnly = true)
+    public String longText() {
+        PlatformSettings s = settings.findById(PlatformSettings.ID).orElseGet(PlatformSettings::defaults);
+        String on = s.getCommissionAppliesTo() == CommissionScope.ONLINE_ONLY ? "every online payment" : "every payment";
+        if (s.getCommissionType() == CommissionType.FIXED) {
+            return "T-Medical earns a flat "
+                    + com.turontechnologies.tmedicals.modules.billing.service.Money.naira(s.getCommissionFixed())
+                    + " on " + on + " hospitals receive.";
+        }
+        String rate = s.getCommissionRate().stripTrailingZeros().toPlainString();
+        return "T-Medical earns " + rate + "% of " + on + " hospitals receive" + (s.getCommissionCap() > 0
+                ? ", capped at " + com.turontechnologies.tmedicals.modules.billing.service.Money.naira(s.getCommissionCap())
+                        + " per payment"
+                : "") + ".";
+    }
 }

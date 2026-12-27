@@ -128,4 +128,28 @@ public interface PaymentTransactionRepository
             select coalesce(sum(t.platformFee), 0) from PaymentTransaction t where t.billId = :billId and t.status = :status
             """)
     long feeOnBill(String billId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status);
+
+    /** T-Medical's commission on successful transactions in a period, all hospitals (contract §16.5). */
+    @org.springframework.data.jpa.repository.Query("""
+            select coalesce(sum(t.platformFee), 0) from PaymentTransaction t
+            where t.status = :status and t.at >= :from and t.at < :to
+            """)
+    long feesBetween(com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            java.time.Instant from, java.time.Instant to);
+
+    /** Successful transactions since {@code from}, totalled per hospital and type (contract §16.5). */
+    @org.springframework.data.jpa.repository.Query("""
+            select t.hospitalId as hospitalId, t.type as type, coalesce(sum(t.amount), 0) as amount
+            from PaymentTransaction t where t.status = :status and t.at >= :from group by t.hospitalId, t.type
+            """)
+    List<HospitalTypeTotal> totalsByHospital(
+            com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status, java.time.Instant from);
+
+    interface HospitalTypeTotal {
+        String getHospitalId();
+
+        com.turontechnologies.tmedicals.modules.billing.entity.TransactionType getType();
+
+        long getAmount();
+    }
 }
