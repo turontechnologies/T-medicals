@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.turontechnologies.tmedicals.modules.fees.service.FeesService;
 import com.turontechnologies.tmedicals.modules.platform.entity.PlatformRole;
 import com.turontechnologies.tmedicals.modules.platform.entity.SuperAdmin;
+import com.turontechnologies.tmedicals.security.Module;
 import com.turontechnologies.tmedicals.security.PlatformArea;
 import java.util.HashMap;
 import java.util.Map;
@@ -163,6 +164,60 @@ class PlatformSettingsTests extends HospitalApiTestBase {
 
         send(put(BASE + "/commission"), superWith(Map.of(PlatformArea.SETTINGS, 2)), percent)
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aRefundAfterTheCommissionChangesFollowsWhatThePaymentWasCharged() throws Exception {
+        String owner = superWith(Map.of(PlatformArea.SETTINGS, 3));
+        String approver = staffToken(Map.of(Module.FINANCE, 3));
+        String patientId = paidPatient("Dele Ajayi", "0803 950 0003"); // ₦2,000 at 2.5%: ₦50
+        String visit = visitBill(patientId);
+        pay(admin, visit, 5000, "Cash", null).andExpect(status().isOk()); // ₦125
+        assertThat(month()).isEqualTo(175);
+
+        // Now a flat fee: a refund of a tenth of the visit still hands back a tenth of its ₦125.
+        send(put(BASE + "/commission"), owner, Map.of("type", "fixed", "fixed", 200,
+                "appliesTo", "All hospital payments", "settlement", "Weekly")).andExpect(status().isOk());
+        refund(visit, 500, approver);
+        assertThat(month()).isEqualTo(162);
+
+        // Now 10%: refunding the rest hands back the ₦112 left, not 10% of ₦4,500.
+        send(put(BASE + "/commission"), owner, Map.of("type", "percent", "rate", 10, "cap", 0,
+                "appliesTo", "All hospital payments", "settlement", "Weekly")).andExpect(status().isOk());
+        refund(visit, 4500, approver);
+        assertThat(month()).isEqualTo(50);
+
+        // A flat fee is per payment, so a refund never hands it back, even once the commission is a percentage again.
+        send(put(BASE + "/commission"), owner, Map.of("type", "fixed", "fixed", 200,
+                "appliesTo", "All hospital payments", "settlement", "Weekly")).andExpect(status().isOk());
+        String other = paidPatient("Efe Okoro", "0803 950 0004"); // registration, flat ₦200
+        String flat = visitBill(other);
+        pay(admin, flat, 5000, "Cash", null).andExpect(status().isOk()); // ₦200
+        send(put(BASE + "/commission"), owner, Map.of("type", "percent", "rate", 2.5, "cap", 5000,
+                "appliesTo", "All hospital payments", "settlement", "Weekly")).andExpect(status().isOk());
+        refund(flat, 1000, approver);
+        assertThat(month()).isEqualTo(450);
+    }
+
+    private String visitBill(String patientId) throws Exception {
+        return data(send(post(API + "/consultations"), admin, Map.of("patientId", patientId, "typeId", "general"))
+                .andExpect(status().isCreated())).get("bill").get("id").asString();
+    }
+
+    private void refund(String bill, long amount, String approver) throws Exception {
+        send(post(API + "/bills/" + bill + "/refund"), admin, Map.of("amount", amount, "reason", "Overcharged"))
+                .andExpect(status().isOk());
+        send(post(API + "/bills/" + bill + "/refund/decision"), approver, Map.of("approve", true))
+                .andExpect(status().isOk());
+    }
+
+    /** This hospital's commission this month, net of refunds. */
+    private long month() throws Exception {
+        for (JsonNode r : data(send(get(API + "/platform/finance"), superWith(Map.of(PlatformArea.FINANCE, 1)), null))
+                .get("byHospital")) {
+            if (r.get("hospital").get("id").asString().equals(hospitalId)) return r.get("month").asLong();
+        }
+        throw new AssertionError("No finance row for " + hospitalId);
     }
 
     private String superWith(Map<PlatformArea, Integer> perms) throws Exception {

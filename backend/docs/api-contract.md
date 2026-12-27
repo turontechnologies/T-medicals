@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.18 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.19 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2144,9 +2144,11 @@ The summary cards of every tab, in one call:
 - Patients rows are list facts only, with no clinical data. `registeredAt` falls back to when the record was made while the registration fee is unpaid.
 - Transactions lists **successful** transactions only, as the tab does.
 - `platformFee` is negative on refunds, because the commission is returned:
-  - It is the commission rate on the refunded money that earned commission. That is all of it, or, when commission applies to online payments only, the online share of what the bill was paid.
-  - The cap applies, and a refund never returns more commission than the bill still holds (for example after the rate changes).
-  - A fixed fee is charged per payment and is not returned.
+  - A refund hands back the same share of the bill's commission as the share of the bill's money it returns. For example, refunding ₦500 of a ₦5,000 bill that earned ₦125 hands back ₦13.
+  - Only commission charged as a percentage comes back. A flat fee is charged per payment and is never returned.
+  - "The bill's money" is what it holds before the refund: payments minus earlier refunds. "The bill's commission" is its percentage commission minus what earlier refunds handed back. So refunding the rest of a bill hands back the rest of its commission, and no more.
+  - Each payment records how its commission was worked out, so the commission settings at the time of the refund play no part. Changing the rate, the cap, or between percentage and flat fee (§16.6) doesn't change what an earlier payment hands back.
+  - With commission on online payments only, cash payments carry no commission, so the share comes only from what was taken on the online payments.
 - `lastSignIn` is `null` for someone who has never signed in.
 
 ### 16.4 Patient record · patients ≥ 1 · Built
@@ -2187,7 +2189,7 @@ Errors: 404 "Patient not found.", "Consultation not found." or "Bill not found."
 
 ### 16.5 Platform finance · finance ≥ 1 · Built
 
-What T-Medical earns (story SA-06). It follows the Finance screen in `admin.tsx`. All money is whole naira. "Revenue" here means T-Medical's commission on each successful transaction, net of the commission handed back on refunds (§9.6). Months and years follow the hospital calendar (Africa/Lagos).
+What T-Medical earns (story SA-06). It follows the Finance screen in `admin.tsx`. All money is whole naira. "Revenue" here means T-Medical's commission on each successful transaction, net of the commission handed back on refunds (§16.3). Months and years follow the hospital calendar (Africa/Lagos).
 
 #### `GET /platform/finance`
 
@@ -2312,7 +2314,7 @@ The whole commission, in one go.
   - `fixed` must be above ₦0.
   - `rate` may be left out, and keeps its saved value.
 - A new commission applies to **new transactions only**. Past `platformFee` values never change.
-- A refund works out the commission to hand back with the commission in force when the refund is made, and never hands back more than the bill still holds (§9.6). So after a switch to a fixed fee, refunding an earlier percentage payment hands nothing back.
+- A refund hands back commission by what the bill's payments were charged, not by the commission in force when the refund is made (§16.3).
 - A change writes "Commission settings changed" to the platform audit log, with the old and new commission.
 
 Errors (as `message`):
@@ -2474,6 +2476,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.19 | 27 Dec 2026 | Fixed: the commission a refund hands back (`platformFee`, §16.3) no longer depends on the commission settings at the time of the refund. Before, after a switch from a percentage to a flat fee, refunding an earlier payment handed nothing back, and a higher rate handed back more than that payment had earned. Now each payment records how its commission was worked out, and a refund hands back the same share of the bill’s percentage commission as the share of its money it returns. Changed: a partial refund of a payment that hit the cap now hands back its share of the capped fee (₦100,000 of ₦400,000 hands back ₦1,250, not ₦2,500). Past refunds are not rewritten. |
 | 1.18 | 27 Dec 2026 | Built: platform users (§16.7) and roles (§16.8). Changed: viewing both now needs settings ≥ 1 (changing still needs 3). Added: `role.locked`, `createdAt` and when `lastSignIn` is left out; the search, status filter and order; the rule that nobody hands out more access than they have; disabling signs people out; the toast messages for invite and reset; role IDs, per-area maximum levels, `userCount` on the list only, the delete message; every error; the audit entries. |
 | 1.17 | 27 Dec 2026 | Built: platform settings (§16.6). Added: `defaultRegFee`, `defaultGeneral` and the default currency now apply to new hospitals; validation for every field; `commission` refused on PATCH; which commission fields are kept; audit entries. Changed: the commission errors now match the prototype ("Enter a rate between 0 and 100%.", "Enter the fee per payment."). |
 | 1.16 | 27 Dec 2026 | Built: platform finance (§16.5). Added: `hospitalId` on `topThisYear`, `granularity` on the series, optional `from`/`to` on the export, the export file name and row limit, the field meanings and the 400 for an unknown granularity. |

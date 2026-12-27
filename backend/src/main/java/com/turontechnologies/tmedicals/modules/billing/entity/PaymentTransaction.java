@@ -73,9 +73,17 @@ public class PaymentTransaction implements Persistable<String> {
     @Column(name = "platform_fee", nullable = false)
     private long platformFee;
 
+    /**
+     * How {@code platformFee} was worked out on a successful payment: a percentage, which a refund hands back in
+     * part, or a flat fee per payment, which it doesn't. Null on refunds and failed attempts.
+     */
+    @Column(name = "commission_type", length = 10)
+    private com.turontechnologies.tmedicals.modules.platform.entity.CommissionType commissionType;
+
     public PaymentTransaction(
             String id, Bill bill, TransactionType type, long amount, PaymentMethod method, String reference,
-            TransactionStatus status, Instant at, ActorRef recordedBy, long platformFee) {
+            TransactionStatus status, Instant at, ActorRef recordedBy, long platformFee,
+            com.turontechnologies.tmedicals.modules.platform.entity.CommissionType commissionType) {
         this.id = id;
         this.billId = bill.getId();
         this.hospitalId = bill.getHospitalId();
@@ -89,6 +97,7 @@ public class PaymentTransaction implements Persistable<String> {
         this.at = at;
         this.recordedBy = Actor.of(recordedBy);
         this.platformFee = platformFee;
+        this.commissionType = commissionType;
     }
 
     @Override
