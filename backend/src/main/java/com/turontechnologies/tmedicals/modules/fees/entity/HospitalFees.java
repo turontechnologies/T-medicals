@@ -44,4 +44,8 @@ public class HospitalFees extends StringIdEntity {
         this.consultTypes.addAll(consultTypes);
         this.labTests.addAll(labTests);
     }
+
+    public void setRegistration(BigDecimal registration) {
+        this.registration = registration;
+    }
 }

@@ -51,6 +51,7 @@ Lost the email? `POST /auth/forgot-password` with the address sends a new invita
 | Notifications | `GET /notifications`, `/unread-count`, `POST /notifications/{id}/read`, `/read-all` (sent by the server from billing, consultations, pharmacy, lab and the roster) |
 | Roster | `GET /roster`, `PUT /roster/shifts`, `POST /roster/copy-week`, `GET /staff/{id}/shifts` |
 | Staff | `GET /staff`, `/email-available`, `/{id}`, `POST /staff`, `PATCH /staff/{id}`, `PUT /staff/{id}/status`, `GET /staff/{id}/work`, `/activity` |
+| Settings | `GET`/`PATCH /settings/hospital`; `GET /settings/fees`, `PUT …/registration`, consult types and lab tests (`POST`, `PATCH /{id}`, `PUT /{id}/archived`, `GET …/lab-tests`); `GET`/`POST /settings/roles`, `PUT`/`DELETE /settings/roles/{id}`, `GET /settings/modules`; `GET /settings/users`, `PUT …/{id}/role`, `…/{id}/account`, `POST …/{id}/invite`, `…/{id}/password-reset` |
 
 Activating a hospital the first time creates its default roles and price list, plus an invited Global Admin account for
 each admin contact. Registering a patient raises their registration bill; paying it in full makes them Active.

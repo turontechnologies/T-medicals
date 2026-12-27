@@ -253,6 +253,11 @@ public class StaffService {
 
     /* ---------- Helpers ---------- */
 
+    /** The full record with {@code can} for the signed-in person, for other staff-module services. */
+    StaffResponse response(Staff s) {
+        return view(s);
+    }
+
     private StaffResponse view(Staff s) {
         return StaffResponse.of(s, can(s, currentUser.get()), true);
     }

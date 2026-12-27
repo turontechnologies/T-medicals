@@ -15,6 +15,17 @@ public interface StaffRepository extends JpaRepository<Staff, String>, JpaSpecif
 
     boolean existsByRoleId(String roleId);
 
+    List<Staff> findByRoleId(String roleId);
+
+    @Query("select s.role.id as roleId, count(s) as total from Staff s where s.hospitalId = :hospitalId group by s.role.id")
+    List<RoleCount> countByRole(String hospitalId);
+
+    interface RoleCount {
+        String getRoleId();
+
+        long getTotal();
+    }
+
     Optional<Staff> findByEmail(String email);
 
     /** Active staff per hospital. Suspended staff are left out, as on the hospital page. */

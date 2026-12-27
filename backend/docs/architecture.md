@@ -49,6 +49,10 @@ com.turontechnologies.tmedicals
    is found through the audit log by who acted (index `ix_audit_actor`). Suspending publishes
    `StaffSuspended`, and the roster removes that person's shifts in the same transaction. Where the patients
    module shows another module's data (the history timeline), that module provides a `PatientHistorySource` bean.
+   Settings live with the data they change: hospital details in the hospital module (shared with the platform
+   edit through `HospitalDetails`), fees in the fees module and roles and accounts in the staff module. Role
+   permissions are read from the database on every request, so a role change needs no new sign-in. Disabling
+   an account ends its sessions; it doesn't suspend the person, so they stay on the roster.
 6. **Schema changes go through Flyway** (`src/main/resources/db/migration`). Hibernate only validates.
 7. **Configuration goes in `AppProperties`**, bound from `app.*` in `application.yml`. Secrets only via env vars.
 8. **All routes are under `/api/v1`.**

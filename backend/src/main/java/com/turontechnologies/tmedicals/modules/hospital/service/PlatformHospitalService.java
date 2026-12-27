@@ -24,14 +24,11 @@ import com.turontechnologies.tmedicals.modules.staff.service.StaffProvisioningSe
 import com.turontechnologies.tmedicals.security.CurrentUser;
 import com.turontechnologies.tmedicals.security.PlatformArea;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -110,29 +107,7 @@ public class PlatformHospitalService {
         if (in.code() != null && !in.code().trim().equalsIgnoreCase(h.getCode())) {
             throw new ConflictException("The hospital code can’t change. It’s part of every patient ID.");
         }
-        List<FieldChange> changes = new ArrayList<>();
-        text(changes, "name", h.getName(), in.name(), h::setName);
-        text(changes, "type", h.getType(), in.type(), h::setType);
-        text(changes, "reg", h.getReg(), in.reg(), h::setReg);
-        text(changes, "email", h.getEmail(), in.email() == null ? null : email(in.email()), h::setEmail);
-        text(changes, "phone", h.getPhone(), in.phone(), h::setPhone);
-        text(changes, "website", h.getWebsite(), in.website(), h::setWebsite);
-        text(changes, "address", h.getAddress(), in.address(), h::setAddress);
-        text(changes, "city", h.getCity(), in.city(), h::setCity);
-        text(changes, "state", h.getState(), in.state(), h::setState);
-        text(changes, "currency", h.getCurrency(), in.currency(), h::setCurrency);
-        if (in.beds() != null && in.beds() != h.getBeds()) {
-            changes.add(new FieldChange("beds", h.getBeds(), in.beds()));
-            h.setBeds(in.beds());
-        }
-        if (in.logo() != null) {
-            String logo = in.logo().isEmpty() ? null : in.logo();
-            if (!Objects.equals(logo, h.getLogo())) {
-                // The image itself is too big for the audit trail
-                changes.add(new FieldChange("logo", null, logo == null ? "removed" : "updated"));
-                h.setLogo(logo);
-            }
-        }
+        List<FieldChange> changes = HospitalDetails.apply(h, in);
         if (!changes.isEmpty()) audit.record(id, "Hospital details updated", ENTITY, id, changes);
         return toResponse(h);
     }
@@ -187,12 +162,6 @@ public class PlatformHospitalService {
         var accounts = staffProvisioning.accountStatuses(
                 h.getId(), h.getAdmins().stream().map(AdminContact::email).toList());
         return HospitalMapper.toResponse(h, staffCount, accounts);
-    }
-
-    private static void text(List<FieldChange> changes, String field, String from, String to, Consumer<String> set) {
-        if (to == null || to.trim().equals(from)) return;
-        changes.add(new FieldChange(field, from, to.trim()));
-        set.accept(to.trim());
     }
 
     private static String likePattern(String q) {

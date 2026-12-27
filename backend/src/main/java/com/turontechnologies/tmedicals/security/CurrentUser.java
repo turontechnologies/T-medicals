@@ -42,6 +42,17 @@ public class CurrentUser {
         }
     }
 
+    /** Passes if any one of the module levels is met, e.g. settings 1 or finance 1. */
+    public void requireAny(String what, Object... moduleThenLevel) {
+        AuthenticatedUser user = get();
+        if (user.kind() == UserKind.STAFF) {
+            for (int i = 0; i + 1 < moduleThenLevel.length; i += 2) {
+                if (user.level(((Module) moduleThenLevel[i]).label()) >= (Integer) moduleThenLevel[i + 1]) return;
+            }
+        }
+        throw new ForbiddenException("Your role can’t %s. Ask your hospital admin for access.".formatted(what));
+    }
+
     /** @param what completes "Your role can’t ...", e.g. "activate hospitals" */
     public void requirePlatform(PlatformArea area, int level, String what) {
         AuthenticatedUser user = get();
