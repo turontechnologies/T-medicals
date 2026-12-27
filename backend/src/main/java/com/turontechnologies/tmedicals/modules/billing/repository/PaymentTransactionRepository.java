@@ -113,4 +113,19 @@ public interface PaymentTransactionRepository
             """)
     long feeSince(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
             java.time.Instant from);
+
+    /** One bill's successful payments made online. */
+    @org.springframework.data.jpa.repository.Query("""
+            select coalesce(sum(t.amount), 0) from PaymentTransaction t where t.billId = :billId and t.status = :status
+            and t.type = :type and t.method = :method
+            """)
+    long sumOnBill(String billId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
+            com.turontechnologies.tmedicals.modules.billing.entity.TransactionType type,
+            com.turontechnologies.tmedicals.modules.billing.entity.PaymentMethod method);
+
+    /** The commission still kept on one bill: its fees, refunds included. */
+    @org.springframework.data.jpa.repository.Query("""
+            select coalesce(sum(t.platformFee), 0) from PaymentTransaction t where t.billId = :billId and t.status = :status
+            """)
+    long feeOnBill(String billId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status);
 }
