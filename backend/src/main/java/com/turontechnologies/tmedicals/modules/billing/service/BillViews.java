@@ -52,9 +52,10 @@ public class BillViews {
 
     BillResponse full(Bill b, Card p, List<TransactionResponse> txs, AuthenticatedUser me) {
         BillTotals t = b.totals();
-        int finance = level(me, Module.FINANCE);
+        int finance = me == null ? 0 : level(me, Module.FINANCE);
         boolean open = !b.isCancelled();
-        var can = new BillResponse.Can(
+        // No caller: a read-only view for a Super Admin, with no actions.
+        var can = me == null ? new BillResponse.Can(false, false, false, false, false) : new BillResponse.Can(
                 open && t.balance() > 0,
                 open && t.balance() > 0 && finance >= 2,
                 finance >= 2 && t.net() > 0 && !b.refundPending(),

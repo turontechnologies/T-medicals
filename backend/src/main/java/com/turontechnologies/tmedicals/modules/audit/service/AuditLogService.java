@@ -32,6 +32,9 @@ public class AuditLogService {
     /** The record-view actions, e.g. "Viewed patient record (Super Admin)". */
     static final String VIEW_MARK = "(Super Admin)";
 
+    /** Written each time a Super Admin opens a patient record (contract §16.4). */
+    public static final String RECORD_VIEW = "Viewed patient record " + VIEW_MARK;
+
     private final AuditQuery query;
     private final CurrentUser currentUser;
     private final HospitalCalendar calendar;

@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.14 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.15 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2128,7 +2128,7 @@ The summary cards of every tab, in one call:
 | `activity.eventsThisMonth` | Audit entries at this hospital this month |
 | `activity.lastActivityAt` | The newest entry, or `null` when there are none |
 | `activity.peopleActiveThisMonth` | Different people with entries this month, Super Admins included (onboarding and activation are logged at the hospital) |
-| `activity.recordViewsByTMedical` | Patient records Super Admins have opened here, ever. These are written by §16.4, so it stays 0 until that ships |
+| `activity.recordViewsByTMedical` | How many times Super Admins have opened a patient record here, ever (§16.4). Visits and bills opened inside a record don’t count |
 
 #### Tabs
 
@@ -2149,13 +2149,41 @@ The summary cards of every tab, in one call:
   - A fixed fee is charged per payment and is not returned.
 - `lastSignIn` is `null` for someone who has never signed in.
 
-### 16.4 `GET /platform/patients/{id}` · patients ≥ 1 · Planned
+### 16.4 Patient record · patients ≥ 1 · Built
 
-The read-only patient record (story SA-05).
+The read-only patient record (story SA-05). It follows the profile in `patients.tsx` opened with `readOnly`. Nothing under `/platform/patients` changes anything: there are only GETs.
 
-**200** `{ patient: Patient, history: HistoryEvent[], consultations: ConsultationRow[], bills: BillRow[], hospital: { id, name, code } }`
+#### `GET /platform/patients/{id}`
 
-Every call writes the audit entry "Viewed patient record (Super Admin)" into the **hospital's** audit log. The UI shows "Opening a record is logged." Nothing on this screen can be changed.
+**200**
+
+```json
+{
+  "patient": { /* Patient (§5) */ },
+  "hospital": { "id": "H-001", "name": "Harmony Specialist Hospital", "code": "HSH" },
+  "history": [ /* HistoryEvent (§5.6) */ ],
+  "consultations": [ /* ConsultationRow (§6.1) */ ],
+  "bills": [ /* BillRow (§9.1) */ ]
+}
+```
+
+- `history` holds **every** kind of event (Super Admins see all sections), newest first.
+- `consultations` lists all of the patient's consultations, newest booking first, with `diagnosis` filled in.
+- `bills` lists all of the patient's bills, newest first.
+- Neither list is paged.
+- Every `can` flag is `false`, so the UI shows no buttons.
+
+Every call writes "Viewed patient record (Super Admin)" (entity `Patient`) into the **hospital's** audit log, with the patient attached. It shows on the patient's activity (§5.11), on the hospital's Activity tab and in the platform audit log under `kind=views` (§16.9). The UI shows "Opening a record is logged."
+
+#### `GET /platform/patients/{id}/consultations/{consultationId}`
+
+The visit popup. **200** the full `Consultation` (§6), notes included. Every `can` flag is `false`, and `draft` is left out. It writes "Viewed consultation (Super Admin)".
+
+#### `GET /platform/patients/{id}/bills/{billId}`
+
+The bill popup. **200** the full `Bill` (§9), with its transactions. Every `can` flag is `false`, so an unpaid bill shows no pay button. It writes "Viewed bill (Super Admin)".
+
+Errors: 404 "Patient not found.", "Consultation not found." or "Bill not found.". The last two are also returned when the consultation or bill belongs to another patient. 403 for Super Admins without patients access, and for hospital staff.
 
 ### 16.5 Platform finance · finance ≥ 1 · Planned
 
@@ -2250,6 +2278,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.15 | 27 Dec 2026 | Built: platform patient record (§16.4). Added: the visit and bill popups (`/platform/patients/{id}/consultations/{consultationId}`, `/bills/{billId}`), each logged as its own view; `hospital` on the record; every history kind shown; lists not paged; every `can` flag false; and the 404s. Changed: `recordViewsByTMedical` (§16.3) counts record openings only. |
 | 1.14 | 27 Dec 2026 | Fixed: the commission returned on a refund (`platformFee`, §16.3) now follows how the bill was paid. Before, every refund was treated as a cash payment, so with commission on online payments only, refunding an online payment returned none. A refund also never returns more commission than the bill holds. With the current setting (all payments) figures are unchanged. No change to any request or response. |
 | 1.13 | 27 Dec 2026 | Built: platform hospital detail tabs (§16.3). Added: what each overview figure counts, `role` on staff rows as `{id, name}`, `page` and `size`, the search fields of each tab, successful transactions only, the `registeredAt` fallback, `lastActivityAt` null when empty, and the 404. |
 | 1.12 | 27 Dec 2026 | Built: platform dashboard (§16.1). Added: `revenuePeriod` echoed, the default (`month`), what each figure counts, the commission text formats, every hospital listed in `revenueByHospital`, and the 400 message. Fixed: `GET /staff/{id}/shifts` (§11.7) and the default week of the roster (§12) now take "today" in hospital time; for the first hour after midnight they were a day behind. No change to the request or response. |

@@ -126,6 +126,24 @@ public class PatientService {
         return events;
     }
 
+    /** A patient's record and every history event, for a Super Admin (contract §16.4). The caller checks access. */
+    public record ReadOnlyRecord(String hospitalId, PatientResponse patient, List<HistoryEvent> history) {}
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<ReadOnlyRecord> readOnly(String id) {
+        return patients.findById(id).map(p -> {
+            List<HistoryEvent> events = new ArrayList<>();
+            if (p.getRegisteredAt() != null) {
+                events.add(new HistoryEvent(p.getRegisteredAt(), "registration", "Registered", p.getCreatedBy().ref(),
+                        p.getRegistrationBillId() == null ? null
+                                : new HistoryEvent.Ref("bill", p.getRegistrationBillId())));
+            }
+            for (PatientHistorySource source : historySources) events.addAll(source.events(p.getHospitalId(), p.getId()));
+            events.sort((a, b) -> b.at().compareTo(a.at()));
+            return new ReadOnlyRecord(p.getHospitalId(), view(p), events);
+        });
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<BillRow> bills(String id, Pageable pageable) {
         Patient p = find(id);

@@ -68,5 +68,5 @@ public interface AuditEntryRepository extends Repository<AuditEntry, String> {
             "select count(distinct e.byId) from AuditEntry e where e.hospitalId = :hospitalId and e.at >= :from")
     long peopleSince(String hospitalId, java.time.Instant from);
 
-    long countByHospitalIdAndActionContaining(String hospitalId, String text);
+    long countByHospitalIdAndAction(String hospitalId, String action);
 }
