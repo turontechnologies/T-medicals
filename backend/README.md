@@ -52,6 +52,7 @@ Lost the email? `POST /auth/forgot-password` with the address sends a new invita
 | Roster | `GET /roster`, `PUT /roster/shifts`, `POST /roster/copy-week`, `GET /staff/{id}/shifts` |
 | Staff | `GET /staff`, `/email-available`, `/{id}`, `POST /staff`, `PATCH /staff/{id}`, `PUT /staff/{id}/status`, `GET /staff/{id}/work`, `/activity` |
 | Dashboard | `GET /dashboard` (tiles, queue, attention, recent activity and who is on duty, by role) |
+| Platform finance | `GET /platform/finance`, `/series`, `/export` |
 | Platform patient record | `GET /platform/patients/{id}`, `/consultations/{id}`, `/bills/{id}` |
 | Platform hospital tabs | `GET /platform/hospitals/{id}/overview`, `/patients`, `/staff`, `/transactions`, `/audit` |
 | Platform dashboard | `GET /platform/dashboard` |

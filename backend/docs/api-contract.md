@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.15 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.16 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2185,15 +2185,57 @@ The bill popup. **200** the full `Bill` (§9), with its transactions. Every `can
 
 Errors: 404 "Patient not found.", "Consultation not found." or "Bill not found.". The last two are also returned when the consultation or bill belongs to another patient. 403 for Super Admins without patients access, and for hospital staff.
 
-### 16.5 Platform finance · finance ≥ 1 · Planned
+### 16.5 Platform finance · finance ≥ 1 · Built
 
-Story SA-06.
+What T-Medical earns (story SA-06). It follows the Finance screen in `admin.tsx`. All money is whole naira. "Revenue" here means T-Medical's commission on each successful transaction, net of the commission handed back on refunds (§9.6). Months and years follow the hospital calendar (Africa/Lagos).
 
-| Endpoint | Returns |
+#### `GET /platform/finance`
+
+**200**
+
+```json
+{
+  "commissionLong": "T-Medical earns 2.5% of every payment hospitals receive, capped at ₦5,000 per payment.",
+  "kpis": { "month": 162, "year": 162, "allTime": 162, "hospitalCollectionsThisMonth": 6500 },
+  "byHospital": [
+    {
+      "hospital": { "id": "H-001", "name": "Harmony Specialist Hospital", "code": "HSH", "logo": "data:image/png;base64,…", "status": "Active" },
+      "collectedThisMonth": 6500, "month": 162, "year": 162, "allTime": 162
+    }
+  ],
+  "topThisYear": [ { "hospitalId": "H-001", "code": "HSH", "name": "Harmony Specialist Hospital", "value": 162 } ]
+}
+```
+
+| Field | Meaning |
 |---|---|
-| `GET /platform/finance` | `{ commissionLong: string, kpis: { month, year, allTime, hospitalCollectionsThisMonth }, byHospital: [ { hospital: {id, name, code, logo, status}, collectedThisMonth, month, year, allTime } ], topThisYear: [ { code, name, value } ] }` |
-| `GET /platform/finance/series?granularity=daily\|weekly\|monthly` | `{ points: [ { label, tip, from, to, value } ] }`: commission in each bucket, after refunds |
-| `GET /platform/finance/export` (finance ≥ 2) | CSV. Columns: Transaction, Date, Hospital, Service, Type, Method, Amount (NGN), Commission (NGN) |
+| `commissionLong` | The sentence under the title, built from the current commission settings (§16.6). Fixed commission reads "T-Medical earns a flat ₦150 on every payment hospitals receive."; "Online payments only" says "every online payment". |
+| `kpis.month` / `year` / `allTime` | T-Medical's commission this month, this year and ever, all hospitals |
+| `kpis.hospitalCollectionsThisMonth` | What patients paid hospitals this month: payments minus refunds, all methods |
+| `byHospital` | One row per hospital, every status, ordered by name. `logo` is left out when the hospital has none. `collectedThisMonth` is that hospital's payments minus refunds this month |
+| `topThisYear` | Every hospital, highest commission this year first. The chart shows the first few; `value` is `year` |
+
+The KPIs are the sums of the rows.
+
+#### `GET /platform/finance/series?granularity=daily|weekly|monthly`
+
+The "Our revenue over time" chart. `granularity` defaults to `monthly`.
+
+**200** `{ "granularity": "monthly", "points": [ { "label": "Dec", "tip": "Dec 2026", "from": "2026-12-01", "to": "2026-12-31", "value": 162 } ] }`
+
+The buckets are the same as the hospital finance chart (§10.2): 30 days, 12 weeks (Monday to Sunday, labelled by Monday, tip "Week of 21 Dec 2026") or 12 months, oldest first. `from` and `to` are both included. `value` is commission, net of refunds, all hospitals.
+
+**400** "Choose daily, weekly or monthly."
+
+#### `GET /platform/finance/export?from=&to=` (finance ≥ 2)
+
+CSV (`text/csv;charset=UTF-8`, with a BOM so Excel reads ₦). `from` and `to` are optional ISO dates, both included. One row per successful transaction, newest first.
+
+Columns: Transaction, Date (`yyyy-MM-dd HH:mm`, Lagos time), Hospital, Service, Type, Method, Amount (NGN), Commission (NGN). Refund rows have a negative amount and a negative commission.
+
+The file is named `tmedical-commission.csv`, or `tmedical-commission-<from>-to-<to>.csv` with dates. Exports hold up to 10,000 rows; past that, **400** "Narrow the dates: an export can hold up to 10,000 rows."
+
+Errors: 403 for Super Admins without finance access (finance ≥ 2 for the export), and for hospital staff.
 
 ### 16.6 Platform settings · Planned
 
@@ -2278,6 +2320,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.16 | 27 Dec 2026 | Built: platform finance (§16.5). Added: `hospitalId` on `topThisYear`, `granularity` on the series, optional `from`/`to` on the export, the export file name and row limit, the field meanings and the 400 for an unknown granularity. |
 | 1.15 | 27 Dec 2026 | Built: platform patient record (§16.4). Added: the visit and bill popups (`/platform/patients/{id}/consultations/{consultationId}`, `/bills/{billId}`), each logged as its own view; `hospital` on the record; every history kind shown; lists not paged; every `can` flag false; and the 404s. Changed: `recordViewsByTMedical` (§16.3) counts record openings only. |
 | 1.14 | 27 Dec 2026 | Fixed: the commission returned on a refund (`platformFee`, §16.3) now follows how the bill was paid. Before, every refund was treated as a cash payment, so with commission on online payments only, refunding an online payment returned none. A refund also never returns more commission than the bill holds. With the current setting (all payments) figures are unchanged. No change to any request or response. |
 | 1.13 | 27 Dec 2026 | Built: platform hospital detail tabs (§16.3). Added: what each overview figure counts, `role` on staff rows as `{id, name}`, `page` and `size`, the search fields of each tab, successful transactions only, the `registeredAt` fallback, `lastActivityAt` null when empty, and the 404. |

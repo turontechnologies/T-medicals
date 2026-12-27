@@ -1,7 +1,7 @@
 package com.turontechnologies.tmedicals.modules.billing.service;
 
-import com.turontechnologies.tmedicals.common.exception.BadRequestException;
 import com.turontechnologies.tmedicals.common.persistence.Specs;
+import com.turontechnologies.tmedicals.common.time.ChartBuckets;
 import com.turontechnologies.tmedicals.common.time.HospitalCalendar;
 import com.turontechnologies.tmedicals.modules.billing.dto.FinanceReport.Amount;
 import com.turontechnologies.tmedicals.modules.billing.dto.FinanceReport.Count;
@@ -26,15 +26,10 @@ import com.turontechnologies.tmedicals.modules.billing.repository.TransactionSpe
 import com.turontechnologies.tmedicals.modules.patients.service.PatientLookup;
 import com.turontechnologies.tmedicals.security.CurrentUser;
 import com.turontechnologies.tmedicals.security.Module;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.format.TextStyle;
-import java.time.temporal.TemporalAdjusters;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -115,31 +110,9 @@ public class FinanceReportService {
         String hospitalId = currentUser.hospitalId();
         String g = granularity == null ? "monthly" : granularity;
         LocalDate today = calendar.today();
-        List<Point> points = new ArrayList<>();
-        switch (g) {
-            case "daily" -> {
-                for (int i = 29; i >= 0; i--) {
-                    LocalDate d = today.minusDays(i);
-                    points.add(point(hospitalId, dayMonth(d), full(d), d, d));
-                }
-            }
-            case "weekly" -> {
-                LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-                for (int i = 11; i >= 0; i--) {
-                    LocalDate a = monday.minusWeeks(i);
-                    points.add(point(hospitalId, dayMonth(a), "Week of " + full(a), a, a.plusDays(6)));
-                }
-            }
-            case "monthly" -> {
-                LocalDate first = today.withDayOfMonth(1);
-                for (int i = 11; i >= 0; i--) {
-                    LocalDate a = first.minusMonths(i);
-                    points.add(point(hospitalId, month(a), month(a) + " " + a.getYear(), a,
-                            a.with(TemporalAdjusters.lastDayOfMonth())));
-                }
-            }
-            default -> throw new BadRequestException("Choose daily, weekly or monthly.");
-        }
+        List<Point> points = ChartBuckets.of(g, today).stream()
+                .map(bucket -> point(hospitalId, bucket.label(), bucket.tip(), bucket.from(), bucket.to()))
+                .toList();
         return new Series(g, points);
     }
 
@@ -150,19 +123,5 @@ public class FinanceReportService {
             value += t.getType() == TransactionType.PAYMENT ? t.getAmount() : -t.getAmount();
         }
         return new Point(label, tip, from, to, value);
-    }
-
-    private static String month(LocalDate d) {
-        return d.getMonth().getDisplayName(TextStyle.SHORT, Locale.UK).substring(0, 3);
-    }
-
-    /** "21 Dec" */
-    private static String dayMonth(LocalDate d) {
-        return d.getDayOfMonth() + " " + month(d);
-    }
-
-    /** "21 Dec 2026" */
-    private static String full(LocalDate d) {
-        return dayMonth(d) + " " + d.getYear();
     }
 }
