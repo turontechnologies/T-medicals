@@ -114,21 +114,6 @@ public interface PaymentTransactionRepository
     long feeSince(String hospitalId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
             java.time.Instant from);
 
-    /** One bill's successful payments made online. */
-    @org.springframework.data.jpa.repository.Query("""
-            select coalesce(sum(t.amount), 0) from PaymentTransaction t where t.billId = :billId and t.status = :status
-            and t.type = :type and t.method = :method
-            """)
-    long sumOnBill(String billId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status,
-            com.turontechnologies.tmedicals.modules.billing.entity.TransactionType type,
-            com.turontechnologies.tmedicals.modules.billing.entity.PaymentMethod method);
-
-    /** The commission still kept on one bill: its fees, refunds included. */
-    @org.springframework.data.jpa.repository.Query("""
-            select coalesce(sum(t.platformFee), 0) from PaymentTransaction t where t.billId = :billId and t.status = :status
-            """)
-    long feeOnBill(String billId, com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus status);
-
     /** T-Medical's commission on successful transactions in a period, all hospitals (contract §16.5). */
     @org.springframework.data.jpa.repository.Query("""
             select coalesce(sum(t.platformFee), 0) from PaymentTransaction t
@@ -152,4 +137,16 @@ public interface PaymentTransactionRepository
 
         long getAmount();
     }
+
+    /**
+     * The commission a refund can still hand back on one bill: the fees on its percentage-charged payments, minus
+     * what earlier refunds handed back (contract §9.6).
+     */
+    @org.springframework.data.jpa.repository.Query("""
+            select coalesce(sum(t.platformFee), 0) from PaymentTransaction t
+            where t.billId = :billId and t.status = com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus.SUCCESSFUL
+              and (t.type = com.turontechnologies.tmedicals.modules.billing.entity.TransactionType.REFUND
+                   or t.commissionType = com.turontechnologies.tmedicals.modules.platform.entity.CommissionType.PERCENT)
+            """)
+    long refundableFeeOnBill(String billId);
 }

@@ -55,8 +55,9 @@ public class PaymentRecorder {
     @Transactional(propagation = Propagation.MANDATORY)
     public PaymentTransaction payment(Bill bill, long amount, PaymentMethod method, String reference, ActorRef by) {
         boolean wasPaid = bill.totals().status() == BillStatus.FULLY_PAID;
+        var charge = commission.payment(amount, method);
         PaymentTransaction tx = write(bill, TransactionType.PAYMENT, amount, method, reference,
-                TransactionStatus.SUCCESSFUL, by, commission.platformFee(amount, TransactionType.PAYMENT, method));
+                TransactionStatus.SUCCESSFUL, by, charge.fee(), charge.type());
         audit.recordForPatientAs(by, bill.getHospitalId(), bill.getPatientId(), "Payment recorded", "Bill",
                 bill.getId(), List.of(new FieldChange(method.label() + " payment", null, amount)));
         if (!wasPaid && bill.totals().status() == BillStatus.FULLY_PAID) {
@@ -68,23 +69,22 @@ public class PaymentRecorder {
     }
 
     /**
-     * Money paid back. Refunds are made in cash at the counter, but the commission handed back follows how the bill
-     * was paid (see {@link CommissionService#refundFee}).
+     * Money paid back. Refunds are made in cash at the counter. The commission handed back follows what the bill's
+     * payments were charged (see {@link CommissionService#refundFee}).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public PaymentTransaction refund(Bill bill, long amount, ActorRef by) {
-        long onlinePaid = transactions.sumOnBill(bill.getId(), TransactionStatus.SUCCESSFUL, TransactionType.PAYMENT,
-                PaymentMethod.ONLINE);
-        long feeHeld = transactions.feeOnBill(bill.getId(), TransactionStatus.SUCCESSFUL);
-        long fee = commission.refundFee(amount, bill.getPaid(), onlinePaid, feeHeld);
-        return write(bill, TransactionType.REFUND, amount, PaymentMethod.CASH, "", TransactionStatus.SUCCESSFUL, by, fee);
+        long fee = commission.refundFee(amount, bill.getPaid() - bill.getRefunded(),
+                transactions.refundableFeeOnBill(bill.getId()));
+        return write(bill, TransactionType.REFUND, amount, PaymentMethod.CASH, "", TransactionStatus.SUCCESSFUL, by, fee,
+                null);
     }
 
     /** An attempt that moved no money, kept so the bill can show "Failed". */
     @Transactional(propagation = Propagation.MANDATORY)
     public PaymentTransaction failed(Bill bill, long amount, PaymentMethod method, String reference, ActorRef by) {
         PaymentTransaction tx =
-                write(bill, TransactionType.PAYMENT, amount, method, reference, TransactionStatus.FAILED, by, 0);
+                write(bill, TransactionType.PAYMENT, amount, method, reference, TransactionStatus.FAILED, by, 0, null);
         audit.recordForPatientAs(by, bill.getHospitalId(), bill.getPatientId(), "Payment failed", "Bill",
                 bill.getId(), List.of(new FieldChange(method.label() + " payment", null, amount)));
         return tx;
@@ -92,9 +92,10 @@ public class PaymentRecorder {
 
     private PaymentTransaction write(
             Bill bill, TransactionType type, long amount, PaymentMethod method, String reference,
-            TransactionStatus status, ActorRef by, long fee) {
+            TransactionStatus status, ActorRef by, long fee,
+            com.turontechnologies.tmedicals.modules.platform.entity.CommissionType commissionType) {
         PaymentTransaction tx = new PaymentTransaction(ids.next(IdSequence.TRANSACTION), bill, type, amount, method,
-                reference, status, calendar.now(), by, fee);
+                reference, status, calendar.now(), by, fee, commissionType);
         transactions.save(tx);
         bill.apply(tx);
         return tx;
