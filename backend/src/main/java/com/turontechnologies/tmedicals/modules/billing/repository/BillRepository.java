@@ -24,4 +24,17 @@ public interface BillRepository extends JpaRepository<Bill, String>, JpaSpecific
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Bill b where b.id = :id")
     Optional<Bill> lockById(String id);
+
+    /** What is still owed on open bills, as {@code BillTotals.balance} works it out (contract §10.1). */
+    @Query("""
+            select coalesce(sum(b.total - b.paid + b.refunded), 0) as amount, count(b) as bills from Bill b
+            where b.hospitalId = :hospitalId and b.cancelledAt is null and b.total - b.paid + b.refunded > 0
+            """)
+    Outstanding outstanding(String hospitalId);
+
+    interface Outstanding {
+        long getAmount();
+
+        long getBills();
+    }
 }

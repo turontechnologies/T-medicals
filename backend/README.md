@@ -52,6 +52,7 @@ Lost the email? `POST /auth/forgot-password` with the address sends a new invita
 | Roster | `GET /roster`, `PUT /roster/shifts`, `POST /roster/copy-week`, `GET /staff/{id}/shifts` |
 | Staff | `GET /staff`, `/email-available`, `/{id}`, `POST /staff`, `PATCH /staff/{id}`, `PUT /staff/{id}/status`, `GET /staff/{id}/work`, `/activity` |
 | Dashboard | `GET /dashboard` (tiles, queue, attention, recent activity and who is on duty, by role) |
+| Finance reports | `GET /finance/summary`, `GET /finance/series` |
 | Settings | `GET`/`PATCH /settings/hospital`; `GET /settings/fees`, `PUT …/registration`, consult types and lab tests (`POST`, `PATCH /{id}`, `PUT /{id}/archived`, `GET …/lab-tests`); `GET`/`POST /settings/roles`, `PUT`/`DELETE /settings/roles/{id}`, `GET /settings/modules`; `GET /settings/users`, `PUT …/{id}/role`, `…/{id}/account`, `POST …/{id}/invite`, `…/{id}/password-reset` |
 | Audit log | `GET /audit` (hospital), `GET /platform/audit` (Super Admin) |
 

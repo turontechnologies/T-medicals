@@ -56,6 +56,9 @@ com.turontechnologies.tmedicals
    The dashboard is put together from a `DashboardSource` in each module (patients, consultations, pharmacy,
    lab, billing, roster). Each adds its own tiles and attention items after checking the caller's levels, so
    the dashboard module reads no other module's tables.
+   Finance reports live in the billing module (`FinanceReportService`): totals come from grouped queries on
+   successful transactions, and each chart point is its own small query, so day edges follow the hospital's
+   time zone on any database.
    The audit log is searched through `AuditQuery` (criteria queries) rather than a specification executor on
    the repository, which would bring a delete method with it: audit rows can only be added and read.
 6. **Schema changes go through Flyway** (`src/main/resources/db/migration`). Hibernate only validates.
