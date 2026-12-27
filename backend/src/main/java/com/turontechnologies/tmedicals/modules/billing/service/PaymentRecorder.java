@@ -67,11 +67,17 @@ public class PaymentRecorder {
         return tx;
     }
 
-    /** Money paid back. Refunds are made in cash at the counter. */
+    /**
+     * Money paid back. Refunds are made in cash at the counter, but the commission handed back follows how the bill
+     * was paid (see {@link CommissionService#refundFee}).
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public PaymentTransaction refund(Bill bill, long amount, ActorRef by) {
-        return write(bill, TransactionType.REFUND, amount, PaymentMethod.CASH, "", TransactionStatus.SUCCESSFUL, by,
-                commission.platformFee(amount, TransactionType.REFUND, PaymentMethod.CASH));
+        long onlinePaid = transactions.sumOnBill(bill.getId(), TransactionStatus.SUCCESSFUL, TransactionType.PAYMENT,
+                PaymentMethod.ONLINE);
+        long feeHeld = transactions.feeOnBill(bill.getId(), TransactionStatus.SUCCESSFUL);
+        long fee = commission.refundFee(amount, bill.getPaid(), onlinePaid, feeHeld);
+        return write(bill, TransactionType.REFUND, amount, PaymentMethod.CASH, "", TransactionStatus.SUCCESSFUL, by, fee);
     }
 
     /** An attempt that moved no money, kept so the bill can show "Failed". */

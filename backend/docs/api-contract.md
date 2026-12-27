@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.13 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.14 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2143,7 +2143,10 @@ The summary cards of every tab, in one call:
 - Patients and Staff are sorted by name. Transactions and Activity are newest first.
 - Patients rows are list facts only, with no clinical data. `registeredAt` falls back to when the record was made while the registration fee is unpaid.
 - Transactions lists **successful** transactions only, as the tab does.
-- `platformFee` is negative on refunds, because the commission is returned.
+- `platformFee` is negative on refunds, because the commission is returned:
+  - It is the commission rate on the refunded money that earned commission. That is all of it, or, when commission applies to online payments only, the online share of what the bill was paid.
+  - The cap applies, and a refund never returns more commission than the bill still holds (for example after the rate changes).
+  - A fixed fee is charged per payment and is not returned.
 - `lastSignIn` is `null` for someone who has never signed in.
 
 ### 16.4 `GET /platform/patients/{id}` · patients ≥ 1 · Planned
@@ -2247,6 +2250,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.14 | 27 Dec 2026 | Fixed: the commission returned on a refund (`platformFee`, §16.3) now follows how the bill was paid. Before, every refund was treated as a cash payment, so with commission on online payments only, refunding an online payment returned none. A refund also never returns more commission than the bill holds. With the current setting (all payments) figures are unchanged. No change to any request or response. |
 | 1.13 | 27 Dec 2026 | Built: platform hospital detail tabs (§16.3). Added: what each overview figure counts, `role` on staff rows as `{id, name}`, `page` and `size`, the search fields of each tab, successful transactions only, the `registeredAt` fallback, `lastActivityAt` null when empty, and the 404. |
 | 1.12 | 27 Dec 2026 | Built: platform dashboard (§16.1). Added: `revenuePeriod` echoed, the default (`month`), what each figure counts, the commission text formats, every hospital listed in `revenueByHospital`, and the 400 message. Fixed: `GET /staff/{id}/shifts` (§11.7) and the default week of the roster (§12) now take "today" in hospital time; for the first hour after midnight they were a day behind. No change to the request or response. |
 | 1.11 | 26 Dec 2026 | Built: finance reports (§10.1, §10.2). Added: `patientId` and `patientName` on `refundsAwaiting`, `granularity` echoed on the series, the defaults (`month`, `monthly`), only successful transactions counting, how `outstanding` and the online percent are worked out, `byService` always listing all four services, label and tip formats, and the 400 messages. |
