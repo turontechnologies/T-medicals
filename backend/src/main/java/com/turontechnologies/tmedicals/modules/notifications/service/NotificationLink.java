@@ -23,6 +23,10 @@ public record NotificationLink(String type, String id) {
         return new NotificationLink("inventory", null);
     }
 
+    public static NotificationLink roster() {
+        return new NotificationLink("roster", null);
+    }
+
     /** The page in the web app, for emailed links ({@code routes.ts} in the frontend). */
     String path() {
         return switch (type) {
@@ -31,6 +35,7 @@ public record NotificationLink(String type, String id) {
             case "labTask" -> "/laboratory/" + id;
             case "bill" -> "/finance/bills/" + id;
             case "inventory" -> "/pharmacy/inventory";
+            case "roster" -> "/roster";
             default -> "/notifications";
         };
     }

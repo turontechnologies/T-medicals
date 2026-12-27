@@ -41,7 +41,9 @@ com.turontechnologies.tmedicals
    transaction. Patient credit from a cancelled lab test goes through `PatientCredit`. Lab result files are
    stored in `lab_file` and served through HMAC-signed links that expire after 15 minutes.
    Modules send notifications through `Notifier.toStaff` and `toTeam`, in their own transaction; emailed ones
-   go through the mail outbox, so nothing is sent if the change rolls back. Where the patients
+   go through the mail outbox, so nothing is sent if the change rolls back.
+   The roster stores one `roster_shift` row per person per day as "HH:mm" times; bands, labels and the
+   rest and gap warnings are worked out on each read, so they never go stale. Where the patients
    module shows another module's data (the history timeline), that module provides a `PatientHistorySource` bean.
 6. **Schema changes go through Flyway** (`src/main/resources/db/migration`). Hibernate only validates.
 7. **Configuration goes in `AppProperties`**, bound from `app.*` in `application.yml`. Secrets only via env vars.
