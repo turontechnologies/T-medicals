@@ -56,4 +56,17 @@ public interface AuditEntryRepository extends Repository<AuditEntry, String> {
 
         java.time.Instant getLastAt();
     }
+
+    /* ---------- Activity tab of the platform hospital page (contract §16.3) ---------- */
+
+    long countByHospitalIdAndAtGreaterThanEqual(String hospitalId, java.time.Instant from);
+
+    @org.springframework.data.jpa.repository.Query("select max(e.at) from AuditEntry e where e.hospitalId = :hospitalId")
+    java.time.Instant lastAt(String hospitalId);
+
+    @org.springframework.data.jpa.repository.Query(
+            "select count(distinct e.byId) from AuditEntry e where e.hospitalId = :hospitalId and e.at >= :from")
+    long peopleSince(String hospitalId, java.time.Instant from);
+
+    long countByHospitalIdAndActionContaining(String hospitalId, String text);
 }

@@ -59,6 +59,9 @@ com.turontechnologies.tmedicals
    The platform dashboard (`PlatformDashboardService`) gathers its figures through each module's services:
    hospital counts and rows from `PlatformHospitalService`, patient counts from `PatientLookup`, and commission
    from `PlatformRevenue` in billing.
+   The platform hospital tabs (`PlatformHospitalTabs`) work the same way: each module has a small read service for
+   Super Admins (`PlatformPatients`, `PlatformStaff`, `ConsultationStats`, `PlatformTransactions`,
+   `PlatformActivity`) that takes the hospital id and leaves the access check to the caller.
    Finance reports live in the billing module (`FinanceReportService`): totals come from grouped queries on
    successful transactions, and each chart point is its own small query, so day edges follow the hospital's
    time zone on any database.

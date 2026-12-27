@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.12 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.13 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2097,32 +2097,54 @@ The edit dialog (story SA-04). Send only the fields that changed, from the onboa
 
 **200** `Hospital`. Audit: "Hospital activated" or "Hospital suspended".
 
-### 16.3 Hospital detail tabs · Planned
+### 16.3 Hospital detail tabs · Built
 
-Story SA-03.
+Story SA-03. The rules follow the `Tab*` screens in `admin.tsx`. Money is whole naira, and "this month" starts on the 1st in hospital time. Every endpoint returns 404 "Hospital not found." for an unknown `{id}`.
 
-**`GET /platform/hospitals/{id}/overview` · hospitals ≥ 1** returns the summary cards for every tab in one call:
+#### `GET /platform/hospitals/{id}/overview` · hospitals ≥ 1
+
+The summary cards of every tab, in one call:
 
 ```json
 {
   "details":      { "patients": 1830, "activeStaff": 14, "consultationsCompleted": 6120, "collectedThisMonth": 2450000 },
   "patients":     { "total": 1830, "active": 1790, "pendingPayment": 31, "suspended": 9 },
   "staff":        { "total": 16, "activeAccounts": 13, "doctors": 5, "invitedOrDisabled": 3 },
-  "transactions": { "collectedThisMonth": 2450000, "collectedAllTime": 18200000, "commissionThisMonth": 36750, "refundsThisMonth": 15000, "commissionText": "1.5% of each payment, up to ₦2,000" },
+  "transactions": { "collectedThisMonth": 2450000, "collectedAllTime": 18200000, "commissionThisMonth": 36750, "refundsThisMonth": 15000, "commissionText": "2.5% of each payment, up to ₦5,000" },
   "activity":     { "eventsThisMonth": 4210, "lastActivityAt": "2026-12-21T09:02:00Z", "peopleActiveThisMonth": 12, "recordViewsByTMedical": 4 }
 }
 ```
 
+| Field | Meaning |
+|---|---|
+| `details.activeStaff` | Staff whose status is Active (the same figure as `stats.staff` on the hospital) |
+| `details.consultationsCompleted` | Completed consultations, ever |
+| `collectedThisMonth`, `collectedAllTime` | Successful payments minus successful refunds |
+| `staff.activeAccounts` | Staff who can sign in. `invitedOrDisabled` is everyone else, suspended staff included |
+| `staff.doctors` | Staff who can be booked as a doctor: in the Consultation department, with consultation access 3 |
+| `transactions.commissionThisMonth` | T-Medical's commission (`platformFee`) this month, net of refunds |
+| `transactions.refundsThisMonth` | Money refunded to patients this month |
+| `transactions.commissionText` | As on the platform dashboard (§16.1) |
+| `activity.eventsThisMonth` | Audit entries at this hospital this month |
+| `activity.lastActivityAt` | The newest entry, or `null` when there are none |
+| `activity.peopleActiveThisMonth` | Different people with entries this month, Super Admins included (onboarding and activation are logged at the hospital) |
+| `activity.recordViewsByTMedical` | Patient records Super Admins have opened here, ever. These are written by §16.4, so it stays 0 until that ships |
+
+#### Tabs
+
 | Tab | Endpoint | Area | Query | Rows |
 |---|---|---|---|---|
-| Patients | `GET /platform/hospitals/{id}/patients` | patients ≥ 1 | `q` (name, ID or phone), `status` | `{ id, name, photo, sex, age, phone, registeredAt, status }`. List only, with no clinical data. |
-| Staff | `GET /platform/hospitals/{id}/staff` | hospitals ≥ 1 | `q` (name, ID or email) | `{ id, name, email, photo, title, role, departments, account: {status, lastSignIn} }` |
-| Transactions | `GET /platform/hospitals/{id}/transactions` | finance ≥ 1 | `q`, `billId`, `method` | `Transaction & { patientName, platformFee }` |
-| Activity | `GET /platform/hospitals/{id}/audit` | hospitals ≥ 1 | `q` | `AuditEntry` |
+| Patients | `GET /platform/hospitals/{id}/patients` | patients ≥ 1 | `q` (name, ID or phone), `status` | `{ id, name, photo, sex, age, phone, registeredAt, status }` |
+| Staff | `GET /platform/hospitals/{id}/staff` | hospitals ≥ 1 | `q` (name, ID or email) | `{ id, name, email, photo, title, role: {id, name}, departments, account: {status, lastSignIn} }` |
+| Transactions | `GET /platform/hospitals/{id}/transactions` | finance ≥ 1 | `q` (transaction, bill, reference or patient name), `billId`, `method` | `Transaction & { patientName, platformFee }` |
+| Activity | `GET /platform/hospitals/{id}/audit` | hospitals ≥ 1 | `q` (action, person or record ID) | `AuditEntry` (§15.1), with `patientName` |
 
-Every tab returns `Page<…>`, newest first, except Patients and Staff, which are sorted by name.
-
-`platformFee` is negative on refunds, because the commission is returned.
+- Every tab takes `page` and `size` (default 20, at most 100) and returns `Page<…>`.
+- Patients and Staff are sorted by name. Transactions and Activity are newest first.
+- Patients rows are list facts only, with no clinical data. `registeredAt` falls back to when the record was made while the registration fee is unpaid.
+- Transactions lists **successful** transactions only, as the tab does.
+- `platformFee` is negative on refunds, because the commission is returned.
+- `lastSignIn` is `null` for someone who has never signed in.
 
 ### 16.4 `GET /platform/patients/{id}` · patients ≥ 1 · Planned
 
@@ -2225,6 +2247,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.13 | 27 Dec 2026 | Built: platform hospital detail tabs (§16.3). Added: what each overview figure counts, `role` on staff rows as `{id, name}`, `page` and `size`, the search fields of each tab, successful transactions only, the `registeredAt` fallback, `lastActivityAt` null when empty, and the 404. |
 | 1.12 | 27 Dec 2026 | Built: platform dashboard (§16.1). Added: `revenuePeriod` echoed, the default (`month`), what each figure counts, the commission text formats, every hospital listed in `revenueByHospital`, and the 400 message. Fixed: `GET /staff/{id}/shifts` (§11.7) and the default week of the roster (§12) now take "today" in hospital time; for the first hour after midnight they were a day behind. No change to the request or response. |
 | 1.11 | 26 Dec 2026 | Built: finance reports (§10.1, §10.2). Added: `patientId` and `patientName` on `refundsAwaiting`, `granularity` echoed on the series, the defaults (`month`, `monthly`), only successful transactions counting, how `outstanding` and the online percent are worked out, `byService` always listing all four services, label and tip formats, and the 400 messages. |
 | 1.10 | 26 Dec 2026 | Built: the dashboard (§4.1). Changed from the planned shape: `queue` rows are the full `ConsultationRow` (§6.1), on-duty `label` is the roster label ("8am – 4pm") and `staff` carries `photo`, and "Results ready" covers the last 3 days as in §6.2. Added: how each tile value and `sub` are counted, "Ready to dispense" including Partially Fulfilled, the attention order and wording, `link.id` left out for inventory and transactions, `greetingName` rules, active staff only on duty, and 403 for Super Admins. |

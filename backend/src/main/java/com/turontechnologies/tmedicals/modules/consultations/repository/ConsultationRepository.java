@@ -52,4 +52,7 @@ public interface ConsultationRepository
             and c.doctorId = :doctorId and c.status <> :left
             """)
     long patientsSeen(String hospitalId, String doctorId, ConsultationStatus left);
+
+    long countByHospitalIdAndStatus(String hospitalId,
+            com.turontechnologies.tmedicals.modules.consultations.entity.ConsultationStatus status);
 }
