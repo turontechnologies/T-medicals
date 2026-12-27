@@ -52,6 +52,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import com.turontechnologies.tmedicals.common.persistence.Specs;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -250,6 +251,22 @@ public class BillingService {
         return bills.findAllById(Set.copyOf(billIds)).stream()
                 .filter(b -> b.getHospitalId().equals(hospitalId))
                 .collect(Collectors.toMap(Bill::getId, b -> b.totals().balance()));
+    }
+
+    /* ---------- Read-only, for Super Admins (contract §16.4). The caller checks access. ---------- */
+
+    /** Every bill of one patient, newest first. */
+    @Transactional(readOnly = true)
+    public List<BillRow> readOnlyRows(String hospitalId, String patientId) {
+        return views.rows(bills.findAll(
+                Specs.all(BillSpecs.inHospital(hospitalId), BillSpecs.forPatient(patientId)),
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+    }
+
+    /** One of the patient's bills in full with no actions, or empty when it isn't theirs. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<BillResponse> readOnly(String patientId, String id) {
+        return bills.findById(id).filter(b -> b.getPatientId().equals(patientId)).map(b -> views.full(b, null));
     }
 
     /** A patient's bills, for the profile. The patient module has already checked the patient. */

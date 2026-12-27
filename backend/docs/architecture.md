@@ -62,6 +62,9 @@ com.turontechnologies.tmedicals
    The platform hospital tabs (`PlatformHospitalTabs`) work the same way: each module has a small read service for
    Super Admins (`PlatformPatients`, `PlatformStaff`, `ConsultationStats`, `PlatformTransactions`,
    `PlatformActivity`) that takes the hospital id and leaves the access check to the caller.
+   The platform patient record (`PlatformPatientRecords`) reuses each module's own views in a read-only form:
+   `PatientService.readOnly`, `ConsultationService.readOnly…` and `BillingService.readOnly…` pass no caller, which
+   shows every clinical field and sets every `can` flag to false. Each opening is logged in the hospital's audit log.
    Finance reports live in the billing module (`FinanceReportService`): totals come from grouped queries on
    successful transactions, and each chart point is its own small query, so day edges follow the hospital's
    time zone on any database.

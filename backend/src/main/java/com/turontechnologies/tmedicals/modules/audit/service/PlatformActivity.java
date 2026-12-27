@@ -33,6 +33,6 @@ public class PlatformActivity {
     public Summary summary(String hospitalId, Instant monthStart) {
         return new Summary(entries.countByHospitalIdAndAtGreaterThanEqual(hospitalId, monthStart),
                 entries.lastAt(hospitalId), entries.peopleSince(hospitalId, monthStart),
-                entries.countByHospitalIdAndActionContaining(hospitalId, AuditLogService.VIEW_MARK));
+                entries.countByHospitalIdAndAction(hospitalId, AuditLogService.RECORD_VIEW));
     }
 }

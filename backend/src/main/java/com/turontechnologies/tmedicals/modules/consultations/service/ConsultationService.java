@@ -172,6 +172,23 @@ public class ConsultationService {
         return view(findVisible(id, me), me);
     }
 
+    /* ---------- Read-only, for Super Admins (contract §16.4). The caller checks access. ---------- */
+
+    /** Every consultation of one patient, newest booking first, with the clinical fields and no actions. */
+    @Transactional(readOnly = true)
+    public List<ConsultationRow> readOnlyRows(String hospitalId, String patientId) {
+        return rows(consultations.findAll(
+                Specs.all((root, query, cb) -> cb.equal(root.get("hospitalId"), hospitalId),
+                        ConsultationSpecs.patient(patientId)),
+                Sort.by(Sort.Order.desc("bookedAt"), Sort.Order.desc("id"))), null);
+    }
+
+    /** One of the patient's consultations in full, or empty when it isn't theirs. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<ConsultationResponse> readOnly(String patientId, String id) {
+        return consultations.findById(id).filter(c -> c.getPatientId().equals(patientId)).map(c -> view(c, null));
+    }
+
     /** A patient's consultations for the profile's Visits table (contract §5.7). */
     @Transactional(readOnly = true)
     public PageResponse<ConsultationRow> forPatient(String patientId, int page, int size) {
@@ -473,8 +490,8 @@ public class ConsultationService {
         BillTotals bill = c.getBillId() == null
                 ? null
                 : billing.totals(c.getHospitalId(), Set.of(c.getBillId())).get(c.getBillId());
-        boolean clinical = level(me, Module.CONSULTATION) >= 3;
-        boolean mine = me.id().equals(c.getDoctorId());
+        boolean clinical = me == null || level(me, Module.CONSULTATION) >= 3;
+        boolean mine = me != null && me.id().equals(c.getDoctorId());
         return new ConsultationResponse(
                 c.getId(), c.getHospitalId(), patientRef(p), c.getPatientId(),
                 new ConsultationResponse.Type(c.getTypeId(), c.getTypeName(), c.getTypeFee()), c.getTypeId(), doctor,
@@ -485,20 +502,23 @@ public class ConsultationService {
                 clinical ? c.getFollowUp() : null, c.getOutcome(), c.getPharmacyTaskId(), c.getLabTaskId(),
                 clinical ? c.getAmendments() : null,
                 clinical && mine && c.getStatus() == IN_PROGRESS ? c.getDraft() : null,
-                new ConsultationResponse.Can(canStart(c, me), mine && c.getStatus() == IN_PROGRESS,
-                        c.getStatus() == COMPLETED && level(me, Module.CONSULTATION) >= 3 && (mine || seesAll(me)),
-                        canPay(c, me)));
+                me == null
+                        ? new ConsultationResponse.Can(false, false, false, false)
+                        : new ConsultationResponse.Can(canStart(c, me), mine && c.getStatus() == IN_PROGRESS,
+                                c.getStatus() == COMPLETED && level(me, Module.CONSULTATION) >= 3
+                                        && (mine || seesAll(me)),
+                                canPay(c, me)));
     }
 
     private List<ConsultationRow> rows(List<Consultation> list, AuthenticatedUser me) {
         if (list.isEmpty()) return List.of();
-        String hospitalId = currentUser.hospitalId();
+        String hospitalId = list.getFirst().getHospitalId();
         Map<String, Card> cards = patients.cards(list.stream().map(Consultation::getPatientId).toList());
         Map<String, StaffRef> doctors = staff.refs(
                 list.stream().map(Consultation::getDoctorId).filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<String, BillTotals> bills = billing.totals(hospitalId,
                 list.stream().map(Consultation::getBillId).filter(Objects::nonNull).toList());
-        boolean clinical = level(me, Module.CONSULTATION) >= 3;
+        boolean clinical = me == null || level(me, Module.CONSULTATION) >= 3;
         return list.stream()
                 .map(c -> {
                     BillTotals t = c.getBillId() == null ? null : bills.get(c.getBillId());
@@ -507,8 +527,11 @@ public class ConsultationService {
                             clinical ? c.getDiagnosis() : null, patientRef(cards.get(c.getPatientId())),
                             c.getDoctorId() == null ? null : doctors.get(c.getDoctorId()),
                             new ConsultationRow.Type(c.getTypeId(), c.getTypeName()), t == null ? 0 : t.balance(),
-                            new ConsultationRow.Can(canStart(c, me),
-                                    me.id().equals(c.getDoctorId()) && c.getStatus() == IN_PROGRESS, canPay(c, me)));
+                            me == null
+                                    ? new ConsultationRow.Can(false, false, false)
+                                    : new ConsultationRow.Can(canStart(c, me),
+                                            me.id().equals(c.getDoctorId()) && c.getStatus() == IN_PROGRESS,
+                                            canPay(c, me)));
                 })
                 .toList();
     }
