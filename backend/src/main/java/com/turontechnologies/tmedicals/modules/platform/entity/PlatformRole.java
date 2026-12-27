@@ -43,4 +43,19 @@ public class PlatformRole extends StringIdEntity {
         this.locked = locked;
         this.perms.putAll(perms);
     }
+
+    public void rename(String name, String description) {
+        this.name = name;
+        this.description = description;
+    }
+
+    /** Every area, 0 for no access. */
+    public void setPerms(Map<PlatformArea, Integer> perms) {
+        this.perms.clear();
+        this.perms.putAll(perms);
+    }
+
+    public int level(PlatformArea area) {
+        return perms.getOrDefault(area, 0);
+    }
 }
