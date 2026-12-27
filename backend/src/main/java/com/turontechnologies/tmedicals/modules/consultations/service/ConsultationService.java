@@ -1,5 +1,8 @@
 package com.turontechnologies.tmedicals.modules.consultations.service;
 
+import com.turontechnologies.tmedicals.modules.notifications.service.Notifier;
+import com.turontechnologies.tmedicals.modules.notifications.service.NotificationLink;
+import com.turontechnologies.tmedicals.modules.notifications.entity.NotificationType;
 import static com.turontechnologies.tmedicals.modules.consultations.entity.ConsultationStatus.AWAITING_PAYMENT;
 import static com.turontechnologies.tmedicals.modules.consultations.entity.ConsultationStatus.CANCELLED;
 import static com.turontechnologies.tmedicals.modules.consultations.entity.ConsultationStatus.COMPLETED;
@@ -101,6 +104,7 @@ public class ConsultationService {
     private final BillingService billing;
     private final PharmacyTaskService pharmacy;
     private final LabTaskService lab;
+    private final Notifier notifier;
 
     /** The list tabs (contract §6.1). */
     public enum View {
@@ -210,7 +214,16 @@ public class ConsultationService {
     /** The consultation bill is fully paid: the patient joins the queue. Runs in the payment's transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void paid(String consultationId, Instant at) {
-        consultations.findById(consultationId).ifPresent(c -> c.queue(at));
+        consultations.findById(consultationId).filter(c -> c.queue(at)).ifPresent(c -> {
+            String text = patients.card(c.getPatientId()).name() + " is in the consultation queue";
+            if (c.getDoctorId() != null) {
+                notifier.toStaff(c.getHospitalId(), List.of(c.getDoctorId()), NotificationType.CONSULT, text,
+                        NotificationLink.consultation(c.getId()), false);
+            } else {
+                notifier.toTeam(c.getHospitalId(), Module.CONSULTATION, 3, NotificationType.CONSULT, text,
+                        NotificationLink.consultation(c.getId()), false);
+            }
+        });
     }
 
     /** The consultation bill was cancelled. A consultation not yet started is cancelled with it. */

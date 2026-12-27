@@ -1,5 +1,8 @@
 package com.turontechnologies.tmedicals.modules.laboratory.service;
 
+import com.turontechnologies.tmedicals.modules.notifications.service.Notifier;
+import com.turontechnologies.tmedicals.modules.notifications.service.NotificationLink;
+import com.turontechnologies.tmedicals.modules.notifications.entity.NotificationType;
 import static com.turontechnologies.tmedicals.modules.billing.service.Money.naira;
 import static com.turontechnologies.tmedicals.modules.laboratory.entity.LabTaskStatus.CANCELLED;
 import static com.turontechnologies.tmedicals.modules.laboratory.entity.LabTaskStatus.COMPLETED;
@@ -94,6 +97,7 @@ public class LabTaskService {
     private final StaffDirectory staff;
     private final BillingService billing;
     private final FeesService fees;
+    private final Notifier notifier;
 
     /** The list tabs (story LB-01). */
     public enum View {
@@ -152,6 +156,8 @@ public class LabTaskService {
         task.attachBill(bill.getId());
         audit.recordForPatient(hospitalId, patientId, "Lab request created", ENTITY, task.getId(),
                 orders.stream().map(o -> new FieldChange(o.name(), null, o.price())).toList());
+        notifier.toTeam(hospitalId, Module.LABORATORY, 2, NotificationType.LAB,
+                "New lab request for " + patients.card(patientId).name(), NotificationLink.labTask(task.getId()), false);
         return task;
     }
 
@@ -177,7 +183,12 @@ public class LabTaskService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void billPaid(String taskId, Instant at) {
-        tasks.findById(taskId).filter(t -> !t.isCancelled()).ifPresent(t -> t.markPaid(at));
+        tasks.findById(taskId).filter(t -> !t.isCancelled() && t.getPaidAt() == null).ifPresent(t -> {
+            t.markPaid(at);
+            notifier.toTeam(t.getHospitalId(), Module.LABORATORY, 2, NotificationType.LAB,
+                    "Lab request %s is paid and ready to start".formatted(t.getId()), NotificationLink.labTask(t.getId()),
+                    false);
+        });
     }
 
     /** Finance cancelled the bill (it had no payments, so nothing was started). */
@@ -282,6 +293,12 @@ public class LabTaskService {
         if (correcting) changes.add(new FieldChange("Reason", null, reason));
         audit.recordForPatient(t.getHospitalId(), t.getPatientId(),
                 correcting ? "Lab result corrected" : "Lab result recorded", ENTITY, t.getId(), changes);
+        boolean wasCritical = correcting && ResultFlag.CRITICAL.equals(test.result().flag());
+        if (ResultFlag.CRITICAL.equals(flag) && !wasCritical) {
+            notifier.toStaff(t.getHospitalId(), List.of(t.getDoctorId()), NotificationType.LAB,
+                    "Critical result for %s: %s %s".formatted(patients.card(t.getPatientId()).name(), test.name(), value),
+                    NotificationLink.labTask(t.getId()), true);
+        }
         return full(t, currentUser.get());
     }
 
@@ -324,6 +341,9 @@ public class LabTaskService {
         }
         t.complete(currentUser.actor(), calendar.now());
         audit.recordForPatient(t.getHospitalId(), t.getPatientId(), "Lab request completed", ENTITY, t.getId(), List.of());
+        notifier.toStaff(t.getHospitalId(), List.of(t.getDoctorId()), NotificationType.LAB,
+                "Results ready for %s (%s)".formatted(patients.card(t.getPatientId()).name(), t.getId()),
+                NotificationLink.labTask(t.getId()), true);
         return full(t, currentUser.get());
     }
 

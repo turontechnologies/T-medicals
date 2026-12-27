@@ -53,6 +53,30 @@ public class StaffDirectory {
                 .collect(Collectors.toMap(StaffRef::id, Function.identity()));
     }
 
+    /** Who a notification can reach: an active staff member and their email. */
+    public record Contact(String id, String email) {}
+
+    /** The active staff of this hospital among {@code ids}. */
+    public List<Contact> contacts(String hospitalId, Collection<String> ids) {
+        if (ids.isEmpty()) return List.of();
+        return staff.findAllById(Set.copyOf(ids)).stream()
+                .filter(s -> hospitalId.equals(s.getHospitalId()) && s.getStatus() == StaffStatus.ACTIVE)
+                .map(StaffDirectory::contact)
+                .toList();
+    }
+
+    /** Active staff whose role has at least {@code level} in {@code module}. */
+    public List<Contact> team(String hospitalId, Module module, int level) {
+        return staff.findByHospitalIdAndStatus(hospitalId, StaffStatus.ACTIVE).stream()
+                .filter(s -> s.getRole().getPerms().getOrDefault(module, 0) >= level)
+                .map(StaffDirectory::contact)
+                .toList();
+    }
+
+    private static Contact contact(Staff s) {
+        return new Contact(s.getId(), s.getEmail());
+    }
+
     private static boolean isDoctor(Staff s) {
         return s.getDepartments().contains(Department.CONSULTATION)
                 && s.getRole().getPerms().getOrDefault(Module.CONSULTATION, 0) >= 3;

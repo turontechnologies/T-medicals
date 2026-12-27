@@ -1,5 +1,8 @@
 package com.turontechnologies.tmedicals.modules.billing.service;
 
+import com.turontechnologies.tmedicals.modules.notifications.service.Notifier;
+import com.turontechnologies.tmedicals.modules.notifications.service.NotificationLink;
+import com.turontechnologies.tmedicals.modules.notifications.entity.NotificationType;
 import static com.turontechnologies.tmedicals.modules.billing.service.Money.naira;
 
 import com.turontechnologies.tmedicals.common.api.ActorRef;
@@ -74,6 +77,7 @@ public class BillingService {
     private final PaymentRecorder recorder;
     private final BillViews views;
     private final ApplicationEventPublisher events;
+    private final Notifier notifier;
 
     /* ---------- For other modules ---------- */
 
@@ -146,6 +150,7 @@ public class BillingService {
             bill.requestRefund(net, reason, currentUser.actor(), calendar.now());
             audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Refund requested", ENTITY,
                     bill.getId(), List.of(new FieldChange("Refund", null, net), new FieldChange("Reason", null, reason)));
+            refundRequested(bill, net);
             return net;
         }
         bill.cancel(currentUser.actor(), calendar.now(), reason);
@@ -187,8 +192,16 @@ public class BillingService {
             bill.requestRefund(over, reason, currentUser.actor(), calendar.now());
             audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Refund requested", ENTITY,
                     bill.getId(), List.of(new FieldChange("Refund", null, over), new FieldChange("Reason", null, reason)));
+            refundRequested(bill, over);
         }
         return over;
+    }
+
+    /** Finance managers approve refunds, so they hear about each request, by email too (contract §14). */
+    private void refundRequested(Bill bill, long amount) {
+        notifier.toTeam(bill.getHospitalId(), Module.FINANCE, 3, NotificationType.BILL,
+                "Refund of %s on %s needs approval".formatted(naira(amount), bill.getId()),
+                NotificationLink.bill(bill.getId()), true);
     }
 
     private void adjusted(Bill bill, String line, long from, long to, BillStatus before) {
@@ -312,6 +325,7 @@ public class BillingService {
         audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(), "Refund requested", ENTITY, bill.getId(),
                 List.of(new FieldChange("Refund", null, input.amount()),
                         new FieldChange("Reason", null, input.reason().trim())));
+        refundRequested(bill, input.amount());
         return views.full(bill, currentUser.get());
     }
 
@@ -341,6 +355,10 @@ public class BillingService {
         audit.recordForPatient(bill.getHospitalId(), bill.getPatientId(),
                 input.approve() ? "Refund approved" : "Refund rejected", ENTITY, bill.getId(),
                 note.isEmpty() ? List.of() : List.of(new FieldChange("Note", null, note)));
+        notifier.toStaff(bill.getHospitalId(), List.of(bill.getRefundRequestedBy().id()), NotificationType.BILL,
+                "Refund of %s on %s %s".formatted(naira(bill.getRefundAmount()), bill.getId(),
+                        input.approve() ? "approved" : "rejected"),
+                NotificationLink.bill(bill.getId()), false);
         BillResponse view = views.full(bill, currentUser.get());
         return new RefundDecisionResult(view, tx == null ? null : views.transactions(List.of(tx)).getFirst());
     }
