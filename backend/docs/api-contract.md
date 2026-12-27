@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.16 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.17 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -2237,20 +2237,91 @@ The file is named `tmedical-commission.csv`, or `tmedical-commission-<from>-to-<
 
 Errors: 403 for Super Admins without finance access (finance ≥ 2 for the export), and for hospital staff.
 
-### 16.6 Platform settings · Planned
+### 16.6 Platform settings · Built
 
-Story SA-07.
+The "Platform info" tab (story SA-07). It follows `PlatformInfo` in `admin.tsx` and `savePlatform` in `core.ts`. There is one set of settings for the whole platform.
 
-| Method & path | Area | Body | Returns |
-|---|---|---|---|
-| `GET /platform/settings` | settings ≥ 1 | – | `Platform` (`name`, `legalName`, `rcNumber`, `supportEmail`, `supportPhone`, `website`, `address`, `currency`, `timezone`, `commission`, `defaultRegFee`, `defaultGeneral`) |
-| `PATCH /platform/settings` | settings ≥ 2 | any `Platform` field except `commission` | `Platform` |
-| `PUT /platform/settings/commission` | settings ≥ 3 | `{ "type": "percent", "rate": 1.5, "cap": 2000, "fixed": 0, "appliesTo": "All hospital payments", "settlement": "Weekly" }` | `Platform` |
+#### `GET /platform/settings` · settings ≥ 1
 
-- **Commission:** with `type: "percent"`, `rate` must be greater than 0 and at most 100, and `cap` must be 0 or more (0 means no cap). With `type: "fixed"`, `fixed` must be greater than 0.
+**200** `Platform`
+
+```json
+{
+  "name": "T-Medical",
+  "legalName": "T-Medical Technologies Ltd",
+  "rcNumber": "RC 1849203",
+  "supportEmail": "support@tmedical.ng",
+  "supportPhone": "0700 863 3425",
+  "website": "https://tmedical.ng",
+  "address": "12B Admiralty Way, Lekki Phase 1, Lagos",
+  "currency": "NGN",
+  "timezone": "Africa/Lagos",
+  "commission": { "type": "percent", "rate": 2.5, "cap": 5000, "fixed": 150, "appliesTo": "All hospital payments", "settlement": "Weekly" },
+  "defaultRegFee": 2000,
+  "defaultGeneral": 5000
+}
+```
+
+- Every field is always present.
+- `commission.rate` is a percentage. `cap` 0 means no cap.
+- Both `rate` and `fixed` are kept, whichever `type` is in use, so switching back restores the last value.
+- `defaultRegFee` and `defaultGeneral` are whole naira.
+
+#### `PATCH /platform/settings` · settings ≥ 2
+
+Body: any of `name`, `legalName`, `rcNumber`, `supportEmail`, `supportPhone`, `website`, `address`, `currency`, `timezone`, `defaultRegFee`, `defaultGeneral`. Fields left out stay as they are.
+
+**200** `Platform`
+
+| Field | Rule | Error (in `data`, with message "Check the highlighted fields.") |
+|---|---|---|
+| `name` | Can't be empty | "Enter the platform name." |
+| `supportEmail` | Empty, or an email address. Stored lower-case | "Check the support email address." |
+| `currency` | `NGN`, `GHS`, `KES` or `USD` | "Choose NGN, GHS, KES or USD." |
+| `timezone` | `Africa/Lagos`, `Africa/Accra` or `Africa/Nairobi` | "Choose Africa/Lagos, Africa/Accra or Africa/Nairobi." |
+| `defaultRegFee`, `defaultGeneral` | 0 or more | "The default … fee can’t be negative." |
+
+- Text is trimmed. Other text fields may be empty.
+- Sending `commission` here is refused with **400** "Save the commission on its own, with PUT /platform/settings/commission."
+- The defaults apply to **new hospitals**:
+  - When a hospital is activated for the first time, its price list starts with `defaultRegFee` as the registration fee and `defaultGeneral` as the General consultation fee (§13.4).
+  - When onboarding (§16.2) leaves `currency` out, the hospital gets `currency`.
+  - Hospitals that already exist keep their own fees and currency.
+- `timezone` is stored and shown. Dates and reports still follow Africa/Lagos for now.
+- A save that changes something writes "Platform info updated" to the platform audit log (§16.9, `where=platform`), with each changed field.
+
+#### `PUT /platform/settings/commission` · settings ≥ 3
+
+The whole commission, in one go.
+
+```json
+{ "type": "percent", "rate": 1.5, "cap": 2000, "fixed": 150, "appliesTo": "All hospital payments", "settlement": "Weekly" }
+```
+
+**200** `Platform`
+
+- `type`, `appliesTo` and `settlement` are required. An unknown value gets **400**.
+  - `type` is `percent` or `fixed`.
+  - `appliesTo` is `All hospital payments` or `Online payments only`.
+  - `settlement` is `Daily`, `Weekly` or `Monthly`.
+- **With `percent`:**
+  - `rate` must be above 0 and at most 100, with at most two decimal places.
+  - `cap` must be 0 or more. Left out means 0 (no cap).
+  - `fixed` may be left out, and keeps its saved value.
+- **With `fixed`:**
+  - `fixed` must be above ₦0.
+  - `rate` may be left out, and keeps its saved value.
 - A new commission applies to **new transactions only**. Past `platformFee` values never change.
-- `appliesTo` is `All hospital payments` or `Online payments only`. `settlement` is `Daily`, `Weekly` or `Monthly`.
-- Error messages: 400 "Enter a rate between 0 and 100." · "Enter a fixed amount above ₦0."
+- A refund works out the commission to hand back with the commission in force when the refund is made, and never hands back more than the bill still holds (§9.6). So after a switch to a fixed fee, refunding an earlier percentage payment hands nothing back.
+- A change writes "Commission settings changed" to the platform audit log, with the old and new commission.
+
+Errors (as `message`):
+- 400 "Enter a rate between 0 and 100%."
+- 400 "Use at most two decimal places for the rate."
+- 400 "The cap can’t be negative. Leave it empty for no cap."
+- 400 "Enter the fee per payment."
+
+All three endpoints: 403 for Super Admins without enough settings access, and for hospital staff.
 
 ### 16.7 Platform users · settings ≥ 3 · Planned
 
@@ -2320,6 +2391,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.17 | 27 Dec 2026 | Built: platform settings (§16.6). Added: `defaultRegFee`, `defaultGeneral` and the default currency now apply to new hospitals; validation for every field; `commission` refused on PATCH; which commission fields are kept; audit entries. Changed: the commission errors now match the prototype ("Enter a rate between 0 and 100%.", "Enter the fee per payment."). |
 | 1.16 | 27 Dec 2026 | Built: platform finance (§16.5). Added: `hospitalId` on `topThisYear`, `granularity` on the series, optional `from`/`to` on the export, the export file name and row limit, the field meanings and the 400 for an unknown granularity. |
 | 1.15 | 27 Dec 2026 | Built: platform patient record (§16.4). Added: the visit and bill popups (`/platform/patients/{id}/consultations/{consultationId}`, `/bills/{billId}`), each logged as its own view; `hospital` on the record; every history kind shown; lists not paged; every `can` flag false; and the 404s. Changed: `recordViewsByTMedical` (§16.3) counts record openings only. |
 | 1.14 | 27 Dec 2026 | Fixed: the commission returned on a refund (`platformFee`, §16.3) now follows how the bill was paid. Before, every refund was treated as a cash payment, so with commission on online payments only, refunding an online payment returned none. A refund also never returns more commission than the bill holds. With the current setting (all payments) figures are unchanged. No change to any request or response. |
