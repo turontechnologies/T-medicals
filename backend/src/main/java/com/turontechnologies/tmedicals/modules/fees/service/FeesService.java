@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class FeesService {
 
     private final HospitalFeesRepository fees;
+    private final com.turontechnologies.tmedicals.modules.platform.service.PlatformSettingsService platform;
 
     /** The registration fee in naira. Joins the caller's transaction. */
     @Transactional(readOnly = true)
@@ -52,13 +53,17 @@ public class FeesService {
                         (a, b) -> a));
     }
 
-    /** The starting price list for a new hospital ({@code defaultFees} in the frontend's core.ts). */
+    /**
+     * The starting price list for a new hospital ({@code defaultFees} in the frontend's core.ts). The registration
+     * and general consultation fees come from the platform settings (§16.6).
+     */
     public void createDefaults(String hospitalId) {
+        var start = platform.defaultFees();
         fees.save(new HospitalFees(
                 hospitalId,
-                BigDecimal.valueOf(2000),
+                BigDecimal.valueOf(start.registration()),
                 List.of(
-                        consult("general", "General", 5000),
+                        consult("general", "General", start.general()),
                         consult("specialist", "Specialist", 12000),
                         consult("followup", "Follow-up", 3000)),
                 List.of(

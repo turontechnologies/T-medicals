@@ -52,6 +52,7 @@ public class PlatformHospitalService {
     private final CurrentUser currentUser;
     private final IdGenerator ids;
     private final Clock clock;
+    private final com.turontechnologies.tmedicals.modules.platform.service.PlatformSettingsService platformSettings;
 
     @Transactional(readOnly = true)
     public PageResponse<HospitalResponse> list(String q, HospitalStatus status, Pageable pageable) {
@@ -94,7 +95,7 @@ public class PlatformHospitalService {
         h.setAddress(in.address().trim());
         h.setCity(in.city().trim());
         h.setState(in.state().trim());
-        h.setCurrency(in.currency() == null ? "NGN" : in.currency());
+        h.setCurrency(in.currency() == null ? platformSettings.defaultCurrency() : in.currency());
         h.setLogo(StringUtils.hasText(in.logo()) ? in.logo() : null);
         hospitals.saveAndFlush(h);
         audit.record(h.getId(), "Hospital onboarded", ENTITY, h.getId(), List.of());

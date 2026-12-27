@@ -27,6 +27,41 @@ public class PlatformSettings {
     @Id
     private Integer id;
 
+    @Column(nullable = false, length = 120)
+    private String name;
+
+    @Column(name = "legal_name", nullable = false, length = 200)
+    private String legalName;
+
+    @Column(name = "rc_number", nullable = false, length = 40)
+    private String rcNumber;
+
+    @Column(name = "support_email", nullable = false, length = 200)
+    private String supportEmail;
+
+    @Column(name = "support_phone", nullable = false, length = 40)
+    private String supportPhone;
+
+    @Column(nullable = false, length = 200)
+    private String website;
+
+    @Column(nullable = false, length = 400)
+    private String address;
+
+    @Column(nullable = false, length = 3)
+    private String currency;
+
+    @Column(nullable = false, length = 40)
+    private String timezone;
+
+    /** Registration fee, in naira, that a new hospital starts with. */
+    @Column(name = "default_reg_fee", nullable = false)
+    private long defaultRegFee;
+
+    /** General consultation fee, in naira, that a new hospital starts with. */
+    @Column(name = "default_general", nullable = false)
+    private long defaultGeneral;
+
     @Column(name = "commission_type", nullable = false)
     private CommissionType commissionType;
 
@@ -62,6 +97,49 @@ public class PlatformSettings {
         s.commissionFixed = 150;
         s.commissionAppliesTo = CommissionScope.ALL;
         s.commissionSettlement = SettlementCycle.WEEKLY;
+        s.name = "T-Medical";
+        s.legalName = "T-Medical Technologies Ltd";
+        s.rcNumber = "RC 1849203";
+        s.supportEmail = "support@tmedical.ng";
+        s.supportPhone = "0700 863 3425";
+        s.website = "https://tmedical.ng";
+        s.address = "12B Admiralty Way, Lekki Phase 1, Lagos";
+        s.currency = "NGN";
+        s.timezone = "Africa/Lagos";
+        s.defaultRegFee = 2000;
+        s.defaultGeneral = 5000;
         return s;
+    }
+
+    /** One of the details fields, by its API name. The caller has validated the value. */
+    public void setDetail(String field, String value) {
+        switch (field) {
+            case "name" -> name = value;
+            case "legalName" -> legalName = value;
+            case "rcNumber" -> rcNumber = value;
+            case "supportEmail" -> supportEmail = value;
+            case "supportPhone" -> supportPhone = value;
+            case "website" -> website = value;
+            case "address" -> address = value;
+            case "currency" -> currency = value;
+            case "timezone" -> timezone = value;
+            default -> throw new IllegalArgumentException(field);
+        }
+    }
+
+    public void setDefaultFees(long registration, long general) {
+        defaultRegFee = registration;
+        defaultGeneral = general;
+    }
+
+    /** Applies to new transactions only: stored fees never change. */
+    public void setCommission(CommissionType type, BigDecimal rate, long cap, long fixed, CommissionScope appliesTo,
+            SettlementCycle settlement) {
+        commissionType = type;
+        commissionRate = rate;
+        commissionCap = cap;
+        commissionFixed = fixed;
+        commissionAppliesTo = appliesTo;
+        commissionSettlement = settlement;
     }
 }
