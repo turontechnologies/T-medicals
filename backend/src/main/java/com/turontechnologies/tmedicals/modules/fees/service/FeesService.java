@@ -38,6 +38,20 @@ public class FeesService {
                         t.fee().setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()));
     }
 
+    /** A lab test that can be ordered now: not archived. Price in naira. */
+    public record OrderableTest(String id, String name, long price, String unit, String range) {}
+
+    /** The orderable tests among {@code ids}, by ID. Archived or unknown IDs are left out. */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, OrderableTest> orderableTests(String hospitalId, java.util.Collection<String> ids) {
+        return fees.findById(hospitalId).stream()
+                .flatMap(f -> f.getLabTests().stream())
+                .filter(t -> ids.contains(t.id()) && !t.archived())
+                .collect(java.util.stream.Collectors.toMap(LabTestDef::id, t -> new OrderableTest(t.id(), t.name(),
+                        t.price().setScale(0, java.math.RoundingMode.HALF_UP).longValueExact(), t.unit(), t.range()),
+                        (a, b) -> a));
+    }
+
     /** The starting price list for a new hospital ({@code defaultFees} in the frontend's core.ts). */
     public void createDefaults(String hospitalId) {
         fees.save(new HospitalFees(

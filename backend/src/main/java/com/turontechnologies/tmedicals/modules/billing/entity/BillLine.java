@@ -23,6 +23,11 @@ public record BillLine(
         return new BillLine(description, qty, unit, qty * unit, drugId, null);
     }
 
+    /** A lab test line, so the lab can strike it out when the test can't be done. */
+    public static BillLine test(String description, long unit, String testId) {
+        return new BillLine(description, 1, unit, unit, null, testId);
+    }
+
     public BillLine withQty(int newQty) {
         return new BillLine(description, newQty, unit, newQty * unit, drugId, testId);
     }

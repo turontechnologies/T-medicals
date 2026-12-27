@@ -56,6 +56,8 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.POST, publicAuth).permitAll()
                         .requestMatchers(HttpMethod.POST, base + "/payments/paystack/webhook").permitAll()
+                        // Result files open in <img> and new tabs, so they carry a signed, short-lived link instead of a token.
+                        .requestMatchers(HttpMethod.GET, base + "/lab/files/*").permitAll()
                         .requestMatchers(base + "/platform/**").hasRole(UserKind.SUPER.name())
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errorWriter).accessDeniedHandler(errorWriter))
