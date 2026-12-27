@@ -24,4 +24,16 @@ public interface HospitalRepository extends JpaRepository<Hospital, String> {
                    or lower(h.city) like :q escape '!' or lower(h.state) like :q escape '!')
             """)
     Page<Hospital> search(String q, HospitalStatus status, Pageable page);
+
+    /** How many hospitals are in each status (platform dashboard, contract §16.1). */
+    @Query("select h.status as status, count(h) as total from Hospital h group by h.status")
+    java.util.List<StatusCount> statusCounts();
+
+    java.util.List<Hospital> findByStatus(HospitalStatus status, org.springframework.data.domain.Sort sort);
+
+    interface StatusCount {
+        HospitalStatus getStatus();
+
+        long getTotal();
+    }
 }

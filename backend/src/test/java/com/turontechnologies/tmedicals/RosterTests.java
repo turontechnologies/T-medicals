@@ -30,6 +30,9 @@ import tools.jackson.databind.JsonNode;
 /** The duty roster (contract §12) and a person's shifts (§11.7). */
 class RosterTests extends HospitalApiTestBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.turontechnologies.tmedicals.common.time.HospitalCalendar calendar;
+
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK);
 
     @Autowired JdbcTemplate jdbc;
@@ -40,7 +43,7 @@ class RosterTests extends HospitalApiTestBase {
 
     @BeforeEach
     void week() throws Exception {
-        monday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY)).plusWeeks(1);
+        monday = calendar.today().with(TemporalAdjusters.next(DayOfWeek.MONDAY)).plusWeeks(1);
         nurse = staffToken(Map.of(Module.CONSULTATION, 1, Module.ROSTER, 1), Set.of(Department.CONSULTATION));
         nurseId = lastStaffId;
     }
@@ -170,7 +173,7 @@ class RosterTests extends HospitalApiTestBase {
 
     @Test
     void aPersonsShiftsListEveryDayWithHoursAndUpcomingCounts() throws Exception {
-        LocalDate today = LocalDate.now();
+        LocalDate today = calendar.today();
         LocalDate thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         Map<String, Object> a = new HashMap<>(Map.of("date", today.toString(), "staffId", nurseId,
                 "start", "08:00", "end", "20:00"));

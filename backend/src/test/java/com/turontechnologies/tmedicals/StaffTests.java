@@ -24,6 +24,9 @@ import tools.jackson.databind.JsonNode;
 /** Staff management (contract §11). */
 class StaffTests extends HospitalApiTestBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.turontechnologies.tmedicals.common.time.HospitalCalendar calendar;
+
     @Test
     void addingSomeoneInvitesThemAndTheirRoleSetsTheDepartment() throws Exception {
         send(get(API + "/staff/email-available?email=kemi@hsh.test"), admin, null)
@@ -123,7 +126,7 @@ class StaffTests extends HospitalApiTestBase {
     void suspendingEndsSessionsBlocksSignInAndClearsFutureShifts() throws Exception {
         String nurse = staffToken(Map.of(Module.ROSTER, 1), Set.of(Department.CONSULTATION));
         String nurseId = lastStaffId;
-        LocalDate today = LocalDate.now();
+        LocalDate today = calendar.today();
         send(put(API + "/roster/shifts"), admin, Map.of("shifts", List.of(
                 shift(today.minusDays(1), nurseId), shift(today, nurseId), shift(today.plusDays(3), nurseId))))
                 .andExpect(status().isOk());

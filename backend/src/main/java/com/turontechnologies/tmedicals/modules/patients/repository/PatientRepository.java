@@ -17,4 +17,6 @@ public interface PatientRepository extends JpaRepository<Patient, String>, JpaSp
             where p.hospitalId = :hospitalId and p.phoneDigits = :phoneDigits and lower(p.name) = :lowerName
             """)
     Optional<String> findDuplicate(String hospitalId, String phoneDigits, String lowerName);
+
+    long countByCreatedAtGreaterThanEqual(java.time.Instant from);
 }
