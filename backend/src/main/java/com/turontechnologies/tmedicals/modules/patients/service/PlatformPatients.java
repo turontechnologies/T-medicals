@@ -45,4 +45,12 @@ public class PlatformPatients {
         return new Row(p.getId(), p.getName(), p.getPhoto(), p.getSex(), calendar.age(p.getDob()), p.getPhone(),
                 p.getRegisteredAt() != null ? p.getRegisteredAt() : p.getCreatedAt(), p.getStatus());
     }
+
+    /** Patients per hospital, for the platform hospitals list (contract §16.2). Missing hospitals have none. */
+    public Map<String, Long> countByHospital(java.util.Collection<String> hospitalIds) {
+        if (hospitalIds.isEmpty()) return Map.of();
+        Map<String, Long> counts = new java.util.HashMap<>();
+        patients.countByHospital(hospitalIds).forEach(c -> counts.put(c.getHospitalId(), c.getTotal()));
+        return counts;
+    }
 }

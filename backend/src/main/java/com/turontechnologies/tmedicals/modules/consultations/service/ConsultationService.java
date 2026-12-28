@@ -365,6 +365,8 @@ public class ConsultationService {
         if (labTask != null) outcome.add("Laboratory");
         c.complete(now, outcome, rxTask == null ? null : rxTask.getId(), labTask == null ? null : labTask.getId());
         visits.visited(c.getPatientId(), now);
+        if (rxTask != null && rxTask.getBillId() != null) billing.emailNewBill(rxTask.getBillId());
+        if (labTask != null && labTask.getBillId() != null) billing.emailNewBill(labTask.getBillId());
         audit.recordForPatient(c.getHospitalId(), c.getPatientId(), "Consultation completed", ENTITY, c.getId(),
                 List.of(new FieldChange("Diagnosis", null, c.getDiagnosis()),
                         new FieldChange("Outcome", null, outcome.isEmpty() ? "No referral" : String.join(" + ", outcome))));

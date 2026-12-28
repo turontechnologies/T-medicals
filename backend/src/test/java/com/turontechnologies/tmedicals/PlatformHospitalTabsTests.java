@@ -74,6 +74,18 @@ class PlatformHospitalTabsTests extends HospitalApiTestBase {
         assertThat(act.get("peopleActiveThisMonth").asLong()).isEqualTo(4);
         assertThat(act.get("recordViewsByTMedical").asLong()).isZero();
 
+        // The hospital itself, and its row in the list, carry the same figures (§16.2).
+        JsonNode stats = data(send(get(base), all, null).andExpect(status().isOk())).get("stats");
+        assertThat(stats.get("staff").asLong()).isEqualTo(3);
+        assertThat(stats.get("patients").asLong()).isEqualTo(2);
+        assertThat(stats.get("consultationsCompleted").asLong()).isEqualTo(1);
+        assertThat(stats.get("collectedThisMonth").asLong()).isEqualTo(6500);
+        assertThat(stats.get("commissionThisMonth").asLong()).isEqualTo(50 + 125 - 13);
+        JsonNode row = data(send(get(API + "/platform/hospitals").param("q", code), all, null)
+                .andExpect(status().isOk())).get("content").get(0);
+        assertThat(row.get("id").asString()).isEqualTo(hospitalId);
+        assertThat(row.get("stats")).isEqualTo(stats);
+
         send(get(base + "/patients"), all, null)
                 .andExpect(jsonPath("$.data.content[*].name", contains("Adaeze Nwosu", "Zainab Bello")))
                 .andExpect(jsonPath("$.data.content[1].status").value("Active"))

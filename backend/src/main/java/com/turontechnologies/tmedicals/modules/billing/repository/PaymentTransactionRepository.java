@@ -149,4 +149,25 @@ public interface PaymentTransactionRepository
                    or t.commissionType = com.turontechnologies.tmedicals.modules.platform.entity.CommissionType.PERCENT)
             """)
     long refundableFeeOnBill(String billId);
+
+    interface HospitalMoney {
+        String getHospitalId();
+
+        com.turontechnologies.tmedicals.modules.billing.entity.TransactionType getType();
+
+        long getAmount();
+
+        long getFee();
+    }
+
+    /** Successful transactions since {@code from} for some hospitals, with their fees, per hospital and type. */
+    @org.springframework.data.jpa.repository.Query("""
+            select t.hospitalId as hospitalId, t.type as type, coalesce(sum(t.amount), 0) as amount,
+                   coalesce(sum(t.platformFee), 0) as fee
+            from PaymentTransaction t
+            where t.hospitalId in :ids and t.status = com.turontechnologies.tmedicals.modules.billing.entity.TransactionStatus.SUCCESSFUL
+              and t.at >= :from
+            group by t.hospitalId, t.type
+            """)
+    List<HospitalMoney> moneyByHospital(java.util.Collection<String> ids, java.time.Instant from);
 }

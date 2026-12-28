@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.turontechnologies.tmedicals.modules.staff.entity.Department;
 import com.turontechnologies.tmedicals.security.Module;
 import java.util.HashMap;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mail.SimpleMailMessage;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +24,75 @@ import tools.jackson.databind.JsonNode;
 
 /** Consultations (contract §6): booking, payment, the queue, the doctor's wizard and amendments. */
 class ConsultationTests extends HospitalApiTestBase {
+
+    @Test
+    void completingAVisitEmailsThePatientEachNewBill() throws Exception {
+        String doctor = staffToken(Map.of(Module.CONSULTATION, 3, Module.PATIENTS, 1), Set.of(Department.CONSULTATION));
+        String drug = data(send(post(API + "/pharmacy/drugs"), admin, Map.of("name", "Paracetamol 500 mg",
+                        "category", "Analgesics", "unit", "tab", "price", 20, "qty", 100, "reorder", 10,
+                        "expiry", java.time.LocalDate.now().plusYears(2).toString()))
+                .andExpect(status().isCreated())).get("id").asString();
+        Map<String, Object> body = patient("Ngozi Eze", "0803 940 0001");
+        body.put("email", "ngozi.eze@patient.test");
+        JsonNode reg = data(register(admin, body).andExpect(status().isCreated()));
+        String patientId = reg.get("patient").get("id").asString();
+        pay(admin, reg.get("bill").get("id").asString(), 2000, "Cash", null).andExpect(status().isOk());
+        JsonNode booked = data(send(post(API + "/consultations"), admin, Map.of("patientId", patientId, "typeId", "general"))
+                .andExpect(status().isCreated()));
+        String id = booked.get("consultation").get("id").asString();
+        pay(admin, booked.get("bill").get("id").asString(), 5000, "Cash", null).andExpect(status().isOk());
+        send(post(API + "/consultations/" + id + "/start"), doctor, null).andExpect(status().isOk());
+        Thread.sleep(500); // the payment receipts above go out asynchronously
+        org.mockito.Mockito.clearInvocations(mailSender);
+
+        JsonNode done = data(send(post(API + "/consultations/" + id + "/complete"), doctor, Map.of(
+                        "notes", Map.of("diagnosis", "Malaria"),
+                        "prescription", List.of(Map.of("drugId", drug, "qty", 21, "dose", "1 tab",
+                                "freq", "Three times daily", "duration", "7 days")),
+                        "tests", List.of("mp")))
+                .andExpect(status().isOk()));
+        String rxBill = done.get("pharmacyTask").get("billId").asString();
+        String labBill = done.get("labTask").get("billId").asString();
+
+        ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        org.mockito.Mockito.verify(mailSender, org.mockito.Mockito.timeout(3000).times(2)).send(mail.capture());
+        Map<String, String> bySubject = new HashMap<>();
+        mail.getAllValues().forEach(m -> {
+            assertThat(m.getTo()).containsExactly("ngozi.eze@patient.test");
+            bySubject.put(m.getSubject(), m.getText());
+        });
+        assertThat(bySubject.get("Your pharmacy bill at Hospital " + code))
+                .contains("Hello Ngozi Eze,", "Bill " + rxBill, "Paracetamol 500 mg × 21", "Total: ₦420");
+        assertThat(bySubject.get("Your laboratory bill at Hospital " + code)).contains("Bill " + labBill, "Malaria Parasite");
+        org.mockito.Mockito.clearInvocations(mailSender);
+    }
+
+    @Test
+    void patientsWithoutEmailGetNoBillEmail() throws Exception {
+        String doctor = staffToken(Map.of(Module.CONSULTATION, 3, Module.PATIENTS, 1), Set.of(Department.CONSULTATION));
+        String patientId = paidPatient("Bola Ade", "0803 940 0002");
+        JsonNode booked = data(send(post(API + "/consultations"), admin, Map.of("patientId", patientId, "typeId", "general"))
+                .andExpect(status().isCreated()));
+        String id = booked.get("consultation").get("id").asString();
+        pay(admin, booked.get("bill").get("id").asString(), 5000, "Cash", null).andExpect(status().isOk());
+        send(post(API + "/consultations/" + id + "/start"), doctor, null).andExpect(status().isOk());
+        Thread.sleep(500);
+        org.mockito.Mockito.clearInvocations(mailSender);
+        send(post(API + "/consultations/" + id + "/complete"), doctor,
+                Map.of("notes", Map.of("diagnosis", "Malaria"), "tests", List.of("mp"))).andExpect(status().isOk());
+        Thread.sleep(500);
+        org.mockito.Mockito.verify(mailSender, org.mockito.Mockito.never())
+                .send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void downloadsLetThePageReadTheFileName() throws Exception {
+        mvc.perform(get(API + "/bills/export").header("Authorization", "Bearer " + admin)
+                        .header("Origin", "http://localhost:3000"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Access-Control-Expose-Headers", org.hamcrest.Matchers.containsString("Content-Disposition")));
+    }
 
     private static final Map<Module, Integer> DOCTOR = Map.of(Module.CONSULTATION, 3, Module.PATIENTS, 1);
 

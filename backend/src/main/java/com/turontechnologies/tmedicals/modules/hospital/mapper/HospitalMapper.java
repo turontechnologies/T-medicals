@@ -9,7 +9,7 @@ public final class HospitalMapper {
 
     private HospitalMapper() {}
 
-    public static HospitalResponse toResponse(Hospital h, long staffCount, Map<String, AccountStatus> accounts) {
+    public static HospitalResponse toResponse(Hospital h, HospitalResponse.Stats stats, Map<String, AccountStatus> accounts) {
         var admins = h.getAdmins().stream()
                 .map(a -> new HospitalResponse.Admin(a.name(), a.email(), a.phone(), a.title(), accounts.get(a.email())))
                 .toList();
@@ -18,6 +18,6 @@ public final class HospitalMapper {
                 h.getId(), h.getCode(), h.getName(), h.getReg(), h.getType(), h.getAddress(), h.getCity(), h.getState(),
                 h.getPhone(), h.getEmail(), h.getWebsite(), h.getBeds(), h.getLogo(), h.getCurrency(), h.getStatus(),
                 h.getCreatedAt(), h.getActivatedAt(), admins, first.name(), first.email(), first.phone(),
-                new HospitalResponse.Stats(staffCount));
+                stats);
     }
 }
