@@ -58,4 +58,20 @@ public class PlatformRevenue {
                         t.getPlatformFee()))
                 .toList();
     }
+
+    /** Money collected (payments minus refunds) and commission kept (net of refunds) since {@code from}. */
+    public record Month(long collected, long commission) {}
+
+    /** {@link Month} per hospital, for the platform hospitals list (contract §16.2). Missing hospitals had none. */
+    public Map<String, Month> monthByHospital(java.util.Collection<String> hospitalIds, Instant from) {
+        if (hospitalIds.isEmpty()) return Map.of();
+        Map<String, Month> out = new HashMap<>();
+        transactions.moneyByHospital(hospitalIds, from).forEach(t -> {
+            long collected = t.getType() == com.turontechnologies.tmedicals.modules.billing.entity.TransactionType.PAYMENT
+                    ? t.getAmount() : -t.getAmount();
+            out.merge(t.getHospitalId(), new Month(collected, t.getFee()),
+                    (a, b) -> new Month(a.collected() + b.collected(), a.commission() + b.commission()));
+        });
+        return out;
+    }
 }

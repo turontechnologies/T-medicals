@@ -55,4 +55,17 @@ public interface ConsultationRepository
 
     long countByHospitalIdAndStatus(String hospitalId,
             com.turontechnologies.tmedicals.modules.consultations.entity.ConsultationStatus status);
+
+    interface HospitalCount {
+        String getHospitalId();
+
+        long getTotal();
+    }
+
+    @org.springframework.data.jpa.repository.Query("""
+            select c.hospitalId as hospitalId, count(c) as total from Consultation c
+            where c.hospitalId in :ids and c.status = :status group by c.hospitalId
+            """)
+    java.util.List<HospitalCount> countByHospital(java.util.Collection<String> ids,
+            com.turontechnologies.tmedicals.modules.consultations.entity.ConsultationStatus status);
 }

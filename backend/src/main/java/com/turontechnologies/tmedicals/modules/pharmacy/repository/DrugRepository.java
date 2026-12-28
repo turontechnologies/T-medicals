@@ -26,4 +26,11 @@ public interface DrugRepository extends JpaRepository<Drug, String>, JpaSpecific
 
     @Query("select distinct d.category from Drug d where d.hospitalId = :hospitalId order by d.category")
     List<String> categories(String hospitalId);
+
+    /** What the stock on hand is worth at today's prices, leaving out expired drugs (contract §7.10). */
+    @Query("""
+            select coalesce(sum(cast(d.qty as long) * d.price), 0) from Drug d
+            where d.hospitalId = :hospitalId and d.qty > 0 and (d.expiry is null or d.expiry >= :today)
+            """)
+    long stockValue(String hospitalId, java.time.LocalDate today);
 }

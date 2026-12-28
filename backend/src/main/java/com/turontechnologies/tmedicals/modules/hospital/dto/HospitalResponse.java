@@ -34,5 +34,7 @@ public record HospitalResponse(
     public record Admin(String name, String email, String phone, String title, AccountStatus accountStatus) {}
 
     /** @param staff active staff. Patient and money figures come with the patient and billing modules. */
-    public record Stats(long staff) {}
+    /** Figures for the platform hospitals list and Details tab (contract §16.2). Money is whole naira. */
+    public record Stats(long staff, long patients, long consultationsCompleted, long collectedThisMonth,
+            long commissionThisMonth) {}
 }

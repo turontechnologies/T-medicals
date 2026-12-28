@@ -79,8 +79,15 @@ public class BillingService {
     private final BillViews views;
     private final ApplicationEventPublisher events;
     private final Notifier notifier;
+    private final BillMailer mailer;
 
     /* ---------- For other modules ---------- */
+
+    /** Emails the patient a bill just created (contract §6.7 step 4). Nothing for patients without email. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void emailNewBill(String billId) {
+        bills.findById(billId).ifPresent(mailer::newBill);
+    }
 
     /**
      * Raises a bill. Joins the caller's transaction, so the bill and the record it pays for are

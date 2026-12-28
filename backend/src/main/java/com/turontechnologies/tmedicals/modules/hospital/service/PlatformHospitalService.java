@@ -53,15 +53,18 @@ public class PlatformHospitalService {
     private final IdGenerator ids;
     private final Clock clock;
     private final com.turontechnologies.tmedicals.modules.platform.service.PlatformSettingsService platformSettings;
+    private final com.turontechnologies.tmedicals.modules.patients.service.PlatformPatients patientCounts;
+    private final com.turontechnologies.tmedicals.modules.consultations.service.ConsultationStats consultationStats;
+    private final com.turontechnologies.tmedicals.modules.billing.service.PlatformRevenue revenue;
+    private final com.turontechnologies.tmedicals.common.time.HospitalCalendar calendar;
 
     @Transactional(readOnly = true)
     public PageResponse<HospitalResponse> list(String q, HospitalStatus status, Pageable pageable) {
         currentUser.requirePlatform(PlatformArea.HOSPITALS, 1, "view hospitals");
         Page<Hospital> page = hospitals.search(likePattern(q), status, pageable);
-        var staffCounts = staffProvisioning.countByHospital(page.map(Hospital::getId).toList());
+        var stats = stats(page.map(Hospital::getId).toList());
         // The list doesn't show admin accounts, so it skips looking them up
-        return PageResponse.from(
-                page.map(h -> HospitalMapper.toResponse(h, staffCounts.getOrDefault(h.getId(), 0L), Map.of())));
+        return PageResponse.from(page.map(h -> HospitalMapper.toResponse(h, stats.get(h.getId()), Map.of())));
     }
 
     @Transactional(readOnly = true)
@@ -159,10 +162,24 @@ public class PlatformHospitalService {
     }
 
     private HospitalResponse toResponse(Hospital h) {
-        long staffCount = staffProvisioning.countByHospital(List.of(h.getId())).getOrDefault(h.getId(), 0L);
         var accounts = staffProvisioning.accountStatuses(
                 h.getId(), h.getAdmins().stream().map(AdminContact::email).toList());
-        return HospitalMapper.toResponse(h, staffCount, accounts);
+        return HospitalMapper.toResponse(h, stats(List.of(h.getId())).get(h.getId()), accounts);
+    }
+
+    /** One grouped query per figure for the whole page, so the list stays cheap however many hospitals it shows. */
+    private Map<String, HospitalResponse.Stats> stats(List<String> ids) {
+        var staff = staffProvisioning.countByHospital(ids);
+        var patients = patientCounts.countByHospital(ids);
+        var completed = consultationStats.completedByHospital(ids);
+        var month = revenue.monthByHospital(ids, calendar.startOf(calendar.today().withDayOfMonth(1)));
+        Map<String, HospitalResponse.Stats> out = new java.util.HashMap<>();
+        for (String id : ids) {
+            var m = month.get(id);
+            out.put(id, new HospitalResponse.Stats(staff.getOrDefault(id, 0L), patients.getOrDefault(id, 0L),
+                    completed.getOrDefault(id, 0L), m == null ? 0 : m.collected(), m == null ? 0 : m.commission()));
+        }
+        return out;
     }
 
     private static String likePattern(String q) {
@@ -200,8 +217,8 @@ public class PlatformHospitalService {
     public List<HospitalResponse> firstRows(int size) {
         Page<Hospital> page = hospitals.search("%", null,
                 org.springframework.data.domain.PageRequest.of(0, size, org.springframework.data.domain.Sort.by("name", "id")));
-        var staffCounts = staffProvisioning.countByHospital(page.map(Hospital::getId).toList());
-        return page.map(h -> HospitalMapper.toResponse(h, staffCounts.getOrDefault(h.getId(), 0L), Map.of())).getContent();
+        var stats = stats(page.map(Hospital::getId).toList());
+        return page.map(h -> HospitalMapper.toResponse(h, stats.get(h.getId()), Map.of())).getContent();
     }
 
     @Transactional(readOnly = true)

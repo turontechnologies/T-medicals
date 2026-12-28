@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.20 (27 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.21 (28 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -43,6 +43,7 @@ Each endpoint is marked:
 | Base URL | `{NEXT_PUBLIC_API_BASE_URL}`, e.g. `http://localhost:8080/api/v1`. Every path below is relative to it. |
 | Auth header | `Authorization: Bearer <accessToken>` on everything except the public auth endpoints. |
 | Body | `Content-Type: application/json; charset=utf-8`. CSV exports respond with `text/csv`. |
+| CORS | `Content-Disposition` is listed in `Access-Control-Expose-Headers`, so the page can read the server's file name on CSV exports and files. |
 | Interactive docs | Swagger UI at `/swagger-ui.html` and OpenAPI JSON at `/v3/api-docs` (dev and staging only). |
 
 ### 1.2 Response envelope
@@ -764,7 +765,9 @@ What the server does, all in one transaction:
 
 Field errors come back as 400 "Check the highlighted fields." with `data.diagnosis`, or `data["prescription[0].drugId"]` and `data["prescription[0].qty"]` for each bad line.
 
-**Built (1.5):** steps 1 to 4, except emailing the patient each bill, which is not built yet. The pharmacy and lab teams get "New prescription for Amaka Obi" and "New lab request for Amaka Obi" (§14).
+**Built:** steps 1 to 4. The pharmacy and lab teams get "New prescription for Amaka Obi" and "New lab request for Amaka Obi" (§14).
+
+- Each bill the visit creates is emailed to the patient: "Your pharmacy bill at Harmony Specialist Hospital" and "Your laboratory bill at …". The email lists the bill's lines and total, and says the patient can pay at the cashier's desk or ask for a payment link. A patient without an email address gets nothing. The email is sent after the visit is saved, so a mail problem never stops the doctor finishing.
 
 - Steps 1 and 2, with the allergy check. Completing saves the notes, clears the draft, updates the patient's `lastVisitAt` and records "Consultation completed". With a prescription, it also creates the RX task and its Pharmacy bill: one line per drug, `"Amoxicillin 500 mg × 21"` at the drug's current price. `outcome` becomes `["Pharmacy"]` and `consultation.pharmacyTaskId` is set. The response carries `pharmacyTask` (§7), or `null` when nothing was prescribed.
 - A `drugId` that isn't on this hospital's drug list gives 400 `data["prescription[i].drugId"]` "Choose a drug for every prescription line."
@@ -966,7 +969,9 @@ Drug IDs look like `DR-00012`.
 
 ### 7.10 `GET /pharmacy/drugs/summary` · pharmacy ≥ 1 · Built
 
-**200** `{ "total": 84, "lowStock": 3, "outOfStock": 1, "expiringSoon": 2, "expired": 0, "categories": ["Analgesics", "Antibiotics"] }`. This feeds the inventory header chips and the category filter. `categories` is sorted.
+**200** `{ "total": 84, "lowStock": 3, "outOfStock": 1, "expiringSoon": 2, "expired": 0, "stockValue": 1845000, "categories": ["Analgesics", "Antibiotics"] }`. This feeds the inventory header chips and the category filter. `categories` is sorted.
+
+`stockValue` is what the stock on hand is worth at today's prices, in naira: quantity × price over every drug that hasn't expired. It feeds the header's stock value chip.
 
 ### 7.11 `POST /pharmacy/drugs` · `PUT /pharmacy/drugs/{id}` · pharmacy ≥ 3 · Built
 
@@ -2022,13 +2027,19 @@ Hospital shape (**Built**):
   "adminName": "Tunde Bakare",
   "adminEmail": "tunde@hsh.ng",
   "adminPhone": "+234 803 000 0000",
-  "stats": { "staff": 14 }
+  "stats": { "staff": 14, "patients": 1240, "consultationsCompleted": 3180, "collectedThisMonth": 4850000, "commissionThisMonth": 96500 }
 }
 ```
 
 - `adminName`, `adminEmail` and `adminPhone` mirror the first admin, for older screens.
 - `admins[].accountStatus` is `Invited`, `Active` or `Disabled`. It is absent until activation creates the account (the UI shows "Not created"). It appears on `GET /{id}` and on writes, but not on the list.
-- `stats.staff` counts **active** staff. Planned: `stats` will also carry `patients`, `collectedThisMonth`, `commissionThisMonth` and `consultationsCompleted` once those modules exist.
+- `stats` feeds the hospitals list's columns and the Details tab's figures. It is on the list, on `GET /{id}` and on writes:
+  - `staff` counts **active** staff.
+  - `patients` counts every patient, whatever their status.
+  - `consultationsCompleted` counts completed consultations, all time.
+  - `collectedThisMonth` is payments minus refunds since the 1st of this month, hospital time, in naira.
+  - `commissionThisMonth` is the commission T-Medical kept on those, net of what refunds handed back ("Our revenue this month" in the list).
+  - They match the Overview tab (§16.3).
 - `type` is one of: General hospital, Specialist hospital, Clinic, Teaching hospital, Maternity. `currency` is NGN, GHS, KES or USD.
 
 #### `GET /platform/hospitals` · hospitals ≥ 1 · Built
@@ -2489,6 +2500,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.21 | 28 Dec 2026 | Built: the requests left in the backend handoff. Completing a visit now emails the patient each new bill (§6.7 step 4), so nothing in §6 is "not built yet". `GET /pharmacy/drugs/summary` gains `stockValue` (§7.10). Hospital `stats` gains `patients`, `consultationsCompleted`, `collectedThisMonth` and `commissionThisMonth`, on the list and on each hospital (§16.2). `Content-Disposition` is exposed to the page through CORS (§1.1). |
 | 1.20 | 27 Dec 2026 | Added: prescription and lab details on the Super Admin patient record (§16.4). The record now has `prescriptions` and `labRequests` lists, and two new read-only endpoints, `GET /platform/patients/{id}/prescriptions/{taskId}` and `GET /platform/patients/{id}/lab-requests/{taskId}`, each logged in the hospital's audit log. |
 | 1.19 | 27 Dec 2026 | Fixed: the commission a refund hands back (`platformFee`, §16.3) no longer depends on the commission settings at the time of the refund. Before, after a switch from a percentage to a flat fee, refunding an earlier payment handed nothing back, and a higher rate handed back more than that payment had earned. Now each payment records how its commission was worked out, and a refund hands back the same share of the bill’s percentage commission as the share of its money it returns. Changed: a partial refund of a payment that hit the cap now hands back its share of the capped fee (₦100,000 of ₦400,000 hands back ₦1,250, not ₦2,500). Past refunds are not rewritten. |
 | 1.18 | 27 Dec 2026 | Built: platform users (§16.7) and roles (§16.8). Changed: viewing both now needs settings ≥ 1 (changing still needs 3). Added: `role.locked`, `createdAt` and when `lastSignIn` is left out; the search, status filter and order; the rule that nobody hands out more access than they have; disabling signs people out; the toast messages for invite and reset; role IDs, per-area maximum levels, `userCount` on the list only, the delete message; every error; the audit entries. |

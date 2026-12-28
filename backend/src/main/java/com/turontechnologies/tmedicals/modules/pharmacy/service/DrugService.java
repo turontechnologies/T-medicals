@@ -70,6 +70,7 @@ public class DrugService {
                 drugs.count(Specs.all(mine, DrugSpecs.stock(StockStatus.OUT_OF_STOCK, today))),
                 drugs.count(Specs.all(mine, DrugSpecs.stock(StockStatus.EXPIRING_SOON, today))),
                 drugs.count(Specs.all(mine, DrugSpecs.stock(StockStatus.EXPIRED, today))),
+                drugs.stockValue(hospitalId, today),
                 drugs.categories(hospitalId));
     }
 

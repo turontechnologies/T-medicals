@@ -30,4 +30,13 @@ public interface PatientRepository extends JpaRepository<Patient, String>, JpaSp
 
         long getTotal();
     }
+
+    interface HospitalCount {
+        String getHospitalId();
+
+        long getTotal();
+    }
+
+    @Query("select p.hospitalId as hospitalId, count(p) as total from Patient p where p.hospitalId in :ids group by p.hospitalId")
+    java.util.List<HospitalCount> countByHospital(java.util.Collection<String> ids);
 }

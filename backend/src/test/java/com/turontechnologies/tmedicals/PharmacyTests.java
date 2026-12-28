@@ -97,6 +97,8 @@ class PharmacyTests extends HospitalApiTestBase {
                 .andExpect(jsonPath("$.data.outOfStock").value(1))
                 .andExpect(jsonPath("$.data.expiringSoon").value(1))
                 .andExpect(jsonPath("$.data.expired").value(1))
+                // 200 × 100 + 50 × 200 + 10 × 5 + 10 × 50: the out-of-stock drug adds nothing, the expired one is left out.
+                .andExpect(jsonPath("$.data.stockValue").value(30550))
                 .andExpect(jsonPath("$.data.categories", hasItem("Antibiotics")));
         // The doctor's picker leaves out what can't be given.
         send(get(API + "/pharmacy/drugs?inStock=true&size=100"), doctor, null)

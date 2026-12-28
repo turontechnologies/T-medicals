@@ -17,4 +17,13 @@ public class ConsultationStats {
     public long completed(String hospitalId) {
         return consultations.countByHospitalIdAndStatus(hospitalId, ConsultationStatus.COMPLETED);
     }
+
+    /** Completed consultations per hospital, for the platform hospitals list (contract §16.2). */
+    public java.util.Map<String, Long> completedByHospital(java.util.Collection<String> hospitalIds) {
+        if (hospitalIds.isEmpty()) return java.util.Map.of();
+        java.util.Map<String, Long> counts = new java.util.HashMap<>();
+        consultations.countByHospital(hospitalIds, ConsultationStatus.COMPLETED)
+                .forEach(c -> counts.put(c.getHospitalId(), c.getTotal()));
+        return counts;
+    }
 }
