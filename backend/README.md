@@ -83,12 +83,12 @@ billing works and online payments answer 503. `docs/api-contract.md` marks every
 
 ### Continuous integration
 
-`.github/workflows/backend.yml` runs `./mvnw test` on every pull request and push to `main` that touches `backend/`, as two checks:
+`.github/workflows/backend.yml` runs `./mvnw test` on pull requests and pushes to `main` that touch `backend/`, as two checks:
 
 - **Tests (H2):** the in-memory run, as above.
 - **Tests (SQL Server 2022):** the same tests against a fresh SQL Server database with the Flyway migrations on and Hibernate set to `validate`, as in production.
 
-Both must pass before merging. When one fails, its test reports are kept on the run for 7 days.
+Both are required checks on `main`: a pull request can't be merged until they pass. A pull request that doesn't touch the backend skips them, which counts as passing. When one fails, its test reports are kept on the run for 7 days.
 
 ## Useful URLs (dev)
 
