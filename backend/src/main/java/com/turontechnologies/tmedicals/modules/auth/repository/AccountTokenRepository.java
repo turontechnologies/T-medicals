@@ -25,4 +25,9 @@ public interface AccountTokenRepository extends JpaRepository<AccountToken, Stri
             where t.userKind = :kind and t.userId = :userId and t.usedAt is null
             """)
     void retireAll(UserKind kind, String userId, Instant now);
+
+    /** Links that can no longer be used: expired or used before {@code before}. */
+    @Modifying
+    @Query("delete from AccountToken t where t.expiresAt < :before or t.usedAt < :before")
+    int deleteDeadBefore(Instant before);
 }

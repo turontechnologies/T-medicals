@@ -49,6 +49,10 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Behind a proxy or load balancer that sets X-Forwarded-For, set this to "native" so sign-in limits see the
+  # caller's address and not the proxy's. Leave "none" when clients reach the app directly: otherwise they could
+  # send their own X-Forwarded-For and dodge the per-address limits.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   servlet:
     context-path: /
   error:

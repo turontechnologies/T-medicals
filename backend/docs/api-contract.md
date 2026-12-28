@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.21 (28 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.22 (28 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -72,6 +72,7 @@ Every JSON response uses one envelope (`types/api.ts`):
 | 404 | The record does not exist, or it belongs to another hospital. These two cases are deliberately indistinguishable. | Show the screen's "not found" empty state. |
 | 405 | Wrong HTTP method. | This is a client bug. |
 | 409 | A business-rule or state conflict, e.g. "This bill is already paid." Also returned when two people edit the same record at once: "Someone else just changed this. Refresh and try again." | Show `message`. On the concurrent-edit message, refetch. |
+| 429 | Too many tries: sign-in and forgot-password only (§3.1, §3.7). `message` says how long to wait, e.g. "Too many sign-in attempts. Try again in 15 minutes." The `Retry-After` header gives the wait in seconds. | Show `message`. Don't retry automatically. Disable the button until `Retry-After` has passed if you like. |
 | 500 | "Something went wrong on our side. Try again in a moment." | Show it. The details are in the server log. |
 
 Every message is written for the end user, in sentence case, with curly apostrophes (’). Show it verbatim. Don't build your own text from status codes.
@@ -156,7 +157,7 @@ Every create and update returns the full updated resource, with the same shape a
 
 ### 1.10 Audit and email are automatic
 
-Every state change writes an audit entry in the same database transaction. Invites, password links and notification emails are queued in that transaction too, and only go out once it commits, so a failed request sends nothing. The client never calls an "audit" or "send email" endpoint.
+Every state change writes an audit entry in the same database transaction. Invites, password links and notification emails are queued in that transaction too, and only go out once it commits, so a failed request sends nothing. If the mail server is down, an email is retried 1, 5, 30, 120, 360 and 720 minutes after each failure (about 21 hours), then given up on and logged for the backend team. The client never calls an "audit" or "send email" endpoint.
 
 ---
 
@@ -231,8 +232,11 @@ type Page<T> = {
 | 401 | "That email or password isn’t right." (also returned for Invited accounts that have no password yet) |
 | 403 | "Your account is disabled. Ask your admin for help." (account Disabled, or staff Suspended) |
 | 403 | "Your hospital’s T-Medical workspace isn’t active. Contact T-Medical support." (staff of a Pending or Suspended hospital) |
+| 429 | "Too many sign-in attempts. Try again in N minutes." with `Retry-After` in seconds (see below) |
 
 Side effects: sets `lastSignIn` and writes the audit entry "Signed in".
+
+**Limits.** After 5 failed sign-ins for one email within 15 minutes, that email gets 429, even with the right password, until the oldest of those failures is 15 minutes old. The same applies to 20 failures from one network address, for any email. A successful sign-in clears that email's count. The limit applies whether or not the email has an account, so a 429 never reveals which accounts exist.
 
 ### 3.2 `POST /auth/refresh` · public · Built
 
@@ -323,7 +327,11 @@ Invite links last 7 days and reset links last 1 hour. Each link works once, and 
 
 ### 3.7 `POST /auth/forgot-password` · public · Built
 
-`{ "email": "…" }` → **always 200**, whether or not the account exists. Show "If that email has an account, we’ve sent a link." An Invited account gets its invite again instead of a reset link.
+`{ "email": "…" }` → **200**, whether or not the account exists. Show "If that email has an account, we’ve sent a link." An Invited account gets its invite again instead of a reset link.
+
+**Limits.** 3 requests for one email, or 10 from one network address, per hour. The next one gets 429 "Too many password reset requests. Try again in N minutes." with `Retry-After` in seconds. Like sign-in, this happens whether or not the account exists.
+
+If the mail server is down, the email is retried for about 21 hours (§1.10), so the link can arrive late. A reset link is valid for an hour from when it was made, and asking again sends a fresh one and retires the old.
 
 ---
 
@@ -2500,6 +2508,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.22 | 28 Dec 2026 | Built: sign-in limits. `POST /auth/login` and `POST /auth/forgot-password` can now answer 429 with a `Retry-After` header (§1.3, §3.1, §3.7). `/auth/forgot-password` is no longer "always 200". Emails that fail to send are now retried for about 21 hours (§1.10). |
 | 1.21 | 28 Dec 2026 | Built: the requests left in the backend handoff. Completing a visit now emails the patient each new bill (§6.7 step 4), so nothing in §6 is "not built yet". `GET /pharmacy/drugs/summary` gains `stockValue` (§7.10). Hospital `stats` gains `patients`, `consultationsCompleted`, `collectedThisMonth` and `commissionThisMonth`, on the list and on each hospital (§16.2). `Content-Disposition` is exposed to the page through CORS (§1.1). |
 | 1.20 | 27 Dec 2026 | Added: prescription and lab details on the Super Admin patient record (§16.4). The record now has `prescriptions` and `labRequests` lists, and two new read-only endpoints, `GET /platform/patients/{id}/prescriptions/{taskId}` and `GET /platform/patients/{id}/lab-requests/{taskId}`, each logged in the hospital's audit log. |
 | 1.19 | 27 Dec 2026 | Fixed: the commission a refund hands back (`platformFee`, §16.3) no longer depends on the commission settings at the time of the refund. Before, after a switch from a percentage to a flat fee, refunding an earlier payment handed nothing back, and a higher rate handed back more than that payment had earned. Now each payment records how its commission was worked out, and a refund hands back the same share of the bill’s percentage commission as the share of its money it returns. Changed: a partial refund of a payment that hit the cap now hands back its share of the capped fee (₦100,000 of ₦400,000 hands back ₦1,250, not ₦2,500). Past refunds are not rewritten. |

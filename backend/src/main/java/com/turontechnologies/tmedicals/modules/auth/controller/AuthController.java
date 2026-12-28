@@ -1,6 +1,7 @@
 package com.turontechnologies.tmedicals.modules.auth.controller;
 
 import com.turontechnologies.tmedicals.common.api.ApiResponse;
+import com.turontechnologies.tmedicals.common.exception.UnauthorizedException;
 import com.turontechnologies.tmedicals.modules.auth.dto.ForgotPasswordRequest;
 import com.turontechnologies.tmedicals.modules.auth.dto.LoginRequest;
 import com.turontechnologies.tmedicals.modules.auth.dto.LoginResponse;
@@ -9,7 +10,9 @@ import com.turontechnologies.tmedicals.modules.auth.dto.SetPasswordRequest;
 import com.turontechnologies.tmedicals.modules.auth.dto.TokenPair;
 import com.turontechnologies.tmedicals.modules.auth.service.AuthService;
 import com.turontechnologies.tmedicals.modules.auth.service.SessionService;
+import com.turontechnologies.tmedicals.modules.auth.service.SignInLimiter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,10 +29,21 @@ public class AuthController {
 
     private final AuthService auth;
     private final SessionService sessions;
+    private final SignInLimiter limiter;
 
     @PostMapping("/login")
-    public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest body) {
-        return ApiResponse.ok(auth.login(body.email(), body.password()));
+    public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+        String address = request.getRemoteAddr();
+        limiter.checkLogin(body.email(), address);
+        LoginResponse response;
+        try {
+            response = auth.login(body.email(), body.password());
+        } catch (UnauthorizedException wrongPassword) {
+            limiter.loginFailed(body.email(), address);
+            throw wrongPassword;
+        }
+        limiter.loginSucceeded(body.email());
+        return ApiResponse.ok(response);
     }
 
     @PostMapping("/refresh")
@@ -55,7 +69,8 @@ public class AuthController {
     }
 
     @PostMapping("/forgot-password")
-    public ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest body) {
+    public ApiResponse<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest body, HttpServletRequest request) {
+        limiter.resetRequested(body.email(), request.getRemoteAddr());
         auth.forgotPassword(body.email());
         return ApiResponse.ok("If that email has an account, we’ve sent it a link.", null);
     }
