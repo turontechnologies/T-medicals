@@ -5,6 +5,7 @@ import com.turontechnologies.tmedicals.common.id.IdSequence;
 import com.turontechnologies.tmedicals.modules.mail.entity.OutboxEmail;
 import com.turontechnologies.tmedicals.modules.mail.repository.OutboxEmailRepository;
 import java.time.Clock;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -20,11 +21,16 @@ public class MailService {
     private final IdGenerator ids;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final OutboxCipher cipher;
+
+    /** How long the dispatcher has to take an email before the retry job may send it instead. */
+    static final Duration DISPATCH_GRACE = Duration.ofMinutes(2);
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void send(String to, String subject, String body) {
         String id = ids.next(IdSequence.EMAIL);
-        outbox.save(new OutboxEmail(id, to, subject, clock.instant()));
+        var now = clock.instant();
+        outbox.save(new OutboxEmail(id, to, subject, cipher.encrypt(body), now, now.plus(DISPATCH_GRACE)));
         events.publishEvent(new QueuedEmail(id, to, subject, body));
     }
 

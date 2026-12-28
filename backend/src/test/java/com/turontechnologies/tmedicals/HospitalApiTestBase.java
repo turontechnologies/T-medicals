@@ -191,13 +191,30 @@ abstract class HospitalApiTestBase extends ApiTestBase {
                 Map.entry("admins", List.of(Map.of("name", "Ada Admin", "email", adminEmail, "phone", "0800"))));
     }
 
+    /** The newest invite link emailed. Other emails still being sent from an earlier test are skipped. */
     protected String emailedToken() {
+        Pattern invite = Pattern.compile("/accept-invite\\?token=(\\S+)");
         ArgumentCaptor<SimpleMailMessage> mail = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender, timeout(3000)).send(mail.capture());
-        var m = Pattern.compile("/accept-invite\\?token=(\\S+)").matcher(mail.getValue().getText());
-        assertThat(m.find()).isTrue();
+        String token = null;
+        for (int i = 0; i < 60 && token == null; i++) {
+            verify(mailSender, timeout(3000).atLeastOnce()).send(mail.capture());
+            for (SimpleMailMessage m : mail.getAllValues()) {
+                var found = invite.matcher(m.getText());
+                if (found.find()) token = found.group(1);
+            }
+            if (token == null) sleep(50);
+        }
+        assertThat(token).as("an invite link was emailed").isNotNull();
         org.mockito.Mockito.clearInvocations(mailSender);
-        return m.group(1);
+        return token;
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     protected ResultActions sendRaw(MockHttpServletRequestBuilder request, String token, String body) throws Exception {

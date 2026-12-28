@@ -17,3 +17,5 @@ app:
   paystack:                  # fake keys: tests replace the Paystack client with a mock
     secret-key: sk_test_tmedicals_fake
     public-key: pk_test_tmedicals_fake
+  jobs:
+    enabled: false           # tests call the background jobs directly

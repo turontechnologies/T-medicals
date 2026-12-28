@@ -34,4 +34,9 @@ public interface AuthSessionRepository extends JpaRepository<AuthSession, String
             where s.userKind = :kind and s.userId = :userId and s.revokedAt is null
             """)
     void revokeAll(UserKind kind, String userId, Instant now);
+
+    /** Sessions that can no longer be used: expired or signed out before {@code before}. */
+    @Modifying
+    @Query("delete from AuthSession s where s.expiresAt < :before or s.revokedAt < :before")
+    int deleteEndedBefore(Instant before);
 }

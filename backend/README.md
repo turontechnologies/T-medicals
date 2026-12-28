@@ -107,6 +107,9 @@ Booking a consultation raises its bill; paying it puts the patient in the doctor
 cancels the visit. Completing with a prescription raises the pharmacy task and its bill; drugs are dispensed
 once it is fully paid. Completing with lab tests raises the lab request and its bill; the lab starts once it
 is fully paid, records results (with optional image or PDF files) and sends them back to the doctor.
+Sign-in and forgot-password are rate limited (429 with `Retry-After`; contract §3.1, §3.7). Emails that fail to send
+are retried for about 21 hours, and a nightly job deletes ended sessions and used or expired links. Tests switch the
+background jobs off with `app.jobs.enabled=false` and call them directly.
 Online payments need `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY` (see `.env.example`); without them the rest of
 billing works and online payments answer 503. `docs/api-contract.md` marks every endpoint Built or Planned.
 
