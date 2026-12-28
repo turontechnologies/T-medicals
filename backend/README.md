@@ -81,6 +81,15 @@ billing works and online payments answer 503. `docs/api-contract.md` marks every
 | `./mvnw package` | Build `target/t-medicals-backend.jar` |
 | `docker build -t t-medicals-backend .` | Build production image |
 
+### Continuous integration
+
+`.github/workflows/backend.yml` runs `./mvnw test` on every pull request and push to `main` that touches `backend/`, as two checks:
+
+- **Tests (H2):** the in-memory run, as above.
+- **Tests (SQL Server 2022):** the same tests against a fresh SQL Server database with the Flyway migrations on and Hibernate set to `validate`, as in production.
+
+Both must pass before merging. When one fails, its test reports are kept on the run for 7 days.
+
 ## Useful URLs (dev)
 
 - API base: `http://localhost:8080/api/v1`
