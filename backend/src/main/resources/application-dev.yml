@@ -14,3 +14,8 @@ logging:
 server:
   error:
     include-message: always
+
+app:
+  dev-seed:                      # sample hospital, staff, patients and visits; see README "Sample data"
+    enabled: ${DEV_SEED:false}
+    password: ${DEV_SEED_PASSWORD:tmedical-dev}

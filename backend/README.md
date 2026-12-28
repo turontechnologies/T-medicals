@@ -34,6 +34,45 @@ curl -X POST localhost:8080/api/v1/auth/accept-invite -H 'Content-Type: applicat
 
 Lost the email? `POST /auth/forgot-password` with the address sends a new invitation.
 
+### Sample data
+
+To try every screen without setting a hospital up by hand, start with `DEV_SEED=true` on an empty database:
+
+```bash
+DEV_SEED=true ./mvnw spring-boot:run
+```
+
+This only works in the dev profile. It creates one active hospital, **Harmony Specialist Hospital** (`H-001`), through
+the real services, so the bills, commission, audit entries and notifications are all real. Every account below
+signs in with the password `tmedical-dev` (or `DEV_SEED_PASSWORD`, at least 8 characters):
+
+| Email | Who | Role |
+|---|---|---|
+| `superadmin@tmedical.test` | Tolu Bakare | Super Admin (platform) |
+| `admin@harmony.test` | Adaeze Okafor | Global Admin |
+| `emeka@harmony.test` | Dr. Emeka Nwosu | Doctor |
+| `funke@harmony.test` | Dr. Funke Adeyemi | Doctor |
+| `grace@harmony.test` | Grace Eze | Receptionist |
+| `bola@harmony.test` | Bola Akinwale | Pharmacist |
+| `ngozi@harmony.test` | Ngozi Okeke | Lab Scientist |
+| `ibrahim@harmony.test` | Ibrahim Musa | Accountant |
+
+What's in it:
+
+- **Drugs:** six, including one low on stock, one out of stock and one expiring within 30 days.
+- **Patients:** six. Musa Danjuma hasn't paid his registration fee yet.
+- **Amaka Obi:** seen, her prescription dispensed and her malaria and blood count results back with the doctor. A
+  ₦1,000 refund on her consultation is waiting for approval.
+- **Chinedu Okonkwo:** seen. His prescription is waiting for payment, and his blood sugar test is paid and ready
+  for the lab.
+- **Halima Bello:** with Dr. Emeka now, with notes saved as a draft.
+- **Segun Adebayo:** paid and waiting in the queue. **Ifeoma Nnaji:** booked, not paid yet.
+- **Roster:** shifts for everyone for the 7 days from the day it ran.
+
+It runs once: when `admin@harmony.test` exists, it does nothing, so restarts are safe. To start again, point the app
+at a new, empty database. The `.test` addresses can't receive mail, so its emails go nowhere. Never switch it on
+outside local development: the password is the same for everyone and written here.
+
 ## What's built
 
 | Area | Endpoints |
