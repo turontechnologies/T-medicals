@@ -1,13 +1,14 @@
-# Runs the backend test suite on every pull request and push to main that touches the backend.
+# Runs the backend test suite on pull requests and pushes to main that touch the backend.
 # Two jobs: the fast in-memory H2 run, and a run against a real SQL Server 2022 with the Flyway
 # migrations, which is what production uses.
+#
+# Both are required checks on main. So the workflow starts on every pull request, and the
+# `changes` job skips the tests when nothing in the backend changed: GitHub counts a skipped
+# job as a passing check, so frontend-only pull requests aren't left waiting.
 name: Backend tests
 
 on:
   pull_request:
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend.yml"
   push:
     branches: [main]
     paths:
@@ -26,8 +27,35 @@ defaults:
     working-directory: backend
 
 jobs:
+  changes:
+    name: Backend changed?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Pushes to main are already filtered by path above.
+          if [ "$EVENT" != "pull_request" ]; then echo "backend=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "$BASE...$HEAD" | grep -qE '^(backend/|\.github/workflows/backend\.yml$)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
   h2:
     name: Tests (H2)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -49,6 +77,8 @@ jobs:
 
   sqlserver:
     name: Tests (SQL Server 2022)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
