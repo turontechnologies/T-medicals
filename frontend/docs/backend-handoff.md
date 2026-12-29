@@ -19,20 +19,20 @@ contract wins.
   screens show "coming soon" until then.
 - `demo`: the in-browser demo store described below, with every module and no backend needed.
 
-| Area                                                                                                 | On the API                                                                |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Sign in, sign out, refresh, invite, forgot/reset password (§3)                                       | Yes                                                                       |
-| Super Admin: hospitals list, onboard, edit, activate / suspend (§16.2)                               | Yes                                                                       |
-| Patients: list, register, profile, edit, suspend, history, bills, activity (§5)                      | Yes                                                                       |
-| Booking a consultation (§6.3, §6.8)                                                                  | Yes                                                                       |
-| Bills, payments (offline + Paystack), refunds, cancel, receipts, CSV export (§9)                     | Yes                                                                       |
-| Hospital dashboard                                                                                   | Light version from the counts endpoints until `GET /dashboard` (§4) ships |
-| Consultation: queue, counts, start, draft save, complete with prescription and lab tests, amend (§6) | Yes                                                                       |
-| Pharmacy: tasks, counts, bill quantity, substitutions, dispense, cancel (§7.1–7.8)                   | Yes                                                                       |
-| Pharmacy inventory: list, summary, add, edit, receive stock (§7.9–7.12)                              | Yes                                                                       |
-| Laboratory: list, counts, start, results with files, corrections, cancel a test, complete (§8)       | Yes                                                                       |
-| Sidebar badges (Consultation queue, Pharmacy ready, Lab ready + processing)                          | Yes, from the counts endpoints, refreshed once a minute                   |
-| Full dashboard, finance overview, staff, roster, settings, notifications, audit, platform tabs       | Built on the backend (v1.22); being wired one module at a time            |
+| Area                                                                                                 | On the API                                                              |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Sign in, sign out, refresh, invite, forgot/reset password (§3)                                       | Yes                                                                     |
+| Super Admin: hospitals list, onboard, edit, activate / suspend (§16.2)                               | Yes                                                                     |
+| Patients: list, register, profile, edit, suspend, history, bills, activity (§5)                      | Yes                                                                     |
+| Booking a consultation (§6.3, §6.8)                                                                  | Yes                                                                     |
+| Bills, payments (offline + Paystack), refunds, cancel, receipts, CSV export (§9)                     | Yes                                                                     |
+| Hospital dashboard                                                                                   | On the API: one call to `GET /dashboard` (§4.1), refreshed every minute |
+| Consultation: queue, counts, start, draft save, complete with prescription and lab tests, amend (§6) | Yes                                                                     |
+| Pharmacy: tasks, counts, bill quantity, substitutions, dispense, cancel (§7.1–7.8)                   | Yes                                                                     |
+| Pharmacy inventory: list, summary, add, edit, receive stock (§7.9–7.12)                              | Yes                                                                     |
+| Laboratory: list, counts, start, results with files, corrections, cancel a test, complete (§8)       | Yes                                                                     |
+| Sidebar badges (Consultation queue, Pharmacy ready, Lab ready + processing)                          | Yes, from the counts endpoints, refreshed once a minute                 |
+| Finance overview, staff, roster, settings, notifications, audit, platform tabs                       | Built on the backend (v1.22); being wired one module at a time          |
 
 Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-payment.tsx`,
 `hooks/queries/use-*.ts` and `services/*.service.ts`.
@@ -52,7 +52,7 @@ lab requests from a consultation, and seeded doctor and staff accounts (`DEV_SEE
 README). Frontend follow-ups: read the CSV file name from the header, and show the stock value chip.
 **Performance budget.** The app is tested as a new user on a low-end phone: production build, cold cache,
 CPU slowed 6×, slow 4G (150 ms latency, 1.6 Mbps), 360 px screen. Keep list endpoints paged and small, and
-keep the count endpoints cheap, because the dashboard calls them on every visit.
+keep the count endpoints cheap, because the sidebar calls them every minute.
 
 ## 1. Read these in order
 
