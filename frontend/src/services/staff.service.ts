@@ -8,7 +8,7 @@ import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import type {
   ApiStaff,
-  AuditEntry,
+  ApiAuditEntry,
   Page,
   StaffBody,
   StaffShifts,
@@ -44,5 +44,5 @@ export const staffService = {
   shifts: (id: string, f: { from?: string; to?: string } = {}) =>
     api.get<StaffShifts>(endpoints.staff.shifts(id), { params: clean(f) }),
   activity: (id: string, f: { page?: number; size?: number } = {}) =>
-    api.get<Page<AuditEntry>>(endpoints.staff.activity(id), { params: clean(f) }),
+    api.get<Page<ApiAuditEntry>>(endpoints.staff.activity(id), { params: clean(f) }),
 };

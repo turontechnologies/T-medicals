@@ -50,7 +50,12 @@ export const queryKeys = {
     all: ["finance"] as const,
     summary: (params?: Params) => ["finance", "summary", params] as const,
   },
-  staff: domain("staff"),
+  staff: {
+    ...domain("staff"),
+    /** A profile tab: work, shifts or activity. */
+    section: (id: string, section: string, params?: Params) =>
+      ["staff", "section", id, section, params] as const,
+  },
   roster: {
     all: ["roster"] as const,
     week: (monday: string) => ["roster", "week", monday] as const,

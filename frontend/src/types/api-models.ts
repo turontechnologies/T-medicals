@@ -40,6 +40,7 @@ import type {
   Vitals,
 } from "./domain";
 
+import type { PageResponse } from "./api";
 export type { PageResponse as Page } from "./api";
 
 /* ---------------- Shared refs (§2) ---------------- */
@@ -375,7 +376,6 @@ export interface DrugBody {
 /* ---------------- Staff (§11), roles (§13.4), shifts (§12), audit (§15) ---------------- */
 
 export type StaffStatus = "Active" | "Suspended";
-export type AccountStatus = "Active" | "Invited" | "Disabled";
 
 export interface ApiNextOfKin {
   name: string;
@@ -457,10 +457,11 @@ export interface StaffWork {
   title: string;
   /** `value` is a number, except "Collected today", which is money text. */
   stats: { label: string; value: number | string }[];
-  rows: Page<StaffWorkRow>;
+  rows: PageResponse<StaffWorkRow>;
 }
 
-export interface AuditEntry {
+/** AuditEntry as the API sends it (§15): `patientName` filled in, `patientId` left out when none. */
+export interface ApiAuditEntry {
   id: string;
   at: string;
   by: { id: string; name: string; role: string };
