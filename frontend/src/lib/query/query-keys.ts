@@ -66,6 +66,8 @@ export const queryKeys = {
     fees: () => ["settings", "fees"] as const,
     labTests: (params?: Params) => ["settings", "lab-tests", params] as const,
     roles: () => ["settings", "roles"] as const,
+    modules: () => ["settings", "modules"] as const,
+    users: (params?: Params) => ["settings", "users", params] as const,
   },
   notifications: {
     all: ["notifications"] as const,
