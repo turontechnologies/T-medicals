@@ -372,6 +372,130 @@ export interface DrugBody {
   expiry: string;
 }
 
+/* ---------------- Staff (§11), roles (§13.4), shifts (§12), audit (§15) ---------------- */
+
+export type StaffStatus = "Active" | "Suspended";
+export type AccountStatus = "Active" | "Invited" | "Disabled";
+
+export interface ApiNextOfKin {
+  name: string;
+  relationship: string;
+  phone: string;
+  email: string;
+  address: string;
+}
+
+export interface ApiStaff {
+  id: string;
+  hospitalId: string;
+  name: string;
+  title: string;
+  roleId: string;
+  role: { id: string; name: string };
+  departments: string[];
+  sex: string;
+  licence: string;
+  email: string;
+  phone: string;
+  employedAt: string;
+  status: StaffStatus;
+  account: { status: AccountStatus; lastSignIn: string | null };
+  /** Left out when empty, and never on list rows. */
+  dob?: string;
+  address?: string;
+  nok?: ApiNextOfKin;
+  photo?: string;
+  can: { edit: boolean; suspend: boolean };
+}
+
+/** POST /staff body; PATCH sends only the changed fields (`null` clears an optional one). */
+export interface StaffBody {
+  name?: string;
+  title?: string;
+  email?: string;
+  phone?: string;
+  sex?: string;
+  dob?: string | null;
+  employedAt?: string;
+  licence?: string | null;
+  address?: string | null;
+  photo?: string | null;
+  roleId?: string;
+  nok?: ApiNextOfKin | null;
+}
+
+export interface ApiShift {
+  start: string;
+  end: string;
+  band: "M" | "A" | "N";
+  bandLabel: string;
+  label: string;
+  hours: number;
+  overnight: boolean;
+}
+
+export interface StaffShifts {
+  hoursThisWeek: number;
+  upcoming14Days: number;
+  days: { date: string; shift: ApiShift | null }[];
+}
+
+export type StaffWorkKind = "consultations" | "dispensings" | "labResults" | "registrations";
+
+export interface StaffWorkRow {
+  id: string;
+  patient: PatientRef;
+  at: string;
+  status: string;
+  diagnosis?: string;
+  drugs?: string[];
+  tests?: string[];
+}
+
+export interface StaffWork {
+  kind: StaffWorkKind;
+  title: string;
+  /** `value` is a number, except "Collected today", which is money text. */
+  stats: { label: string; value: number | string }[];
+  rows: Page<StaffWorkRow>;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  by: { id: string; name: string; role: string };
+  hospitalId: string | null;
+  action: string;
+  entity: string;
+  entityId: string;
+  patientId?: string;
+  patientName?: string;
+  hospitalName?: string;
+  changes: { field: string; from: unknown; to: unknown }[];
+}
+
+export type PermLevels = Record<
+  | "patients"
+  | "consultation"
+  | "pharmacy"
+  | "laboratory"
+  | "finance"
+  | "staff"
+  | "roster"
+  | "settings",
+  number
+>;
+
+export interface ApiRole {
+  id: string;
+  hospitalId: string;
+  name: string;
+  description: string;
+  locked: boolean;
+  perms: PermLevels;
+  /** Only on the list. */
+  staffCount?: number;
+}
 /* ---------------- Dashboard (§4.1) ---------------- */
 
 export type DashboardTileKey = "registered" | "queue" | "seen" | "dispense" | "lab" | "collected";

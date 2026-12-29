@@ -103,6 +103,7 @@ export const endpoints = {
   /** §11 [Planned] */
   staff: {
     list: "/staff",
+    emailAvailable: "/staff/email-available",
     detail: (id: string) => `/staff/${id}`,
     status: (id: string) => `/staff/${id}/status`,
     work: (id: string) => `/staff/${id}/work`,
