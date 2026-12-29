@@ -496,6 +496,63 @@ export interface ApiRole {
   /** Only on the list. */
   staffCount?: number;
 }
+/* ---------------- Hospital settings (§13) ---------------- */
+
+/** GET/PATCH /settings/hospital: the hospital minus status, admins, dates and stats. */
+export type HospitalSettings = Pick<
+  Hospital,
+  | "id"
+  | "code"
+  | "name"
+  | "reg"
+  | "type"
+  | "address"
+  | "city"
+  | "state"
+  | "phone"
+  | "email"
+  | "website"
+  | "beds"
+  | "logo"
+  | "currency"
+>;
+
+export interface ApiConsultType {
+  id: string;
+  name: string;
+  fee: number;
+  description: string;
+  archived: boolean;
+}
+
+export interface FeesSummary {
+  registration: number;
+  /** Archived types included, in price-list order; booking shows only active ones. */
+  consultTypes: ApiConsultType[];
+  labTestCount: number;
+}
+
+export interface ApiModuleDef {
+  key: keyof PermLevels;
+  label: string;
+  levels: string[];
+  checks: string[];
+}
+
+export interface RoleBody {
+  name: string;
+  description: string;
+  perms: Partial<PermLevels>;
+}
+
+export interface SettingsUser {
+  id: string;
+  name: string;
+  email: string;
+  photo?: string;
+  role: { id: string; name: string };
+  account: { status: AccountStatus; lastSignIn: string | null };
+}
 /* ---------------- Dashboard (§4.1) ---------------- */
 
 export type DashboardTileKey = "registered" | "queue" | "seen" | "dispense" | "lab" | "collected";
