@@ -398,7 +398,7 @@ export interface DashboardActivity {
   action: string;
   entity: string;
   entityId: string;
-  by: ActorRef;
+  by: { id: string; name: string; role: string };
   patient?: { id: string; name: string };
 }
 
