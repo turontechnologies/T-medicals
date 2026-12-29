@@ -1,150 +1,289 @@
 "use client";
 
 /**
- * Hospital dashboard against the real API. GET /dashboard (contract §4) is planned, so this
- * builds the stat tiles from the light endpoints that exist: consultation counts (§6.2),
- * pharmacy counts (§7.2) and the patient total (§5.1, one row). Each tile only asks for the
- * modules the user can open, so a receptionist's phone doesn't fetch pharmacy figures.
+ * Hospital dashboard against the real API: one call to GET /dashboard (contract §4.1).
+ * The server sends only the parts the caller's role may see (tiles, queue, attention,
+ * recent activity, on duty), so this screen renders whatever comes back and works out
+ * nothing itself. The layout matches the prototype's dashboard in `dashboard.tsx`.
  *
  * Author: Adedara Samuel
  */
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import type { ReactNode } from "react";
 
-import { Icon } from "@/components/tm/icon";
+import { DataTable } from "@/components/tm/data-table";
+import { Avatar, Badge, Icon, PatientCell } from "@/components/tm/icon";
+import { PageSkeleton } from "@/components/tm/loading";
+import { LoadError } from "@/components/tm/load-error";
 import { Screen } from "@/components/tm/screen";
-import { moduleAvailable } from "@/config/data-source";
 import { routes } from "@/config/routes";
-import { usePatients } from "@/hooks/queries/use-patients";
-import { queryKeys } from "@/lib/query/query-keys";
+import { useDashboard } from "@/hooks/queries/use-dashboard";
+import { refHref } from "@/lib/api/refs";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
-import { greeting, plural } from "@/lib/tm/format";
-import { consultationsService } from "@/services/consultations.service";
-import { pharmacyService } from "@/services/pharmacy.service";
+import { ago, dateTime, greeting, money, plural } from "@/lib/tm/format";
+import { go } from "@/lib/tm/go";
+import type { Dashboard, DashboardTile, DashboardTileKey } from "@/types/api-models";
 
-import { PageHeader } from "./common";
+import { PageHeader, Panel } from "./common";
 import { bookDialog, registerDialog } from "./patient-dialogs";
 
-function Tile({
-  label,
-  value,
-  sub,
-  icon,
-  cls = "",
-  href,
-}: {
-  label: string;
-  value: ReactNode;
-  sub: ReactNode;
-  icon: Parameters<typeof Icon>[0]["name"];
-  cls?: string;
-  href: string;
-}) {
+type IconName = Parameters<typeof Icon>[0]["name"];
+
+/** Icon and colour per tile, as in the prototype. Unknown keys fall back to a plain tile. */
+const TILE_LOOK: Record<DashboardTileKey, { icon: IconName; cls?: string }> = {
+  registered: { icon: "user-plus" },
+  queue: { icon: "stethoscope", cls: "chip-icon--info" },
+  seen: { icon: "check-circle" },
+  dispense: { icon: "pill", cls: "chip-icon--violet" },
+  lab: { icon: "flask", cls: "chip-icon--warning" },
+  collected: { icon: "wallet" },
+};
+
+function Tile({ t }: { t: DashboardTile }) {
+  const look = TILE_LOOK[t.key] ?? { icon: "activity" as IconName };
   return (
-    <Link className="stat-tile" href={href}>
-      <span className={cx("chip-icon", cls)}>
-        <Icon name={icon} />
+    <Link className="stat-tile" href={t.href}>
+      <span className={cx("chip-icon", look.cls)}>
+        <Icon name={look.icon} />
       </span>
       <div>
-        <div className="stat-tile__label">{label}</div>
-        <div className="stat-tile__value">{value}</div>
-        <div className="stat-tile__sub">{sub}</div>
+        <div className="stat-tile__label">{t.label}</div>
+        <div className="stat-tile__value">
+          {t.money ? money(t.value) : t.value.toLocaleString()}
+        </div>
+        <div className="stat-tile__sub">{t.sub}</div>
       </div>
     </Link>
   );
 }
 
-const n = (v: number | undefined, pending: boolean) => (pending ? "…" : (v ?? 0).toLocaleString());
-
 export function ApiDashboardScreen() {
-  const m = C.me();
-  const canPatients = C.can("patients");
-  const canConsult = C.can("consultation") && moduleAvailable("consultation");
-  const canPharmacy = C.can("pharmacy") && moduleAvailable("pharmacy");
-
-  const patients = usePatients({ size: 1 }, canPatients);
-  const pending = usePatients({ status: "Pending payment", size: 1 }, canPatients);
-  const consult = useQuery({
-    queryKey: queryKeys.consultations.counts(),
-    queryFn: () => consultationsService.counts(),
-    enabled: canConsult,
-  });
-  const pharmacy = useQuery({
-    queryKey: queryKeys.pharmacyTasks.counts(),
-    queryFn: () => pharmacyService.counts(),
-    enabled: canPharmacy,
-  });
-
-  const hospital = m?.kind === "staff" ? m.hospital?.name : undefined;
-
+  const q = useDashboard();
   return (
     <Screen title="Dashboard">
+      {q.isPending ? (
+        <PageSkeleton tiles={4} />
+      ) : q.isError || !q.data ? (
+        <LoadError error={q.error} retry={() => q.refetch()} />
+      ) : (
+        <DashboardView d={q.data} />
+      )}
+    </Screen>
+  );
+}
+
+function DashboardView({ d }: { d: Dashboard }) {
+  const canBook = C.can("patients", 2) || C.can("consultation", 2);
+  // The server leaves `queue` out below consultation 1, so its presence decides the panel.
+  const queue = d.queue ?? null;
+  const duty = d.onDuty;
+
+  return (
+    <>
       <PageHeader
-        title={greeting(m?.name)}
-        lede={hospital ? `Here’s what’s happening at ${hospital} today.` : undefined}
+        title={greeting(d.greetingName)}
+        lede={`Here’s what’s happening at ${d.hospitalName} today.`}
       >
-        <div className="row" style={{ "--gap": "8px" } as React.CSSProperties}>
+        <div className="row" style={{ "--gap": "10px" } as React.CSSProperties}>
           {C.can("patients", 2) ? (
             <button className="btn btn--secondary" type="button" onClick={() => registerDialog()}>
               <Icon name="user-plus" className="icon--sm" />
               Register patient
             </button>
           ) : null}
-          {C.can("patients", 2) || C.can("consultation", 2) ? (
+          {canBook ? (
             <button className="btn btn--primary" type="button" onClick={() => bookDialog()}>
-              <Icon name="stethoscope" className="icon--sm" />
+              <Icon name="plus" className="icon--sm" />
               Book consultation
             </button>
           ) : null}
         </div>
       </PageHeader>
-      <div className="stat-tiles">
-        {canPatients ? (
-          <Tile
-            label="Registered patients"
-            value={n(patients.data?.totalElements, patients.isPending)}
-            sub={
-              pending.data?.totalElements
-                ? `${plural(pending.data.totalElements, "registration")} awaiting payment`
-                : "All registrations paid"
-            }
-            icon="users"
-            href={routes.patients}
-          />
+
+      {d.tiles.length ? (
+        <div className="stat-tiles">
+          {d.tiles.map((t) => (
+            <Tile key={t.key} t={t} />
+          ))}
+        </div>
+      ) : null}
+
+      <div className={cx("dash-cols", !queue && "dash-cols--single")}>
+        {queue ? (
+          <Panel>
+            <div className="panel__title-row">
+              <h3 className="panel__title">Consultation queue</h3>
+              <Link
+                className="link-cta"
+                href={routes.consultation}
+                style={{ fontSize: "var(--fs-sm)" }}
+              >
+                Open queue <Icon name="arrow-right" className="icon--sm" />
+              </Link>
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <DataTable
+                rows={queue}
+                pageSize={6}
+                className="table--clickable table--compact table--fit"
+                empty={{ title: "No one is waiting", text: "Paid consultations appear here." }}
+                onRowClick={(c) => go(routes.consult(c.id))}
+                columns={[
+                  {
+                    key: "p",
+                    label: "Patient",
+                    render: (c) => <PatientCell person={c.patient} />,
+                  },
+                  {
+                    key: "d",
+                    label: "Doctor",
+                    className: "nowrap",
+                    render: (c) => (
+                      <>
+                        {c.doctor?.name ?? "Any doctor"}
+                        <div className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+                          {c.type.name}
+                        </div>
+                      </>
+                    ),
+                  },
+                  {
+                    key: "w",
+                    label: "Waiting",
+                    className: "nowrap",
+                    render: (c) => (c.queuedAt ? ago(c.queuedAt) : "—"),
+                  },
+                  {
+                    key: "s",
+                    label: "Status",
+                    className: "nowrap",
+                    render: (c) => <Badge status={c.status} />,
+                  },
+                ]}
+              />
+            </div>
+          </Panel>
         ) : null}
-        {canConsult ? (
-          <Tile
-            label="In the queue"
-            value={n(consult.data?.queue, consult.isPending)}
-            sub={`${consult.data?.awaitingPayment ?? 0} awaiting payment · ${consult.data?.completedToday ?? 0} seen today`}
-            icon="stethoscope"
-            cls="chip-icon--info"
-            href={routes.consultation}
-          />
-        ) : null}
-        {canPharmacy ? (
-          <Tile
-            label="Prescriptions to fill"
-            value={n(pharmacy.data?.ready, pharmacy.isPending)}
-            sub={`${pharmacy.data?.pending ?? 0} awaiting payment · ${pharmacy.data?.completedToday ?? 0} done today`}
-            icon="pill"
-            cls="chip-icon--violet"
-            href={routes.pharmacy}
-          />
-        ) : null}
-        {C.can("finance") ? (
-          <Tile
-            label="Bills and payments"
-            value={<Icon name="receipt" />}
-            sub="Open the register"
-            icon="wallet"
-            cls="chip-icon--warning"
-            href={routes.financeTransactions}
-          />
-        ) : null}
+        <Panel>
+          <h3 className="panel__title">Needs your attention</h3>
+          {d.attention.length ? (
+            <ul className="attention">
+              {d.attention.map((i, n) => {
+                const href = refHref(i.link);
+                return (
+                  <li key={n} className={`attention__item attention__item--${i.tone}`}>
+                    <span className="attention__dot" />
+                    <span>{i.text}</span>
+                    {href ? (
+                      <Link className="link-cta" href={href} style={{ fontSize: "var(--fs-sm)" }}>
+                        Open
+                      </Link>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="callout" style={{ marginTop: 14 }}>
+              <Icon name="check-circle" className="icon--sm" /> Nothing waiting on you right now.
+            </div>
+          )}
+        </Panel>
       </div>
-    </Screen>
+
+      <div className="dash-cols dash-cols--even">
+        <Panel>
+          <div className="panel__title-row">
+            <h3 className="panel__title">Recent activity</h3>
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <DataTable
+              rows={d.recentActivity}
+              pageSize={8}
+              className="table--compact table--fit"
+              empty={{ title: "No activity yet", text: "" }}
+              columns={[
+                {
+                  key: "w",
+                  label: "When",
+                  className: "nowrap",
+                  render: (a) => <span title={dateTime(a.at)}>{ago(a.at)}</span>,
+                },
+                {
+                  key: "a",
+                  label: "Action",
+                  render: (a) => (
+                    <b style={{ color: "var(--text)", fontWeight: 600 }}>{a.action}</b>
+                  ),
+                },
+                {
+                  key: "r",
+                  label: "Record",
+                  className: "nowrap",
+                  render: (a) =>
+                    a.patient ? (
+                      <Link href={routes.patient(a.patient.id)}>{a.patient.name}</Link>
+                    ) : (
+                      <span className="text-3">{a.entityId}</span>
+                    ),
+                },
+                {
+                  key: "b",
+                  label: "By",
+                  className: "nowrap",
+                  render: (a) => <span title={a.by.role}>{a.by.name}</span>,
+                },
+              ]}
+            />
+          </div>
+        </Panel>
+        <Panel className="panel--duty">
+          <div className="panel__title-row">
+            <div>
+              <h3 className="panel__title">On duty today</h3>
+              <p className="text-2" style={{ fontSize: "var(--fs-sm)", marginTop: 2 }}>
+                {plural(duty.count, "person", "people")} rostered
+              </p>
+            </div>
+            {C.can("roster") ? (
+              <Link className="link-cta" href={routes.roster} style={{ fontSize: "var(--fs-sm)" }}>
+                Full roster <Icon name="arrow-right" className="icon--sm" />
+              </Link>
+            ) : null}
+          </div>
+          <div className="duty-scroll">
+            {duty.bands.length ? (
+              duty.bands.map((b) => (
+                <div className="duty" key={b.band}>
+                  <div className="duty__shift">
+                    {b.label} <span>· {plural(b.people.length, "person", "people")}</span>
+                  </div>
+                  {b.people.map((p) => (
+                    <Link
+                      key={p.staff.id}
+                      className="duty__person"
+                      href={
+                        refHref({ type: "staff", id: p.staff.id }) ?? routes.staffMember(p.staff.id)
+                      }
+                    >
+                      <Avatar person={p.staff} className="avatar--sm" />
+                      <span>
+                        <b>{p.staff.name}</b>
+                        <small>{p.staff.title}</small>
+                      </span>
+                      <span className="duty__time">{p.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              ))
+            ) : (
+              <p className="text-2" style={{ marginTop: 12 }}>
+                No one is rostered today.
+              </p>
+            )}
+          </div>
+        </Panel>
+      </div>
+    </>
   );
 }
