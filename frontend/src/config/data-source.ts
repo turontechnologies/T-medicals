@@ -21,6 +21,7 @@ const BUILT_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>([
   "patients",
   "consultation",
   "pharmacy",
+  "laboratory",
   "finance",
 ]);
 

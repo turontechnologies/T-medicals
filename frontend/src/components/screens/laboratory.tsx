@@ -21,6 +21,7 @@ import { Badge, EmptyState, Icon, PatientCell } from "@/components/tm/icon";
 import { ask } from "@/components/tm/overlay";
 import { PayBox } from "@/components/tm/payment";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { ago, date, dateTime, isToday, money, plural } from "@/lib/tm/format";
@@ -30,12 +31,14 @@ import { act, useTM } from "@/lib/tm/use-tm";
 import type { LabTask, LabTestOrder } from "@/types/domain";
 
 import { PageHeader, Panel, Tabs } from "./common";
+import { ApiLaboratoryScreen, ApiLabTaskScreen } from "./laboratory-api";
 import { TaskHeader } from "./pharmacy";
 
 type LTab = "processing" | "completed" | "history" | "pending";
 
 export function LaboratoryScreen() {
   useTM();
+  if (isApiMode) return <ApiLaboratoryScreen />;
   return (
     <Screen title="Laboratory" perm={["laboratory", 1]}>
       <List />
@@ -178,6 +181,7 @@ function List() {
 
 export function LabTaskScreen({ id }: { id: string }) {
   useTM();
+  if (isApiMode) return <ApiLabTaskScreen id={id} />;
   // Lab staff and doctors can open a request (doctors to read their patients' results).
   return (
     <Screen title={`Lab request ${id}`}>

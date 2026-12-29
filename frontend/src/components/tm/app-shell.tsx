@@ -18,7 +18,11 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { isApiMode, isDemoMode, screenAvailable } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import { useLogout } from "@/hooks/queries/use-auth";
-import { useConsultationCounts, usePharmacyCounts } from "@/hooks/queries/use-clinical";
+import {
+  useConsultationCounts,
+  useLabCounts,
+  usePharmacyCounts,
+} from "@/hooks/queries/use-clinical";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { ago } from "@/lib/tm/format";
@@ -113,7 +117,12 @@ function Sidebar({ path }: { path: string }) {
   const staff = isApiMode && m.kind === "staff";
   const queue = useConsultationCounts(undefined, staff && C.can("consultation")).data?.queue;
   const ready = usePharmacyCounts(staff && C.can("pharmacy")).data?.ready;
-  const items = navItems({ queue, pharmacy: ready });
+  const lab = useLabCounts(staff && C.can("laboratory")).data;
+  const items = navItems({
+    queue,
+    pharmacy: ready,
+    lab: lab ? lab.readyToStart + lab.processing : undefined,
+  });
   const active = activeNav(path);
   const org =
     m.kind === "super"

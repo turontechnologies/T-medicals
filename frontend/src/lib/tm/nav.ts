@@ -36,6 +36,8 @@ const labBadge = () =>
 export interface NavBadges {
   queue?: number;
   pharmacy?: number;
+  /** Lab: ready to start + processing (§8.2). */
+  lab?: number;
 }
 
 /**
@@ -105,7 +107,7 @@ export function navItems(badges: NavBadges = {}): NavItem[] {
         roster: { label: "Roster", icon: "calendar", href: routes.roster },
         settings: { label: "Settings", icon: "settings", href: routes.settings },
       }[k] as { label: string; icon: IconName; href: string };
-      items.push({ id: k, ...def });
+      items.push({ id: k, ...def, ...(k === "laboratory" ? { badge: badges.lab || "" } : {}) });
     });
     return items;
   }
