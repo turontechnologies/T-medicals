@@ -1,11 +1,11 @@
 /**
  * Every backend path in one place, relative to NEXT_PUBLIC_API_BASE_URL (e.g. http://localhost:8080/api/v1).
- * The source of truth is backend/docs/api-contract.md (v1.3); section numbers are noted per group.
+ * The source of truth is backend/docs/api-contract.md (v1.22); section numbers are noted per group.
  *
  * Scoping: hospital endpoints act on the signed-in staff member's hospital (taken from the token,
  * never from the request). Platform endpoints live under /platform and need a Super Admin token.
  *
- * Status per group: [Built] is live on the API, [Planned] is the agreed shape only.
+ * Status per group: [Built] is live on the API, [Built] is the agreed shape only.
  *
  * Author: Adedara Samuel
  */
@@ -23,10 +23,10 @@ export const endpoints = {
 
   /* ---------------- Hospital workspace ---------------- */
 
-  /** §4 [Planned] */
+  /** §4 [Built] */
   dashboard: "/dashboard",
 
-  /** §5 [Built, except lab-tasks] */
+  /** §5 [Built] */
   patients: {
     list: "/patients",
     detail: (id: string) => `/patients/${id}`,
@@ -66,7 +66,7 @@ export const endpoints = {
     restock: (id: string) => `/pharmacy/drugs/${id}/restock`,
   },
 
-  /** §8 [Planned] */
+  /** §8 [Built] */
   laboratory: {
     tasks: "/lab/tasks",
     counts: "/lab/tasks/counts",
@@ -97,10 +97,10 @@ export const endpoints = {
     verify: "/payments/online/verify",
   },
 
-  /** §10 [Planned] */
+  /** §10 [Built] */
   finance: { summary: "/finance/summary", series: "/finance/series" },
 
-  /** §11 [Planned] */
+  /** §11 [Built] */
   staff: {
     list: "/staff",
     emailAvailable: "/staff/email-available",
@@ -111,18 +111,31 @@ export const endpoints = {
     activity: (id: string) => `/staff/${id}/activity`,
   },
 
-  /** §12 [Planned] */
+  /** §12 [Built] */
   roster: { week: "/roster", shifts: "/roster/shifts", copyWeek: "/roster/copy-week" },
 
-  /** §13 [Planned] */
+  /** §13 [Built] */
   settings: {
     hospital: "/settings/hospital",
     fees: "/settings/fees",
+    registrationFee: "/settings/fees/registration",
+    consultTypes: "/settings/fees/consult-types",
+    consultType: (id: string) => `/settings/fees/consult-types/${id}`,
+    consultTypeArchived: (id: string) => `/settings/fees/consult-types/${id}/archived`,
     labTests: "/settings/fees/lab-tests",
+    labTest: (id: string) => `/settings/fees/lab-tests/${id}`,
+    labTestArchived: (id: string) => `/settings/fees/lab-tests/${id}/archived`,
     roles: "/settings/roles",
+    role: (id: string) => `/settings/roles/${id}`,
+    modules: "/settings/modules",
+    users: "/settings/users",
+    userRole: (id: string) => `/settings/users/${id}/role`,
+    userAccount: (id: string) => `/settings/users/${id}/account`,
+    userInvite: (id: string) => `/settings/users/${id}/invite`,
+    userPasswordReset: (id: string) => `/settings/users/${id}/password-reset`,
   },
 
-  /** §14 [Planned] */
+  /** §14 [Built] */
   notifications: {
     list: "/notifications",
     unreadCount: "/notifications/unread-count",
@@ -130,19 +143,19 @@ export const endpoints = {
     readAll: "/notifications/read-all",
   },
 
-  /** §15 [Planned] */
+  /** §15 [Built] */
   audit: "/audit",
 
   /* ---------------- Platform (Super Admin), §16 ---------------- */
 
   platform: {
-    /** [Planned] */
+    /** [Built] */
     dashboard: "/platform/dashboard",
     /** [Built] */
     hospitals: "/platform/hospitals",
     hospital: (id: string) => `/platform/hospitals/${id}`,
     hospitalStatus: (id: string) => `/platform/hospitals/${id}/status`,
-    /** [Planned] */
+    /** [Built] */
     hospitalOverview: (id: string) => `/platform/hospitals/${id}/overview`,
     hospitalPatients: (id: string) => `/platform/hospitals/${id}/patients`,
     hospitalStaff: (id: string) => `/platform/hospitals/${id}/staff`,
