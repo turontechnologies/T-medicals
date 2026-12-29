@@ -372,6 +372,57 @@ export interface DrugBody {
   expiry: string;
 }
 
+/* ---------------- Dashboard (§4.1) ---------------- */
+
+export type DashboardTileKey = "registered" | "queue" | "seen" | "dispense" | "lab" | "collected";
+
+export interface DashboardTile {
+  key: DashboardTileKey;
+  label: string;
+  value: number;
+  sub: string;
+  href: string;
+  /** Only on the money tile: `value` is whole naira. */
+  money?: boolean;
+}
+
+export interface DashboardAttention {
+  tone: "violet" | "success" | "warning" | "danger";
+  text: string;
+  link: RecordRef;
+}
+
+export interface DashboardActivity {
+  id: string;
+  at: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  by: ActorRef;
+  patient?: { id: string; name: string };
+}
+
+export interface DashboardDutyPerson {
+  staff: StaffRef;
+  start: string;
+  end: string;
+  label: string;
+}
+
+export interface Dashboard {
+  greetingName: string;
+  hospitalName: string;
+  /** Only the parts the caller's role can see (§4.1). */
+  tiles: DashboardTile[];
+  /** Left out below consultation 1. At most 6 rows. */
+  queue?: ConsultationRow[] | null;
+  attention: DashboardAttention[];
+  recentActivity: DashboardActivity[];
+  onDuty: {
+    count: number;
+    bands: { band: "M" | "A" | "N"; label: string; people: DashboardDutyPerson[] }[];
+  };
+}
 /* ---------------- Laboratory (§8) ---------------- */
 
 /** A result file: `url` is a signed link (15 minutes, no token). Prefix it with the API host. */
