@@ -5,10 +5,9 @@
  * and the consultation form. The form is the same one the demo uses (consultation.tsx);
  * only its data source differs (`apiSource` below).
  *
- * What the backend doesn't do yet, and how this screen handles it:
- * - Lab requests (§6.7 step 3) answer 501, so the Investigations step is hidden and
- *   completing never sends tests. Restore it by giving `labTests` a list once §8 is live.
- * - `resultsReady` in the counts (§6.2) is always empty until the lab module exists.
+ * Notes:
+ * - The form's drug list and lab test list load together when it opens (§7.9, §13.3)
+ *   and are cached for a minute, so reopening it is instant.
  * - The server refuses an allergy clash outright, so the form blocks it instead of
  *   offering "Prescribe anyway".
  *
@@ -28,6 +27,7 @@ import { Screen } from "@/components/tm/screen";
 import { routes } from "@/config/routes";
 import {
   PICKER_DRUGS,
+  PICKER_TESTS,
   useConsultation,
   useConsultationCounts,
   useConsultations,
@@ -43,9 +43,10 @@ import { ago, date, dateTime, money, plural, time } from "@/lib/tm/format";
 import { go } from "@/lib/tm/go";
 import { useSticky } from "@/lib/tm/use-sticky";
 import { consultationsService } from "@/services/consultations.service";
+import { labService } from "@/services/lab.service";
 import { pharmacyService } from "@/services/pharmacy.service";
 import type { ApiConsultation, ConsultationRow, ConsultationView } from "@/types/api-models";
-import type { Vitals } from "@/types/domain";
+import type { LabTestDef, Vitals } from "@/types/domain";
 
 import { PageHeader, Panel, Tabs } from "./common";
 import {
@@ -63,6 +64,7 @@ import { bookDialog } from "./patient-dialogs";
 const CONSULT_KEYS = [
   queryKeys.consultations.all,
   queryKeys.pharmacyTasks.all,
+  queryKeys.labTasks.all,
   queryKeys.patients.all,
   queryKeys.bills.all,
   queryKeys.dashboard.all,
@@ -87,12 +89,12 @@ const pending = { openFor: null as string | null };
 const setDetail = (c: ApiConsultation) =>
   getQueryClient().setQueryData(queryKeys.consultations.detail(c.id), c);
 
-function apiSource(c: ApiConsultation, drugs: WizardDrug[]): WizardSource {
+function apiSource(c: ApiConsultation, drugs: WizardDrug[], tests: LabTestDef[]): WizardSource {
   return {
     patient: c.patient,
     drugs,
     drug: (id) => drugs.find((d) => d.id === id),
-    labTests: null, // §6.7: lab requests answer 501 until the lab module exists
+    labTests: tests,
     clashOverride: false, // §6.7: the server refuses a clash
     saveDraft: (notes, orders, quiet) => {
       void runApi(() => consultationsService.save(c.id, { ...notes, draft: orders }), {
@@ -124,7 +126,13 @@ function apiSource(c: ApiConsultation, drugs: WizardDrug[]): WizardSource {
             const k = Object.keys(f)[0];
             out.fail = {
               error: f[k],
-              step: k.startsWith("prescription") ? "rx" : k === "diagnosis" ? "dx" : undefined,
+              step: k.startsWith("prescription")
+                ? "rx"
+                : k.startsWith("tests")
+                  ? "lab"
+                  : k === "diagnosis"
+                    ? "dx"
+                    : undefined,
             };
           },
           onError: (e) =>
@@ -165,11 +173,27 @@ async function pickerDrugs(): Promise<WizardDrug[] | null> {
   }
 }
 
+/** The lab tests a doctor can order (§13.3: active tests, `size=100`). */
+async function pickerTests(): Promise<LabTestDef[] | null> {
+  try {
+    const page = await getQueryClient().fetchQuery({
+      queryKey: queryKeys.settings.labTests(PICKER_TESTS),
+      queryFn: () => labService.testCatalog(PICKER_TESTS),
+      staleTime: 60_000,
+    });
+    return page.content.filter((x) => !x.archived);
+  } catch (e) {
+    toast(ApiError.from(e).message, { tone: "danger" });
+    return null;
+  }
+}
+
 /** Opens the consultation form (or the amendment form) for this consultation. */
 async function openForm(c: ApiConsultation, amend = false) {
-  const drugs = amend ? [] : await pickerDrugs();
-  if (!drugs) return;
-  await openConsultWizard(c, apiSource(c, drugs), amend);
+  // Both lists load at once, so a slow network pays one round trip, not two.
+  const [drugs, tests] = amend ? [[], []] : await Promise.all([pickerDrugs(), pickerTests()]);
+  if (!drugs || !tests) return;
+  await openConsultWizard(c, apiSource(c, drugs, tests), amend);
 }
 
 /* ------------------------------------------------------------------ */
@@ -612,11 +636,13 @@ function ConsultPage({ id }: { id: string }) {
   else if (c.status === "In progress" && c.can.continue) {
     const dr = c.draft;
     const rxN = dr?.rx?.length || 0;
+    const tN = dr?.tests?.length || 0;
     const sec: [string, unknown, string?][] = [
       ["Vital signs", c.vitals && Object.values(c.vitals).some(Boolean)],
       ["Clinical notes", c.complaint || c.history || c.exam],
       ["Diagnosis and plan", c.diagnosis],
       ["Prescription", rxN, rxN ? plural(rxN, "drug") : "None yet"],
+      ["Investigations", tN, tN ? plural(tN, "test") : "None yet"],
     ];
     body = (
       <Panel>
@@ -649,9 +675,6 @@ function ConsultPage({ id }: { id: string }) {
             </li>
           ))}
         </ul>
-        <p className="text-3" style={{ fontSize: "var(--fs-xs)", marginTop: 12 }}>
-          Laboratory requests aren’t available yet, so the form has no Investigations step.
-        </p>
       </Panel>
     );
   } else if (c.status === "In progress")
@@ -671,18 +694,30 @@ function ConsultPage({ id }: { id: string }) {
     body = (
       <>
         <Details c={c} />
-        {c.pharmacyTaskId ? (
+        {c.pharmacyTaskId || c.labTaskId ? (
           <Panel>
             <h3 className="panel__title">Referrals</h3>
             <div className="ref-list">
-              <Link className="ref" href={routes.pharmacyTask(c.pharmacyTaskId)}>
-                <Icon name="pill" />
-                <span>
-                  <b>Pharmacy · {c.pharmacyTaskId}</b>
-                  <small>Open the prescription to see what was dispensed.</small>
-                </span>
-                <Icon name="arrow-right" className="icon--sm" />
-              </Link>
+              {c.pharmacyTaskId ? (
+                <Link className="ref" href={routes.pharmacyTask(c.pharmacyTaskId)}>
+                  <Icon name="pill" />
+                  <span>
+                    <b>Pharmacy · {c.pharmacyTaskId}</b>
+                    <small>Open the prescription to see what was dispensed.</small>
+                  </span>
+                  <Icon name="arrow-right" className="icon--sm" />
+                </Link>
+              ) : null}
+              {c.labTaskId ? (
+                <Link className="ref" href={routes.labTask(c.labTaskId)}>
+                  <Icon name="flask" />
+                  <span>
+                    <b>Laboratory · {c.labTaskId}</b>
+                    <small>Open the request to see the results.</small>
+                  </span>
+                  <Icon name="arrow-right" className="icon--sm" />
+                </Link>
+              ) : null}
             </div>
           </Panel>
         ) : null}
