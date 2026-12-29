@@ -51,12 +51,28 @@ export function navItems(badges: NavBadges = {}): NavItem[] {
     const sa: NavItem[] = [];
     const show = (a: PlatformArea) => areaAvailable(a) && C.areaLevel(a) >= 1;
     if (show("dashboard"))
-      sa.push({ id: "sa-dashboard", label: "Dashboard", icon: "dashboard", href: routes.admin.dashboard });
+      sa.push({
+        id: "sa-dashboard",
+        label: "Dashboard",
+        icon: "dashboard",
+        href: routes.admin.dashboard,
+      });
     if (show("hospitals"))
-      sa.push({ id: "hospitals", label: "Hospital Management", icon: "hospital", href: routes.admin.hospitals });
-    if (show("finance")) sa.push({ id: "sa-finance", label: "Finance", icon: "wallet", href: routes.admin.finance });
+      sa.push({
+        id: "hospitals",
+        label: "Hospital Management",
+        icon: "hospital",
+        href: routes.admin.hospitals,
+      });
+    if (show("finance"))
+      sa.push({ id: "sa-finance", label: "Finance", icon: "wallet", href: routes.admin.finance });
     if (show("settings"))
-      sa.push({ id: "sa-settings", label: "Settings", icon: "settings", href: routes.admin.settings });
+      sa.push({
+        id: "sa-settings",
+        label: "Settings",
+        icon: "settings",
+        href: routes.admin.settings,
+      });
     return sa;
   }
   const can = (k: ModuleKey) => moduleAvailable(k) && C.can(k);
@@ -64,7 +80,8 @@ export function navItems(badges: NavBadges = {}): NavItem[] {
     { id: "dashboard", label: "Dashboard", icon: "dashboard", href: routes.dashboard },
   ];
   if (isApiMode) {
-    if (can("patients")) items.push({ id: "patients", label: "Patients", icon: "users", href: routes.patients });
+    if (can("patients"))
+      items.push({ id: "patients", label: "Patients", icon: "users", href: routes.patients });
     if (can("consultation"))
       items.push({
         id: "consultation",
@@ -94,10 +111,19 @@ export function navItems(badges: NavBadges = {}): NavItem[] {
               href: routes.finance,
               children: [
                 { id: "finance", label: "Overview", href: routes.finance },
-                { id: "finance-transactions", label: "Transactions", href: routes.financeTransactions },
+                {
+                  id: "finance-transactions",
+                  label: "Transactions",
+                  href: routes.financeTransactions,
+                },
               ],
             }
-          : { id: "finance-transactions", label: "Finance", icon: "wallet", href: routes.financeTransactions },
+          : {
+              id: "finance-transactions",
+              label: "Finance",
+              icon: "wallet",
+              href: routes.financeTransactions,
+            },
       );
     (["laboratory", "staff", "roster", "settings"] as const).forEach((k) => {
       if (!can(k)) return;
