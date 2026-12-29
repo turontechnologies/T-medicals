@@ -8,6 +8,7 @@ import { endpoints } from "@/lib/api/endpoints";
 import type {
   ApiBill,
   ApiConsultation,
+  ApiLabTask,
   ApiPharmacyTask,
   CompleteBody,
   ConsultationCounts,
@@ -51,9 +52,9 @@ export const consultationsService = {
   save: (id: string, body: ConsultationPatch) =>
     api.send<ApiConsultation>("PATCH", endpoints.consultations.detail(id), body),
   complete: (id: string, body: CompleteBody) =>
-    api.send<{ consultation: ApiConsultation; pharmacyTask?: ApiPharmacyTask | null }>(
-      "POST",
-      endpoints.consultations.complete(id),
-      body,
-    ),
+    api.send<{
+      consultation: ApiConsultation;
+      pharmacyTask?: ApiPharmacyTask | null;
+      labTask?: ApiLabTask | null;
+    }>("POST", endpoints.consultations.complete(id), body),
 };

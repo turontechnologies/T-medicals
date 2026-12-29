@@ -21,6 +21,10 @@ import type {
   Hmo,
   Hospital,
   HospitalAdminContact,
+  LabResult,
+  LabTask,
+  LabTestDef,
+  LabTestOrder,
   ModuleKey,
   NextOfKin,
   Patient,
@@ -368,6 +372,72 @@ export interface DrugBody {
   expiry: string;
 }
 
+/* ---------------- Laboratory (§8) ---------------- */
+
+/** A result file: `url` is a signed link (15 minutes, no token). Prefix it with the API host. */
+export interface ApiLabFile {
+  id: string;
+  name: string;
+  size: number;
+  contentType: string;
+  url: string;
+}
+
+export type ApiLabResult = Omit<LabResult, "file"> & { file: ApiLabFile | null };
+
+export interface ApiLabTest extends Omit<LabTestOrder, "result" | "previous"> {
+  result: ApiLabResult | null;
+  previous: (ApiLabResult & { replacedAt: string; replacedBy: ActorRef; reason: string })[];
+}
+
+export interface ApiLabTask extends Omit<LabTask, "tests"> {
+  patient: PatientRef;
+  doctor: StaffRef;
+  readyToStart: boolean;
+  cancelledAt?: string;
+  tests: ApiLabTest[];
+  bill: BillTotals;
+  can: { start: boolean; enterResults: boolean; cancelTests: boolean; complete: boolean };
+}
+
+export interface LabTaskRow {
+  id: string;
+  status: LabTask["status"];
+  createdAt: string;
+  paidAt: string | null;
+  completedAt?: string;
+  consultationId: string;
+  billId?: string;
+  readyToStart: boolean;
+  patient: PatientRef;
+  doctor: StaffRef;
+  tests: string[];
+  billTotal: number;
+  billStatus: BillStatus;
+}
+
+export type LabView = "pending" | "processing" | "completed-today" | "history";
+
+export interface LabCounts {
+  pending: number;
+  readyToStart: number;
+  processing: number;
+  completedToday: number;
+  history: number;
+}
+
+export type ResultFlagValue = "Normal" | "High" | "Low" | "Abnormal" | "Critical";
+
+/** PUT /lab/tasks/{id}/tests/{i}/result. `file`: a new upload, the kept file's id, or null. */
+export interface LabResultBody {
+  value: string;
+  flag: ResultFlagValue;
+  comment?: string;
+  file?: { name: string; dataUrl: string } | { id: string } | null;
+  reason?: string;
+}
+
+export type ApiLabTestDef = LabTestDef;
 /* ---------------- Platform hospitals (§16.2) ---------------- */
 
 export interface ApiHospitalAdmin extends HospitalAdminContact {

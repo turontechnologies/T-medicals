@@ -37,7 +37,10 @@ export const queryKeys = {
     ...domain("drugs"),
     summary: () => ["drugs", "summary"] as const,
   },
-  labTasks: domain("lab-tasks"),
+  labTasks: {
+    ...domain("lab-tasks"),
+    counts: () => ["lab-tasks", "counts"] as const,
+  },
   bills: domain("bills"),
   transactions: {
     ...domain("transactions"),
@@ -56,6 +59,7 @@ export const queryKeys = {
     all: ["settings"] as const,
     hospital: () => ["settings", "hospital"] as const,
     fees: () => ["settings", "fees"] as const,
+    labTests: (params?: Params) => ["settings", "lab-tests", params] as const,
     roles: () => ["settings", "roles"] as const,
   },
   notifications: {

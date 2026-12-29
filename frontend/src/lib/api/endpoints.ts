@@ -114,7 +114,12 @@ export const endpoints = {
   roster: { week: "/roster", shifts: "/roster/shifts", copyWeek: "/roster/copy-week" },
 
   /** §13 [Planned] */
-  settings: { hospital: "/settings/hospital", fees: "/settings/fees", roles: "/settings/roles" },
+  settings: {
+    hospital: "/settings/hospital",
+    fees: "/settings/fees",
+    labTests: "/settings/fees/lab-tests",
+    roles: "/settings/roles",
+  },
 
   /** §14 [Planned] */
   notifications: {
