@@ -1,6 +1,6 @@
 # T-Medical API contract
 
-**Version:** 1.22 (28 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
+**Version:** 1.23 (29 Dec 2026) · **Owner:** Backend · **Audience:** Frontend
 
 This document is the source of truth for every request and response between the T-Medical web app and the API. It covers every screen in the prototype (`T-Medical.html`, v15) and every story in the *T-Medical User Stories Guide*. Field names match `frontend/src/types/domain.ts`. Where a list row or screen needs more than the entity (a patient's name next to a bill, for example), the response carries it so the client never has to fetch rows one by one.
 
@@ -1972,6 +1972,20 @@ The hospital's own log, newest first.
 
 Everything under `/platform/*` requires a Super Admin token (`kind: "super"`).
 
+Every Super Admin area is **Built**:
+
+| Area | Sections |
+|---|---|
+| Dashboard | §16.1 |
+| Hospitals and their detail tabs | §16.2, §16.3 |
+| Patient record | §16.4 |
+| Finance | §16.5 |
+| Settings | §16.6 |
+| Users and roles | §16.7, §16.8 |
+| Activity log | §16.9 |
+
+A Super Admin screen that still shows "Coming soon" with the app on the API needs its area added to `BUILT_AREAS` in `frontend/src/config/data-source.ts`, and its screen wired to these endpoints.
+
 ### 16.1 `GET /platform/dashboard` · dashboard ≥ 1 · Built
 
 Story SA-01. The rules follow `AdminDashboard` in `admin.tsx`. Money is whole naira.
@@ -2169,6 +2183,28 @@ The summary cards of every tab, in one call:
   - Each payment records how its commission was worked out, so the commission settings at the time of the refund play no part. Changing the rate, the cap, or between percentage and flat fee (§16.6) doesn't change what an earlier payment hands back.
   - With commission on online payments only, cash payments carry no commission, so the share comes only from what was taken on the online payments.
 - `lastSignIn` is `null` for someone who has never signed in.
+
+#### Patients tab
+
+`GET /platform/hospitals/{id}` carries only the patient **count** (`stats.patients`). The tab needs two calls of its own:
+
+| Part of the tab | Call |
+|---|---|
+| The four cards (Total patients, Active, Pending payment, Suspended) | `GET /platform/hospitals/{id}/overview`, reading `data.patients`: `{ total, active, pendingPayment, suspended }` |
+| The table | `GET /platform/hospitals/{id}/patients?q=&status=&page=0&size=10` |
+
+For the table:
+
+- `q` matches the name, patient ID or phone. Phone matching ignores spaces, so `08033000002` finds `0803 300 0002`.
+- `status` is `Active`, `Pending payment` or `Suspended`. Leave it out for all statuses. Any other value is a 400.
+- Send `size=10` for the tab's 10 rows a page. Search and filter on the server: the page holds only one page of patients, so filtering in the browser misses the rest.
+- Each row is `{ id, name, photo, sex, age, phone, registeredAt, status }`, sorted by name:
+  - `age` is in whole years and ready to show. There is no `dob`.
+  - `registeredAt` already falls back to when the record was made, so the column needs no `createdAt` fallback.
+  - `photo` is left out when the patient has none. Show initials.
+- Clicking a row opens the patient record, `GET /platform/patients/{id}` (§16.4). That opening is logged.
+
+With the sample data (README "Sample data"), H-001 returns 6 patients: 5 Active and 1 Pending payment (Musa Danjuma).
 
 ### 16.4 Patient record · patients ≥ 1 · Built
 
@@ -2508,6 +2544,7 @@ Every mutation also writes audit rows, so invalidate `audit.all` while an audit 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.23 | 29 Dec 2026 | Docs only, no API change. §16 now lists every Super Admin area and its sections: all are Built, finance (§16.5) and settings (§16.6) included. §16.3 gains a "Patients tab" note: the list comes from `GET /platform/hospitals/{id}/patients` and the cards from `/overview`, not from `GET /platform/hospitals/{id}`, which carries only the count. |
 | 1.22 | 28 Dec 2026 | Built: sign-in limits. `POST /auth/login` and `POST /auth/forgot-password` can now answer 429 with a `Retry-After` header (§1.3, §3.1, §3.7). `/auth/forgot-password` is no longer "always 200". Emails that fail to send are now retried for about 21 hours (§1.10). |
 | 1.21 | 28 Dec 2026 | Built: the requests left in the backend handoff. Completing a visit now emails the patient each new bill (§6.7 step 4), so nothing in §6 is "not built yet". `GET /pharmacy/drugs/summary` gains `stockValue` (§7.10). Hospital `stats` gains `patients`, `consultationsCompleted`, `collectedThisMonth` and `commissionThisMonth`, on the list and on each hospital (§16.2). `Content-Disposition` is exposed to the page through CORS (§1.1). |
 | 1.20 | 27 Dec 2026 | Added: prescription and lab details on the Super Admin patient record (§16.4). The record now has `prescriptions` and `labRequests` lists, and two new read-only endpoints, `GET /platform/patients/{id}/prescriptions/{taskId}` and `GET /platform/patients/{id}/lab-requests/{taskId}`, each logged in the hospital's audit log. |
