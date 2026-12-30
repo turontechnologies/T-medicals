@@ -719,6 +719,7 @@ export interface ApiHospital extends Omit<Hospital, "admins"> {
   stats?: {
     staff: number;
     patients?: number;
+    consultationsCompleted?: number;
     collectedThisMonth?: number;
     commissionThisMonth?: number;
   };

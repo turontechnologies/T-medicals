@@ -62,6 +62,13 @@ import type {
   SuperAdmin,
 } from "@/types/domain";
 
+import {
+  ApiAdminDashboard,
+  ApiAdminFinanceScreen,
+  ApiAdminPatientScreen,
+  ApiAdminSettingsScreen,
+  ApiHospitalScreen,
+} from "./admin-api";
 import { auditColumns, PageHeader, Panel, Tabs } from "./common";
 import { cropPhoto, SplitSection } from "./patient-dialogs";
 import { PatientProfile } from "./patients";
@@ -337,95 +344,6 @@ export function AdminDashboardScreen() {
   useTM();
   return (
     <Screen title="Dashboard">{isApiMode ? <ApiAdminDashboard /> : <AdminDashboard />}</Screen>
-  );
-}
-
-/**
- * API mode dashboard, built from the hospitals list until GET /platform/dashboard (§16.1) ships:
- * hospital counts, the pending-activation callout and the hospitals panel.
- */
-function ApiAdminDashboard() {
-  const all = useHospitals({ size: 100 });
-  const hs = all.data?.content ?? [];
-  const total = all.data?.totalElements ?? 0;
-  const active = hs.filter((h) => h.status === "Active").length;
-  const pend = hs.filter((h) => h.status === "Pending");
-  const suspended = hs.filter((h) => h.status === "Suspended").length;
-  const canOnboard = C.areaLevel("hospitals") >= 2;
-  return (
-    <>
-      <PageHeader title={greeting(C.me()?.name)} lede="Every hospital on T-Medical, at a glance.">
-        {canOnboard ? (
-          <button className="btn btn--primary" type="button" onClick={() => onboardDialog()}>
-            <Icon name="plus" className="icon--sm" />
-            Onboard hospital
-          </button>
-        ) : null}
-      </PageHeader>
-      {all.isError ? <LoadError error={all.error} retry={() => all.refetch()} /> : null}
-      {pend.length ? (
-        <div className="callout callout--warning">
-          <Icon name="clock" className="icon--sm" />{" "}
-          <span>
-            {plural(pend.length, "hospital")} waiting for activation:{" "}
-            {pend.map((h, i) => (
-              <span key={h.id}>
-                {i ? ", " : ""}
-                <Link href={routes.admin.hospital(h.id)}>{h.name}</Link>
-              </span>
-            ))}
-          </span>
-        </div>
-      ) : null}
-      <div className="stat-tiles">
-        <Tile
-          label="Registered hospitals"
-          value={all.isPending ? "…" : total}
-          sub={`${pend.length} pending · ${suspended} suspended`}
-          icon="hospital"
-        />
-        <Tile
-          label="Active hospitals"
-          value={all.isPending ? "…" : active}
-          sub={`${Math.round((active / Math.max(1, total)) * 100)}% of registered`}
-          icon="check-circle"
-          cls="chip-icon--info"
-        />
-        <Tile
-          label="Active staff"
-          value={all.isPending ? "…" : C.sum(hs, (h) => h.stats?.staff ?? 0).toLocaleString()}
-          sub="Across active hospitals"
-          icon="users"
-          cls="chip-icon--violet"
-        />
-      </div>
-      <Panel>
-        <div className="panel__title-row">
-          <h3 className="panel__title">Hospitals</h3>
-          <Link
-            className="link-cta"
-            href={routes.admin.hospitals}
-            style={{ fontSize: "var(--fs-sm)" }}
-          >
-            Manage <Icon name="arrow-right" className="icon--sm" />
-          </Link>
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <DataTable
-            rows={hs}
-            loading={all.isPending}
-            pageSize={6}
-            className="table--clickable table--fit"
-            onRowClick={(h) => go(routes.admin.hospital(h.id))}
-            columns={apiHospCols(true)}
-            empty={{
-              title: "No hospitals yet",
-              text: "Onboard the first hospital to get started.",
-            }}
-          />
-        </div>
-      </Panel>
-    </>
   );
 }
 
@@ -1310,60 +1228,6 @@ export const confirmSuspend = (name: string) =>
     tone: "danger",
   });
 
-/**
- * API mode hospital page (contract §16.2): details and admins (with their account status),
- * Edit details, Activate / Suspend / Reactivate. The patients, staff, transactions and
- * activity tabs come with §16.3 and show "coming soon" until then.
- */
-function ApiHospitalScreen({ id }: { id: string }) {
-  const q = useHospital(id);
-  const [tab, setTab] = useSticky<HTab>(`sa.htab.${id}`, "details");
-  const [busy, setBusy] = useState(false);
-  const h = q.data;
-
-  async function status(to: HospitalStatus) {
-    if (!h || (to === "Suspended" && !(await confirmSuspend(h.name)))) return;
-    setBusy(true);
-    await runApi(() => platformService.setStatus(h.id, to), {
-      invalidate: [queryKeys.platform.all],
-      success: (x) => statusToast(x.name, to, h.status === "Pending"),
-    });
-    setBusy(false);
-  }
-
-  return (
-    <Screen title={h?.name || "Hospital"}>
-      {q.isPending ? (
-        <PageSkeleton tiles={2} />
-      ) : q.isError ? (
-        ApiError.from(q.error).isNotFound ? (
-          <HospitalNotFound />
-        ) : (
-          <LoadError error={q.error} retry={() => q.refetch()} />
-        )
-      ) : h ? (
-        <>
-          <HospitalHead
-            h={h}
-            busy={busy}
-            canManage={C.areaLevel("hospitals") >= 2}
-            onStatus={status}
-            adminCount={h.admins.length || 1}
-          />
-          <Tabs tabs={HTABS} value={tab} onChange={setTab} />
-          <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
-            {tab === "details" ? (
-              <TabDetails h={h as unknown as Hospital} apiAdmins={h.admins} apiStats={h.stats} />
-            ) : (
-              <ComingSoon title={HTABS.find(([k]) => k === tab)![1]} />
-            )}
-          </div>
-        </>
-      ) : null}
-    </Screen>
-  );
-}
-
 function HospitalPage({ id }: { id: string }) {
   const h = S().hospitals.find((x) => x.id === id);
   const [tab, setTab] = useSticky<HTab>(`sa.htab.${id}`, "details");
@@ -1539,13 +1403,13 @@ export function TabDetails({
         </div>
       ) : (
         <div className="kpis kpis--4">
+          <Kpi label="Patients" value={(apiStats?.patients ?? 0).toLocaleString()} />
           <Kpi label="Active staff" value={apiStats?.staff ?? 0} />
-          {apiStats?.patients !== undefined ? (
-            <Kpi label="Patients" value={apiStats.patients.toLocaleString()} />
-          ) : null}
-          {apiStats?.collectedThisMonth !== undefined ? (
-            <Kpi label="Collected this month" value={money(apiStats.collectedThisMonth)} />
-          ) : null}
+          <Kpi
+            label="Consultations completed"
+            value={(apiStats?.consultationsCompleted ?? 0).toLocaleString()}
+          />
+          <Kpi label="Collected this month" value={money(apiStats?.collectedThisMonth ?? 0)} />
         </div>
       )}
       <section className="detail-card">
@@ -1638,6 +1502,12 @@ export function TabDetails({
                 label: "Account",
                 className: "nowrap",
                 render: (a) => {
+                  if (api)
+                    return a.accountStatus ? (
+                      <Badge status={a.accountStatus} />
+                    ) : (
+                      <Badge status="Not created" tone="" />
+                    );
                   const s = S().staff.find((x) => x.hospitalId === h.id && x.email === a.email);
                   return s ? (
                     <Badge status={s.account.status} />
@@ -2001,46 +1871,16 @@ function TabLogs({ h }: { h: Hospital }) {
 /* Patient record (read-only, every view logged)                       */
 /* ------------------------------------------------------------------ */
 
-/** Platform areas the backend hasn't built yet render "coming soon" in API mode (§16.4–16.9). */
-function PlannedArea({
-  area,
-  title,
-  children,
-}: {
-  area: PlatformArea;
-  title: string;
-  children: ReactNode;
-}) {
-  if (areaAvailable(area)) return children;
-  return (
-    <Screen title={title}>
-      <ComingSoon title={title} />
-    </Screen>
-  );
-}
-
 export function AdminPatientScreen({ id }: { id: string }) {
-  return (
-    <PlannedArea area="patients" title="Patient record">
-      <DemoAdminPatientScreen id={id} />
-    </PlannedArea>
-  );
+  return isApiMode ? <ApiAdminPatientScreen id={id} /> : <DemoAdminPatientScreen id={id} />;
 }
 
 export function AdminFinanceScreen() {
-  return (
-    <PlannedArea area="finance" title="Finance">
-      <DemoAdminFinanceScreen />
-    </PlannedArea>
-  );
+  return isApiMode ? <ApiAdminFinanceScreen /> : <DemoAdminFinanceScreen />;
 }
 
 export function AdminSettingsScreen() {
-  return (
-    <PlannedArea area="settings" title="Settings">
-      <DemoAdminSettingsScreen />
-    </PlannedArea>
-  );
+  return isApiMode ? <ApiAdminSettingsScreen /> : <DemoAdminSettingsScreen />;
 }
 
 function DemoAdminPatientScreen({ id }: { id: string }) {

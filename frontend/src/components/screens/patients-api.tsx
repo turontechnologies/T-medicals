@@ -428,7 +428,8 @@ function Profile({ p, can }: { p: ApiPatient; can: PatientCan }) {
   );
 }
 
-function Overview({ p }: { p: ApiPatient }) {
+/** Patient and next-of-kin details. The Super Admin record shows the hospital instead of who registered them. */
+export function Overview({ p, hospital }: { p: ApiPatient; hospital?: string }) {
   return (
     <>
       <section className="detail-card">
@@ -461,7 +462,11 @@ function Overview({ p }: { p: ApiPatient }) {
             </DField>
             <DField k="HMO">{p.hmo ? p.hmo.provider : "Self-pay"}</DField>
             <DField k="HMO number">{p.hmo ? p.hmo.number : ""}</DField>
-            <DField k="Registered by">{p.createdBy?.name}</DField>
+            {hospital ? (
+              <DField k="Hospital">{hospital}</DField>
+            ) : (
+              <DField k="Registered by">{p.createdBy?.name}</DField>
+            )}
           </dl>
         </div>
       </section>
