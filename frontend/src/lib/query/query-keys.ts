@@ -76,8 +76,20 @@ export const queryKeys = {
   audit: domain("audit"),
   platform: {
     all: ["platform"] as const,
-    dashboard: () => ["platform", "dashboard"] as const,
+    dashboard: (period?: string) => ["platform", "dashboard", period] as const,
     hospitals: (params?: Params) => ["platform", "hospitals", params] as const,
     hospital: (id: string) => ["platform", "hospital", id] as const,
+    overview: (id: string) => ["platform", "hospital", id, "overview"] as const,
+    tab: (id: string, tab: string, params?: Params) =>
+      ["platform", "hospital", id, tab, params] as const,
+    patient: (id: string) => ["platform", "patient", id] as const,
+    patientItem: (id: string, kind: string, itemId: string) =>
+      ["platform", "patient", id, kind, itemId] as const,
+    finance: () => ["platform", "finance"] as const,
+    series: (g: string) => ["platform", "finance", "series", g] as const,
+    settings: () => ["platform", "settings"] as const,
+    users: (params?: Params) => ["platform", "users", params] as const,
+    roles: () => ["platform", "roles"] as const,
+    audit: (params?: Params) => ["platform", "audit", params] as const,
   },
 } as const;

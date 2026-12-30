@@ -102,7 +102,7 @@ const commissionLong = () => {
     : `T-Medical earns ${cm.rate}% of ${on} hospitals receive${cm.cap ? `, capped at ${money(cm.cap)} per payment` : ""}.`;
 };
 
-type RevPeriod = "month" | "year" | "all";
+export type RevPeriod = "month" | "year" | "all";
 const PERIODS: Record<RevPeriod, [string, () => string]> = {
   month: ["This month", monthStart],
   year: ["This year", yearStart],
@@ -118,7 +118,15 @@ export function HospLogo({ h, className = "" }: { h: Hospital; className?: strin
   );
 }
 
-function Kpi({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: ReactNode }) {
+export function Kpi({
+  label,
+  value,
+  sub,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+}) {
   return (
     <div className="kpi">
       <div className="kpi__label">{label}</div>
@@ -128,7 +136,7 @@ function Kpi({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: 
   );
 }
 
-function Segmented<K extends string>({
+export function Segmented<K extends string>({
   name,
   value,
   onChange,
@@ -158,7 +166,7 @@ function Segmented<K extends string>({
   );
 }
 
-function Search({
+export function Search({
   value,
   onChange,
   placeholder,
@@ -187,28 +195,25 @@ function Search({
   );
 }
 
-/**
- * API mode: only the figures the backend serves today (`stats.staff`). Patients, collections and
- * commission per hospital arrive with §16.3 and are added here then.
- */
-function apiHospCols(compact: boolean): Column<ApiHospital>[] {
-  const logoCell: Column<ApiHospital> = {
-    key: "n",
-    label: "Hospital",
-    render: (h) => (
-      <div className="member-cell">
-        <HospLogo h={h as unknown as Hospital} className="hosp-logo--sm" />
-        <div className="member-cell__text">
-          <b>{h.name}</b>
-          <div className="member-cell__meta">
-            {h.city}, {h.state}
+/** The design's hospital columns, from the server's `stats` (contract §16.2). */
+export function apiHospCols(compact: boolean): Column<ApiHospital>[] {
+  const st = (h: ApiHospital) => h.stats ?? { staff: 0 };
+  return [
+    {
+      key: "n",
+      label: "Hospital",
+      render: (h) => (
+        <div className="member-cell">
+          <HospLogo h={h as unknown as Hospital} className="hosp-logo--sm" />
+          <div className="member-cell__text">
+            <b>{h.name}</b>
+            <div className="member-cell__meta">
+              {h.city}, {h.state}
+            </div>
           </div>
         </div>
-      </div>
-    ),
-  };
-  return [
-    logoCell,
+      ),
+    },
     ...(compact
       ? []
       : [
@@ -221,10 +226,32 @@ function apiHospCols(compact: boolean): Column<ApiHospital>[] {
           },
         ]),
     {
-      key: "s",
-      label: "Active staff",
+      key: "p",
+      label: "Patients",
       className: "num nowrap",
-      render: (h) => h.stats?.staff ?? 0,
+      render: (h) => (st(h).patients ?? 0).toLocaleString(),
+    },
+    ...(compact
+      ? []
+      : [
+          {
+            key: "s",
+            label: "Staff",
+            className: "num nowrap",
+            render: (h: ApiHospital) => st(h).staff,
+          },
+          {
+            key: "r",
+            label: "Collected this month",
+            className: "num nowrap",
+            render: (h: ApiHospital) => money(st(h).collectedThisMonth ?? 0),
+          },
+        ]),
+    {
+      key: "e",
+      label: compact ? "Revenue" : "Our revenue this month",
+      className: "num nowrap",
+      render: (h) => money(st(h).commissionThisMonth ?? 0),
     },
     ...(compact
       ? []
@@ -300,7 +327,7 @@ function hospCols(compact: boolean): Column<Hospital>[] {
   ];
 }
 
-const hospTab = (id: string, tab: HTab) => setSticky(`sa.htab.${id}`, tab);
+export const hospTab = (id: string, tab: HTab) => setSticky(`sa.htab.${id}`, tab);
 
 /* ------------------------------------------------------------------ */
 /* Dashboard                                                           */
@@ -419,7 +446,7 @@ export function LoadError({ error, retry }: { error: unknown; retry: () => void 
   );
 }
 
-function Tile({
+export function Tile({
   label,
   value,
   sub,
@@ -680,13 +707,13 @@ const TYPES = [
   "Teaching hospital",
   "Maternity",
 ];
-const CURRENCIES = [
+export const CURRENCIES = [
   { value: "NGN", label: "NGN · Nigerian naira (₦)" },
   { value: "GHS", label: "GHS · Ghanaian cedi (GH₵)" },
   { value: "KES", label: "KES · Kenyan shilling (KSh)" },
   { value: "USD", label: "USD · US dollar ($)" },
 ];
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type HKey =
   | "name"
@@ -881,7 +908,7 @@ function HospitalFields({
 
 /* ---------- Onboarding wizard: 1 hospital details, 2 admins ---------- */
 
-function onboardDialog() {
+export function onboardDialog() {
   return openDialog((done) => <OnboardDialog done={() => done(undefined)} />);
 }
 
@@ -1153,7 +1180,7 @@ function OnboardDialog({ done }: { done: () => void }) {
   );
 }
 
-function editHospitalDialog(h: Hospital | ApiHospital) {
+export function editHospitalDialog(h: Hospital | ApiHospital) {
   return openDialog((done) => (
     <EditHospitalDialog h={h as Hospital} done={() => done(undefined)} />
   ));
@@ -1236,8 +1263,8 @@ function EditHospitalDialog({ h, done }: { h: Hospital; done: () => void }) {
 
 /* ---------- Hospital page ---------- */
 
-type HTab = "details" | "patients" | "staff" | "transactions" | "logs";
-const HTABS: [HTab, string][] = [
+export type HTab = "details" | "patients" | "staff" | "transactions" | "logs";
+export const HTABS: [HTab, string][] = [
   ["details", "Hospital details"],
   ["patients", "Patients"],
   ["staff", "Staff"],
@@ -1255,7 +1282,7 @@ export function HospitalScreen({ id }: { id: string }) {
   );
 }
 
-function HospitalNotFound() {
+export function HospitalNotFound() {
   return (
     <div className="card">
       <EmptyState
@@ -1270,12 +1297,12 @@ function HospitalNotFound() {
   );
 }
 
-const statusToast = (name: string, to: HospitalStatus, wasPending: boolean) =>
+export const statusToast = (name: string, to: HospitalStatus, wasPending: boolean) =>
   to === "Active" && wasPending
     ? `${name} is active. Admin invitations have been sent.`
     : `${name} is now ${to.toLowerCase()}.`;
 
-const confirmSuspend = (name: string) =>
+export const confirmSuspend = (name: string) =>
   confirm({
     title: `Suspend ${name}?`,
     text: "Its staff won’t be able to sign in until it’s reactivated. No data is deleted.",
@@ -1364,7 +1391,7 @@ function HospitalPage({ id }: { id: string }) {
 }
 
 /** Back link, profile head with the status actions, and the Pending / Suspended callouts. */
-function HospitalHead({
+export function HospitalHead({
   h,
   canManage,
   busy = false,
@@ -1471,7 +1498,7 @@ function HospitalHead({
   );
 }
 
-function Fact({ k, children }: { k: string; children?: ReactNode }) {
+export function Fact({ k, children }: { k: string; children?: ReactNode }) {
   return (
     <div>
       <dt>{k}</dt>
@@ -1484,7 +1511,7 @@ function Fact({ k, children }: { k: string; children?: ReactNode }) {
  * In API mode `apiAdmins` carries each admin's `accountStatus` and `apiStats` the server's
  * figures (staff today; patients and collections when §16.3 adds them).
  */
-function TabDetails({
+export function TabDetails({
   h,
   apiAdmins,
   apiStats,

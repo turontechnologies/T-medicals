@@ -162,12 +162,25 @@ export const endpoints = {
     hospitalTransactions: (id: string) => `/platform/hospitals/${id}/transactions`,
     hospitalAudit: (id: string) => `/platform/hospitals/${id}/audit`,
     patient: (id: string) => `/platform/patients/${id}`,
+    patientConsultation: (id: string, cid: string) =>
+      `/platform/patients/${id}/consultations/${cid}`,
+    patientBill: (id: string, billId: string) => `/platform/patients/${id}/bills/${billId}`,
+    patientPrescription: (id: string, taskId: string) =>
+      `/platform/patients/${id}/prescriptions/${taskId}`,
+    patientLabRequest: (id: string, taskId: string) =>
+      `/platform/patients/${id}/lab-requests/${taskId}`,
     finance: "/platform/finance",
     financeSeries: "/platform/finance/series",
+    financeExport: "/platform/finance/export",
     settings: "/platform/settings",
     commission: "/platform/settings/commission",
     users: "/platform/users",
+    user: (id: string) => `/platform/users/${id}`,
+    userStatus: (id: string) => `/platform/users/${id}/status`,
+    userInvite: (id: string) => `/platform/users/${id}/invite`,
+    userPasswordReset: (id: string) => `/platform/users/${id}/password-reset`,
     roles: "/platform/roles",
+    role: (id: string) => `/platform/roles/${id}`,
     audit: "/platform/audit",
   },
 } as const;

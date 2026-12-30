@@ -20,6 +20,7 @@ import type {
   Hmo,
   Hospital,
   HospitalAdminContact,
+  HospitalStatus,
   LabResult,
   LabTask,
   LabTestDef,
@@ -29,6 +30,7 @@ import type {
   Patient,
   PaymentMethod,
   PharmacyTask,
+  Platform,
   PlatformArea,
   PrescriptionInput,
   PrescriptionItem,
@@ -737,4 +739,148 @@ export interface HospitalBody {
   currency?: string;
   logo?: string;
   admins?: HospitalAdminContact[];
+}
+
+/* ---------------- Platform: Super Admin (§16) ---------------- */
+
+/** §16.1 */
+export interface PlatformDashboard {
+  hospitals: {
+    registered: number;
+    active: number;
+    pending: number;
+    suspended: number;
+    activePercent: number;
+  };
+  pendingActivation: { id: string; name: string }[];
+  patients: { total: number; registeredToday: number };
+  revenueThisMonth: number;
+  commissionText: string;
+  revenuePeriod: "month" | "year" | "all";
+  revenueByHospital: { hospitalId: string; name: string; code: string; value: number }[];
+  topHospitals: ApiHospital[];
+}
+
+/** §16.3 */
+export interface HospitalOverview {
+  details: {
+    patients: number;
+    activeStaff: number;
+    consultationsCompleted: number;
+    collectedThisMonth: number;
+  };
+  patients: { total: number; active: number; pendingPayment: number; suspended: number };
+  staff: { total: number; activeAccounts: number; doctors: number; invitedOrDisabled: number };
+  transactions: {
+    collectedThisMonth: number;
+    collectedAllTime: number;
+    commissionThisMonth: number;
+    refundsThisMonth: number;
+    commissionText: string;
+  };
+  activity: {
+    eventsThisMonth: number;
+    lastActivityAt: string | null;
+    peopleActiveThisMonth: number;
+    recordViewsByTMedical: number;
+  };
+}
+
+export interface PlatformPatientRow {
+  id: string;
+  name: string;
+  photo?: string;
+  sex: string;
+  age: number;
+  phone: string;
+  registeredAt: string;
+  status: "Active" | "Pending payment" | "Suspended";
+}
+
+export interface PlatformStaffRow {
+  id: string;
+  name: string;
+  email: string;
+  photo?: string;
+  title: string;
+  role: { id: string; name: string };
+  departments: string[];
+  account: { status: AccountStatus; lastSignIn: string | null };
+}
+
+export type PlatformAuditEntry = ApiAuditEntry & { hospitalName?: string; patientName?: string };
+
+/** §16.4: the read-only record. Every `can` flag on the popups is false. */
+export interface PlatformPatientRecord {
+  patient: ApiPatient;
+  hospital: { id: string; name: string; code: string };
+  history: ApiHistoryEvent[];
+  consultations: ConsultationRow[];
+  prescriptions: PharmacyTaskRow[];
+  labRequests: LabTaskRow[];
+  bills: BillRow[];
+}
+
+/** §16.5 */
+export interface PlatformFinance {
+  commissionLong: string;
+  kpis: { month: number; year: number; allTime: number; hospitalCollectionsThisMonth: number };
+  byHospital: {
+    hospital: { id: string; name: string; code: string; logo?: string; status: HospitalStatus };
+    collectedThisMonth: number;
+    month: number;
+    year: number;
+    allTime: number;
+  }[];
+  topThisYear: { hospitalId: string; code: string; name: string; value: number }[];
+}
+
+export type FinanceGranularity = "daily" | "weekly" | "monthly";
+
+export interface PlatformSeries {
+  granularity: FinanceGranularity;
+  points: { label: string; tip: string; from: string; to: string; value: number }[];
+}
+
+/** §16.6 */
+export type PlatformSettings = Required<Platform>;
+export type PlatformSettingsPatch = Partial<Omit<Platform, "commission">>;
+
+/** §16.7 */
+export interface ApiSuperAdmin {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: { id: string; name: string; locked: boolean };
+  status: AccountStatus;
+  lastSignIn?: string;
+  createdAt: string;
+}
+
+export interface PlatformUserBody {
+  name?: string;
+  email?: string;
+  phone?: string;
+  roleId?: string;
+}
+
+/** §16.8 */
+export interface ApiPlatformRole {
+  id: string;
+  name: string;
+  description: string;
+  locked: boolean;
+  perms: Record<PlatformArea, number>;
+  userCount?: number;
+}
+
+export interface PlatformAuditFilters {
+  q?: string;
+  where?: string;
+  kind?: "super" | "views" | "";
+  from?: string;
+  to?: string;
+  page?: number;
+  size?: number;
 }
