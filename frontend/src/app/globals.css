@@ -356,4 +356,28 @@ button:disabled,
 .tm-cal__dd {
   min-width: 0;
   height: 32px;
+  padding-left: 10px;
+  padding-right: 26px;
+  background-position: right 8px center;
+  /* The arrow bar lies over the caption; keep the month/year above it. */
+  position: relative;
+  z-index: 2;
+}
+.tm-cal__dd[aria-label*="onth"] {
+  width: 74px;
+}
+.tm-cal__dd[aria-label*="ear"] {
+  width: 84px;
+}
+/* Wider cells so both dropdowns fit between the ‹ › arrows. */
+.tm-cal [data-slot="calendar"] {
+  --cell-size: 36px;
+}
+/* The full-width arrow bar must not swallow clicks meant for the dropdowns. */
+.tm-cal .rdp-nav {
+  pointer-events: none;
+  z-index: 3;
+}
+.tm-cal .rdp-nav button {
+  pointer-events: auto;
 }
