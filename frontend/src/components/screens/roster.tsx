@@ -72,7 +72,7 @@ function Roster() {
   const today = C.day();
   const hol = holidaysOn(keys, hs);
   const holList = keys.flatMap((k) => (hol.get(k) ?? []).map((h) => ({ k, h })));
-  const cover = (k: string, h: Holiday) =>
+  const fillCover = (k: string, h: Holiday) =>
     coverDialog({
       date: k,
       holiday: h.name,
@@ -172,7 +172,7 @@ function Roster() {
           </div>
         </div>
       ) : null}
-      {holList.length ? <HolidayCallout list={holList} onCover={edit ? cover : undefined} /> : null}
+      {holList.length ? <HolidayCallout list={holList} onCover={edit ? fillCover : undefined} /> : null}
       {weekEmpty ? (
         <div className="callout">
           <Icon name="calendar" className="icon--sm" />{" "}
