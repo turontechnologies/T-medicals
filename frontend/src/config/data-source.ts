@@ -24,6 +24,8 @@ const BUILT_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>([
   "laboratory",
   "finance",
   "staff",
+  "roster",
+  "settings",
 ]);
 
 /** Platform (Super Admin) areas live on the API. */
