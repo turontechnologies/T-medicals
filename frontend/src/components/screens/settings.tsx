@@ -23,6 +23,7 @@ import { Badge, Icon } from "@/components/tm/icon";
 import { confirm, Modal, ModalHead, openDialog, toast } from "@/components/tm/overlay";
 import { roleDialog } from "@/components/tm/perm-checklist";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
@@ -33,12 +34,18 @@ import type { ConsultType, Fees, Hospital, LabTestDef, Staff } from "@/types/dom
 
 import { PageHeader, Panel, Tabs } from "./common";
 import { cropPhoto, SplitSection } from "./patient-dialogs";
+import { ApiSettingsScreen } from "./settings-api";
 import { hospRoles, StaffCell, StaffPhoto } from "./staff";
 
 type SetTab = "details" | "fees" | "users" | "roles";
 
 export function SettingsScreen() {
   useTM();
+  if (isApiMode) return <ApiSettingsScreen />;
+  return <DemoSettings />;
+}
+
+function DemoSettings() {
   const [tab, setTab] = useSticky<SetTab>("set.tab", "details");
   return (
     <Screen title="Settings" perm={["settings", 1]}>
