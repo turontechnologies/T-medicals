@@ -32,7 +32,8 @@ contract wins.
 | Pharmacy inventory: list, summary, add, edit, receive stock (§7.9–7.12)                              | Yes                                                                     |
 | Laboratory: list, counts, start, results with files, corrections, cancel a test, complete (§8)       | Yes                                                                     |
 | Sidebar badges (Consultation queue, Pharmacy ready, Lab ready + processing)                          | Yes, from the counts endpoints, refreshed once a minute                 |
-| Finance overview, staff, roster, settings, notifications, audit, platform tabs                       | Built on the backend (v1.22); being wired one module at a time          |
+| Staff records: list, filters, add (with email check), edit, suspend, work, shifts, activity (§11)    | Yes                                                                     |
+| Finance overview, roster, settings, notifications, audit, platform tabs                              | Built on the backend (v1.22); being wired one module at a time          |
 
 Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-payment.tsx`,
 `hooks/queries/use-*.ts` and `services/*.service.ts`.
@@ -46,6 +47,13 @@ Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-pay
 2. **The doctor's pickers are capped at 100** (`GET /pharmacy/drugs?size=100&inStock=true` and
    `GET /settings/fees/lab-tests?size=100`, as §7.9 and §13.3 say). A hospital with more than 100 drugs in
    stock or 100 lab tests needs a search-as-you-type picker, or a higher cap.
+3. **Staff sex: the design and the API disagree.** The design's add-staff dialog makes Sex optional ("Prefer
+   not to say"), but `POST /staff` requires `Female` or `Male` (`StaffInput.sex`, "Choose sex."). The
+   frontend follows the API and marks Sex required. If "Prefer not to say" should stay, accept an empty or
+   absent `sex` on create.
+4. **Your own staff profile.** In the design anyone opens their own profile from the top-bar menu, but
+   `GET /staff/{id}` needs staff ≥ 1 even for your own record (§11.2). The menu item is hidden for people
+   without staff access until `GET /staff/{me}` (and its shifts) is allowed for the signed-in person.
 
 Done by the backend in v1.21: `Content-Disposition` exposed through CORS, `stockValue` on the drug summary,
 lab requests from a consultation, and seeded doctor and staff accounts (`DEV_SEED=true`, see the backend

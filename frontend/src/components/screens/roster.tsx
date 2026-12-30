@@ -20,21 +20,25 @@ import { TimePicker } from "@/components/tm/fields";
 import { Icon } from "@/components/tm/icon";
 import { confirm, Modal, openDialog, toast } from "@/components/tm/overlay";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { plural } from "@/lib/tm/format";
+import { holidaysOn } from "@/lib/tm/holidays";
 import { useSticky } from "@/lib/tm/use-sticky";
 import { act, useTM } from "@/lib/tm/use-tm";
 import type { ShiftBand } from "@/types/domain";
 
 import { PageHeader } from "./common";
+import { ApiRosterScreen, HolidayCallout } from "./roster-api";
 import { addDays, DEPTS, mondayOf, StaffPhoto } from "./staff";
 
 const BANDS: ShiftBand[] = ["M", "A", "N"];
 
 export function RosterScreen() {
   useTM();
+  if (isApiMode) return <ApiRosterScreen />;
   return (
     <Screen title="Roster" perm={["roster", 1]}>
       <Roster />
@@ -59,6 +63,8 @@ function Roster() {
   const cover = (k: string, b: ShiftBand) => staff.filter((s) => sAt(k, s.id)?.band === b).length;
   const weekEmpty = keys.every((k) => !Object.keys(r[k] || {}).length);
   const today = C.day();
+  const hol = holidaysOn(keys);
+  const holList = keys.flatMap((k) => (hol.get(k) ?? []).map((h) => ({ k, h })));
 
   async function copyLast() {
     if (
@@ -127,6 +133,7 @@ function Roster() {
           </div>
         </div>
       ) : null}
+      {holList.length ? <HolidayCallout list={holList} /> : null}
       {weekEmpty ? (
         <div className="callout">
           <Icon name="calendar" className="icon--sm" />{" "}
@@ -154,12 +161,20 @@ function Roster() {
             <thead>
               <tr>
                 <th className="roster__name">Staff</th>
-                {days.map((d, i) => (
-                  <th key={i} className={keys[i] === today ? "is-today" : undefined}>
-                    <span>{d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
-                    <b>{d.getDate()}</b>
-                  </th>
-                ))}
+                {days.map((d, i) => {
+                  const h = hol.get(keys[i]);
+                  return (
+                    <th
+                      key={i}
+                      className={cx(keys[i] === today && "is-today", h && "is-holiday")}
+                      title={h ? h.map((x) => x.name).join(", ") : undefined}
+                    >
+                      <span>{d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
+                      <b>{d.getDate()}</b>
+                      {h ? <small className="holiday-tag">{h[0].name}</small> : null}
+                    </th>
+                  );
+                })}
                 <th className="num">Hours</th>
               </tr>
             </thead>
@@ -198,7 +213,10 @@ function Roster() {
                           bad && "is-clash",
                         );
                         return (
-                          <td key={k} className={k === today ? "is-today" : undefined}>
+                          <td
+                            key={k}
+                            className={cx(k === today && "is-today", hol.has(k) && "is-holiday")}
+                          >
                             {edit ? (
                               <button
                                 type="button"
