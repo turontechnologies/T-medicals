@@ -7,7 +7,6 @@
 import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import type {
-  AccountStatus,
   ApiConsultType,
   ApiLabTestDef,
   ApiModuleDef,
@@ -20,6 +19,7 @@ import type {
   RoleBody,
   SettingsUser,
 } from "@/types/api-models";
+import type { AccountStatus } from "@/types/domain";
 
 import { clean } from "./platform.service";
 

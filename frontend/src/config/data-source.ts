@@ -23,6 +23,7 @@ const BUILT_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>([
   "pharmacy",
   "laboratory",
   "finance",
+  "staff",
 ]);
 
 /** Platform (Super Admin) areas live on the API. */
@@ -32,7 +33,7 @@ const BUILT_AREAS: ReadonlySet<PlatformArea> = new Set<PlatformArea>(["dashboard
 export const BUILT_SCREENS = {
   financeOverview: false,
   notifications: false,
-  staffProfile: false,
+  staffProfile: true,
 } as const;
 
 /** true when the module can be used with the current data source. */

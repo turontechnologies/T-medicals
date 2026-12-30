@@ -35,7 +35,13 @@ import { date, dateTime, money, plural } from "@/lib/tm/format";
 import { go } from "@/lib/tm/go";
 import { useSticky } from "@/lib/tm/use-sticky";
 import { patientsService } from "@/services/patients.service";
-import type { ApiPatient, BillRow, PatientCan, PatientRow } from "@/types/api-models";
+import type {
+  ApiAuditEntry,
+  ApiPatient,
+  BillRow,
+  PatientCan,
+  PatientRow,
+} from "@/types/api-models";
 
 import { auditColumns, BackLink, DField, PageHeader, Panel, Tabs } from "./common";
 import { bookDialog, registerDialog } from "./patient-dialogs";
@@ -554,7 +560,7 @@ function Activity({ id }: { id: string }) {
           loading={q.isPending}
           server={paging.server(q.data?.totalElements ?? 0)}
           className="table--compact"
-          columns={auditColumns()}
+          columns={auditColumns<ApiAuditEntry>()}
         />
       </div>
     </Panel>

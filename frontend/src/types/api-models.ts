@@ -8,7 +8,6 @@
 import type {
   AccountStatus,
   ActorRef,
-  AuditEntry,
   Bill,
   BillLine,
   BillService,
@@ -703,7 +702,3 @@ export interface HospitalBody {
   logo?: string;
   admins?: HospitalAdminContact[];
 }
-
-/* ---------------- Audit ---------------- */
-
-export type ApiAuditEntry = AuditEntry;

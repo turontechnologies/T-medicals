@@ -381,7 +381,9 @@ function ProfileMenu() {
   const m = C.me()!;
   const router = useRouter();
   const signOut = useSignOut();
-  const canOpenProfile = m.kind === "staff" && screenAvailable("staffProfile");
+  // On the API, GET /staff/{id} needs staff ≥ 1, even for your own record (§11.2).
+  const canOpenProfile =
+    m.kind === "staff" && screenAvailable("staffProfile") && (!isApiMode || C.can("staff"));
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);

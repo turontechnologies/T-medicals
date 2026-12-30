@@ -20,6 +20,7 @@ import { DatePicker, Select } from "@/components/tm/fields";
 import { Avatar, Badge, EmptyState, Icon, PatientCell } from "@/components/tm/icon";
 import { confirm, Modal, openDialog } from "@/components/tm/overlay";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
@@ -31,6 +32,7 @@ import type { Department, Staff } from "@/types/domain";
 
 import { PageHeader, Panel, Tabs } from "./common";
 import { cropPhoto, SplitSection } from "./patient-dialogs";
+import { ApiStaffMemberScreen, ApiStaffScreen } from "./staff-api";
 
 export const DEPTS: Department[] = [
   "Counter / Reception",
@@ -72,6 +74,7 @@ export const todayShift = (s: Staff) =>
 
 export function StaffScreen() {
   useTM();
+  if (isApiMode) return <ApiStaffScreen />;
   return (
     <Screen title="Staff Records" perm={["staff", 1]}>
       <StaffList />
@@ -569,6 +572,11 @@ function StaffDialog({ s, done }: { s?: Staff; done: () => void }) {
 
 export function StaffMemberScreen({ id }: { id: string }) {
   useTM();
+  if (isApiMode) return <ApiStaffMemberScreen id={id} />;
+  return <DemoStaffMember id={id} />;
+}
+
+function DemoStaffMember({ id }: { id: string }) {
   const s = C.staffMember(id);
   return (
     <Screen title={s?.name || "Staff"}>

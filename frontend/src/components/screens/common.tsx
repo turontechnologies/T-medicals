@@ -109,7 +109,13 @@ export function DField({
 
 const show = (v: unknown) => (v != null && typeof v === "object" ? JSON.stringify(v) : String(v));
 
-export function auditColumns(): Column<AuditEntry>[] {
+/** What the audit columns read: the demo's AuditEntry and the API's (§15) both fit. */
+type AuditLike = Pick<AuditEntry, "at" | "action" | "entityId"> & {
+  by: { name: string; role: string };
+  changes: { field: string; from: unknown; to: unknown }[];
+};
+
+export function auditColumns<T extends AuditLike = AuditEntry>(): Column<T>[] {
   return [
     { key: "at", label: "When", className: "nowrap", render: (a) => dateTime(a.at) },
     {
