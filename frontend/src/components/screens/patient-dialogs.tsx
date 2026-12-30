@@ -22,6 +22,7 @@ import { SearchSelect } from "@/components/tm/search-select";
 import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import { useDoctors, usePatients } from "@/hooks/queries/use-patients";
+import { useFees } from "@/hooks/queries/use-settings";
 import { useDebounced } from "@/hooks/use-debounced";
 import { runApi } from "@/lib/api/run";
 import { queryKeys } from "@/lib/query/query-keys";
@@ -150,8 +151,13 @@ const STEP1: Key[] = [
 ];
 
 function RegisterDialog({ ep, done }: { ep: Patient | null; done: () => void }) {
-  // API mode: the fee is on the registration bill the server creates (no fees endpoint yet).
-  const f = isApiMode ? null : C.fees();
+  // API mode: the fee comes from GET /settings/fees (§13.3); the server bills it on save.
+  const apiFees = useFees(isApiMode);
+  const f = isApiMode
+    ? apiFees.data
+      ? { registration: apiFees.data.registration }
+      : null
+    : C.fees();
   const [busy, setBusy] = useState(false);
   const j = (a?: string[]) => (a || []).join(", ");
   const nk = ep?.nok || null;
@@ -742,16 +748,6 @@ function BookDialog({ patientId, done }: { patientId: string | null; done: () =>
 
 export type PickPatient = Pick<PatientRow, "id" | "name" | "phone" | "photo">;
 
-/**
- * The hospital's consultation types. These are the defaults every hospital starts with
- * (FeesService); they become editable, and come from GET /settings/fees, with §13.
- */
-const CONSULT_TYPES = [
-  { id: "general", name: "General", fee: 5000 },
-  { id: "specialist", name: "Specialist", fee: 12000 },
-  { id: "followup", name: "Follow-up", fee: 3000 },
-];
-
 function ApiBookDialog({ patient, done }: { patient: PickPatient | null; done: () => void }) {
   const [picked, setPicked] = useState<PickPatient | null>(patient);
   const [q, setQ] = useState("");
@@ -759,7 +755,11 @@ function ApiBookDialog({ patient, done }: { patient: PickPatient | null; done: (
   // The patient picker searches on the server: Active patients only, 8 at a time (§6.3).
   const list = usePatients({ q: search, status: "Active", size: 8 }, !patient);
   const doctors = useDoctors();
-  const [type, setType] = useState(CONSULT_TYPES[0].id);
+  // The hospital's active consultation types, in price-list order (§13.3).
+  const fees = useFees();
+  const types = (fees.data?.consultTypes ?? []).filter((t) => !t.archived);
+  const [picked0, setType] = useState("");
+  const type = picked0 || types[0]?.id || "";
   const [doctor, setDoctor] = useState("");
   const [err, setErr] = useState("");
   const [invalid, setInvalid] = useState(false);
@@ -772,6 +772,7 @@ function ApiBookDialog({ patient, done }: { patient: PickPatient | null; done: (
       setInvalid(true);
       return;
     }
+    if (!type) return setErr("Choose a consultation type.");
     setBusy(true);
     const r = await runApi(() => consultationsService.book(picked.id, type, doctor || null), {
       invalidate: [queryKeys.consultations.all, queryKeys.patients.all, queryKeys.bills.all],
@@ -840,8 +841,15 @@ function ApiBookDialog({ patient, done }: { patient: PickPatient | null; done: (
             <span className="field__label">
               Consultation type <span className="req">*</span>
             </span>
+            {fees.isPending ? (
+              <p className="text-3" style={{ fontSize: "var(--fs-sm)" }}>
+                Loading consultation types…
+              </p>
+            ) : fees.isError ? (
+              <span className="field__error">Couldn’t load the consultation types. Try again.</span>
+            ) : null}
             <div className="choice-cards choice-cards--row">
-              {CONSULT_TYPES.map((t) => (
+              {types.map((t) => (
                 <label key={t.id} className={cx("choice-card", type === t.id && "is-checked")}>
                   <input
                     className="radio"
