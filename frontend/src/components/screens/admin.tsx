@@ -22,15 +22,14 @@ import { AreaChart, BarChart, Donut } from "@/components/tm/charts";
 import { DataTable, type Column, usePaging } from "@/components/tm/data-table";
 import { Select } from "@/components/tm/fields";
 import { Avatar, Badge, EmptyState, Icon } from "@/components/tm/icon";
-import { PageSkeleton } from "@/components/tm/loading";
 import { confirm, Modal, ModalHead, openDialog, toast } from "@/components/tm/overlay";
 import { roleDialog } from "@/components/tm/perm-checklist";
-import { ComingSoon, Screen } from "@/components/tm/screen";
-import { areaAvailable, isApiMode } from "@/config/data-source";
+import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
-import { useHospital, useHospitals } from "@/hooks/queries/use-platform";
+import { useHospitals } from "@/hooks/queries/use-platform";
 import { useDebounced } from "@/hooks/use-debounced";
-import { ApiError, errorText } from "@/lib/api/api-error";
+import { errorText } from "@/lib/api/api-error";
 import { fieldKeys, runApi } from "@/lib/api/run";
 import { queryKeys } from "@/lib/query/query-keys";
 import { platformService } from "@/services/platform.service";
@@ -57,7 +56,6 @@ import type {
   Hospital,
   HospitalAdminContact,
   HospitalStatus,
-  PlatformArea,
   PlatformRole,
   SuperAdmin,
 } from "@/types/domain";

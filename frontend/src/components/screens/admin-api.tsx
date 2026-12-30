@@ -310,16 +310,13 @@ function useTab<K extends keyof TabRows>(
   return { list, paging };
 }
 
-function TabList<T>({
+function TabList({
   list,
-  paging,
   children,
 }: {
-  list: { isError: boolean; error: unknown; refetch: () => unknown; data?: { content: T[] } };
-  paging: unknown;
+  list: { isError: boolean; error: unknown; refetch: () => unknown };
   children: ReactNode;
 }) {
-  void paging;
   return (
     <>
       {list.isError ? (
@@ -373,7 +370,7 @@ function PatientsTab({ h }: { h: ApiHospital }) {
             <Icon name="eye" className="icon--sm" /> Opening a record is logged.
           </span>
         </div>
-        <TabList list={list} paging={paging}>
+        <TabList list={list}>
           <DataTable
             rows={list.data?.content ?? []}
             loading={list.isPending}
@@ -437,7 +434,7 @@ function StaffTab({ h }: { h: ApiHospital }) {
         <div className="table-toolbar__filters">
           <Search value={q} onChange={setQ} placeholder="Search name, ID or email" />
         </div>
-        <TabList list={list} paging={paging}>
+        <TabList list={list}>
           <DataTable
             rows={list.data?.content ?? []}
             loading={list.isPending}
@@ -530,7 +527,7 @@ function TxTab({ h }: { h: ApiHospital }) {
             options={[{ value: "", label: "All methods" }, ...C.METHODS]}
           />
         </div>
-        <TabList list={list} paging={paging}>
+        <TabList list={list}>
           <DataTable
             rows={list.data?.content ?? []}
             loading={list.isPending}
@@ -633,7 +630,7 @@ function LogsTab({ h }: { h: ApiHospital }) {
         <div className="table-toolbar__filters">
           <Search value={q} onChange={setQ} placeholder="Search action, person or record" />
         </div>
-        <TabList list={list} paging={paging}>
+        <TabList list={list}>
           <DataTable
             rows={list.data?.content ?? []}
             loading={list.isPending}
