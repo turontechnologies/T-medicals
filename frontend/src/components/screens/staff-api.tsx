@@ -312,6 +312,9 @@ function StaffDialog({ s, done }: { s?: ApiStaff; done: () => void }) {
   const roles: ApiRole[] = rolesQ.data ?? [];
   // As in the prototype: once someone exists, only Settings level 3 changes their role.
   const roleLocked = !!s && !C.can("settings", 3);
+  // The server requires Female or Male on a new record (§11.3); an older record without
+  // one can still be saved, since PATCH leaves an unsent field as it is.
+  const sexRequired = !s || !!s.sex;
   const role = roles.find((r) => r.id === v.roleId);
   const set = (k: SKey) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setV({ ...v, [k]: e.target.value });
@@ -404,6 +407,7 @@ function StaffDialog({ s, done }: { s?: ApiStaff; done: () => void }) {
             "phone",
             "employedAt",
             ...(roleLocked ? [] : (["roleId"] as SKey[])),
+            ...(sexRequired ? (["sex"] as SKey[]) : []),
           ]
         : ["nokName", "nokRel", "nokPhone"];
     const miss = req.filter((k) => !v[k].trim());
@@ -523,12 +527,19 @@ function StaffDialog({ s, done }: { s?: ApiStaff; done: () => void }) {
                   {inp("name", "Full name", "e.g. Adaobi Nwankwo")}
                   {inp("title", "Job title", "e.g. Medical Officer")}
                   <label className="field">
-                    <span className="field__label">Sex</span>
+                    <span className="field__label">
+                      Sex {sexRequired ? <span className="req">*</span> : null}
+                    </span>
                     <Select
                       invalid={bad.includes("sex")}
                       value={v.sex}
+                      placeholder="Choose sex"
                       onChange={(x) => setV({ ...v, sex: x })}
-                      options={[{ value: "", label: "Prefer not to say" }, "Female", "Male"]}
+                      options={
+                        sexRequired
+                          ? ["Female", "Male"]
+                          : [{ value: "", label: "Not recorded" }, "Female", "Male"]
+                      }
                     />
                   </label>
                   <label className="field">
