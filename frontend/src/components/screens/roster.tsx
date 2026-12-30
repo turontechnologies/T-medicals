@@ -25,13 +25,19 @@ import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { plural } from "@/lib/tm/format";
-import { holidaysOn } from "@/lib/tm/holidays";
+import { type Holiday, holidaysOn } from "@/lib/tm/holidays";
 import { useSticky } from "@/lib/tm/use-sticky";
 import { act, useTM } from "@/lib/tm/use-tm";
 import type { ShiftBand } from "@/types/domain";
 
 import { PageHeader } from "./common";
 import { ApiRosterScreen, HolidayCallout } from "./roster-api";
+import {
+  coverDialog,
+  holidayHospital,
+  holidaysDialog,
+  useHospitalHolidays,
+} from "./roster-holidays";
 import { addDays, DEPTS, mondayOf, StaffPhoto } from "./staff";
 
 const BANDS: ShiftBand[] = ["M", "A", "N"];
@@ -53,6 +59,7 @@ function Roster() {
   const keys = days.map((d) => C.day(d));
   const r = C.roster();
   const edit = C.can("roster", 2);
+  const hs = useHospitalHolidays(holidayHospital());
   const staff = C.byHosp(C.getState().staff).filter((s) => s.status === "Active");
   const clashes = C.rosterClashes(C.day(mon));
   const groups = DEPTS.map((d) => ({
@@ -63,8 +70,32 @@ function Roster() {
   const cover = (k: string, b: ShiftBand) => staff.filter((s) => sAt(k, s.id)?.band === b).length;
   const weekEmpty = keys.every((k) => !Object.keys(r[k] || {}).length);
   const today = C.day();
-  const hol = holidaysOn(keys);
+  const hol = holidaysOn(keys, hs);
   const holList = keys.flatMap((k) => (hol.get(k) ?? []).map((h) => ({ k, h })));
+  const cover = (k: string, h: Holiday) =>
+    coverDialog({
+      date: k,
+      holiday: h.name,
+      departments: groups.map((g) => g.d),
+      people: staff.map((s) => {
+        const x = sAt(k, s.id);
+        return {
+          id: s.id,
+          name: s.name,
+          title: s.title,
+          photo: s.photo,
+          department: s.departments[0],
+          shift: x ? { band: x.band, label: x.label } : null,
+        };
+      }),
+      presets: BANDS.map((b) => ({
+        key: b,
+        label: C.SHIFTS[b].label,
+        time: C.SHIFTS[b].time,
+        start: C.SHIFTS[b].start!,
+        end: C.SHIFTS[b].end!,
+      })),
+    });
 
   async function copyLast() {
     if (
@@ -111,6 +142,14 @@ function Roster() {
           >
             <Icon name="chevron-right" />
           </button>
+          <button
+            className="btn btn--secondary"
+            type="button"
+            onClick={() => holidaysDialog(mon.getFullYear())}
+          >
+            <Icon name="calendar" className="icon--sm" />
+            Public holidays
+          </button>
           {edit ? (
             <button className="btn btn--primary" type="button" onClick={copyLast}>
               <Icon name="refresh" className="icon--sm" />
@@ -133,7 +172,7 @@ function Roster() {
           </div>
         </div>
       ) : null}
-      {holList.length ? <HolidayCallout list={holList} /> : null}
+      {holList.length ? <HolidayCallout list={holList} onCover={edit ? cover : undefined} /> : null}
       {weekEmpty ? (
         <div className="callout">
           <Icon name="calendar" className="icon--sm" />{" "}
