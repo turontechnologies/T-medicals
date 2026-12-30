@@ -29,7 +29,13 @@ const BUILT_MODULES: ReadonlySet<ModuleKey> = new Set<ModuleKey>([
 ]);
 
 /** Platform (Super Admin) areas live on the API. */
-const BUILT_AREAS: ReadonlySet<PlatformArea> = new Set<PlatformArea>(["dashboard", "hospitals"]);
+const BUILT_AREAS: ReadonlySet<PlatformArea> = new Set<PlatformArea>([
+  "dashboard",
+  "hospitals",
+  "patients",
+  "finance",
+  "settings",
+]);
 
 /** Hospital screens that are live within a built module (finance's overview needs /finance/summary). */
 export const BUILT_SCREENS = {

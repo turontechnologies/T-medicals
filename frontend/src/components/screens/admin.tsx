@@ -1258,12 +1258,15 @@ function HospitalPage({ id }: { id: string }) {
 export function HospitalHead({
   h,
   canManage,
+  canStatus = canManage,
   busy = false,
   onStatus,
   adminCount,
 }: {
   h: Hospital | ApiHospital;
   canManage: boolean;
+  /** Activate / suspend (hospitals ≥ 3 on the API; editing needs 2). */
+  canStatus?: boolean;
   busy?: boolean;
   onStatus: (to: HospitalStatus) => void;
   adminCount: number;
@@ -1306,7 +1309,7 @@ export function HospitalHead({
               <Icon name="edit" className="icon--sm" />
               Edit details
             </button>
-            {h.status === "Pending" ? (
+            {canStatus && h.status === "Pending" ? (
               <button
                 className="btn btn--primary"
                 type="button"
@@ -1317,7 +1320,7 @@ export function HospitalHead({
                 Activate
               </button>
             ) : null}
-            {h.status === "Active" ? (
+            {canStatus && h.status === "Active" ? (
               <button
                 className="btn btn--danger"
                 type="button"
@@ -1327,7 +1330,7 @@ export function HospitalHead({
                 Suspend
               </button>
             ) : null}
-            {h.status === "Suspended" ? (
+            {canStatus && h.status === "Suspended" ? (
               <button
                 className="btn btn--primary"
                 type="button"
