@@ -5719,6 +5719,134 @@ button.mini-chip:hover {
 .roster th.is-today b {
   color: var(--primary-ink);
 }
+/* Public holidays (lib/tm/holidays.ts): a warm tint on the day's column and a tag under the date. */
+.roster th.is-holiday,
+.roster td.is-holiday {
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+}
+.roster th.is-holiday.is-today,
+.roster td.is-holiday.is-today {
+  background: color-mix(in srgb, var(--warning) 9%, color-mix(in srgb, var(--primary-soft) 60%, transparent));
+}
+.holiday-tag {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--warning);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.callout--holiday {
+  border-color: color-mix(in srgb, var(--warning) 35%, var(--border));
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface));
+}
+.holiday-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 10px);
+  max-height: 340px;
+  overflow-y: auto;
+}
+.holiday-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.holiday-row:last-child {
+  border-bottom: 0;
+}
+.holiday-row.is-off .holiday-row__name b {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.holiday-row__date {
+  flex: 0 0 96px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.holiday-row__name {
+  flex: 1;
+  min-width: 0;
+}
+.holiday-row__actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.cover-dept {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.cover-dept:last-of-type {
+  border-bottom: 0;
+}
+.cover-dept__title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+.cover-bands {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cover-band {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  min-width: 0;
+}
+.cover-band b {
+  font-size: var(--fs-lg);
+}
+.cover-band small {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cover-band.is-gap {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+}
+.cover-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cover-people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  .cover-bands {
+    grid-template-columns: 1fr;
+  }
+  .holiday-row {
+    flex-wrap: wrap;
+  }
+}
 .roster__name {
   text-align: left !important;
   position: sticky;
