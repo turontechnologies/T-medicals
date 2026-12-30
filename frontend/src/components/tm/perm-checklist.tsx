@@ -87,8 +87,8 @@ export function roleDialog(o: {
   areas: PermArea[];
   role?: { name: string; description?: string; perms: Record<string, number | undefined> } | null;
   fixed?: [string, string][];
-  /** Throw to show the error in the dialog. */
-  onSave: (draft: RoleDraft) => void;
+  /** Throw (or reject) to show the error in the dialog; a promise keeps it open while saving. */
+  onSave: (draft: RoleDraft) => void | Promise<void>;
 }) {
   return openDialog<void>((done) => <RoleDialog o={o} done={done} />);
 }
@@ -101,14 +101,18 @@ function RoleDialog({ o, done }: { o: Parameters<typeof roleDialog>[0]; done: ()
   );
   const [err, setErr] = useState("");
   const [nameErr, setNameErr] = useState(false);
-  const submit = (e: FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setNameErr(!name.trim());
     if (!name.trim()) return setErr("Give the role a name.");
     if (!Object.values(perms).some(Boolean)) return setErr("Choose at least one permission.");
+    setBusy(true);
     try {
-      o.onSave({ name: name.trim(), description: description.trim(), perms });
+      await o.onSave({ name: name.trim(), description: description.trim(), perms });
     } catch (er) {
+      setBusy(false);
       return setErr((er as Error).message);
     }
     done();
@@ -155,8 +159,8 @@ function RoleDialog({ o, done }: { o: Parameters<typeof roleDialog>[0]; done: ()
           <button className="btn btn--secondary" type="button" onClick={done}>
             Cancel
           </button>
-          <button className="btn btn--primary" type="submit">
-            {o.role ? "Save role" : "Create role"}
+          <button className="btn btn--primary" type="submit" disabled={busy}>
+            {busy ? "Saving…" : o.role ? "Save role" : "Create role"}
           </button>
         </div>
       </form>
