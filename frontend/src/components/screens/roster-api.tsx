@@ -299,8 +299,9 @@ function Roster() {
                       })}
                       <td className="num">
                         <b>
-                          {Math.round(keys.reduce((n, k) => n + (sAt(k, s.id)?.hours || 0), 0) * 10) /
-                            10}
+                          {Math.round(
+                            keys.reduce((n, k) => n + (sAt(k, s.id)?.hours || 0), 0) * 10,
+                          ) / 10}
                         </b>
                       </td>
                     </tr>

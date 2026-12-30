@@ -172,7 +172,9 @@ function Roster() {
           </div>
         </div>
       ) : null}
-      {holList.length ? <HolidayCallout list={holList} onCover={edit ? fillCover : undefined} /> : null}
+      {holList.length ? (
+        <HolidayCallout list={holList} onCover={edit ? fillCover : undefined} />
+      ) : null}
       {weekEmpty ? (
         <div className="callout">
           <Icon name="calendar" className="icon--sm" />{" "}

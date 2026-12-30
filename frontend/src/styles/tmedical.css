@@ -5726,7 +5726,11 @@ button.mini-chip:hover {
 }
 .roster th.is-holiday.is-today,
 .roster td.is-holiday.is-today {
-  background: color-mix(in srgb, var(--warning) 9%, color-mix(in srgb, var(--primary-soft) 60%, transparent));
+  background: color-mix(
+    in srgb,
+    var(--warning) 9%,
+    color-mix(in srgb, var(--primary-soft) 60%, transparent)
+  );
 }
 .holiday-tag {
   display: block;

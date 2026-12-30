@@ -151,10 +151,7 @@ export function hospitalHolidaysFor(y: number, s: HospitalHolidays): Holiday[] {
 }
 
 /** Holidays on the given days (YYYY-MM-DD), keyed by date. A week can span two years. */
-export function holidaysOn(
-  days: string[],
-  s: HospitalHolidays = EMPTY,
-): Map<string, Holiday[]> {
+export function holidaysOn(days: string[], s: HospitalHolidays = EMPTY): Map<string, Holiday[]> {
   const out = new Map<string, Holiday[]>();
   const years = new Set(days.map((d) => +d.slice(0, 4)));
   years.forEach((y) =>

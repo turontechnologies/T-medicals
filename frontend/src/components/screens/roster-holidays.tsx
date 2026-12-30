@@ -280,7 +280,10 @@ export function coverFromView(view: RosterView, date: string, holiday: string, d
   return {
     date,
     holiday,
-    departments: [...depts.filter((d) => present.has(d)), ...[...present].filter((d) => !depts.includes(d))],
+    departments: [
+      ...depts.filter((d) => present.has(d)),
+      ...[...present].filter((d) => !depts.includes(d)),
+    ],
     people,
     presets: view.presets,
   } satisfies CoverInput;
@@ -369,7 +372,11 @@ function CoverDialog({
                     >
                       <span>{preset(b)?.label ?? b}</span>
                       <b>{n.length}</b>
-                      <small>{n.length ? n.map((p) => p.name.replace(/^Dr\. /, "")).join(", ") : "Nobody"}</small>
+                      <small>
+                        {n.length
+                          ? n.map((p) => p.name.replace(/^Dr\. /, "")).join(", ")
+                          : "Nobody"}
+                      </small>
                     </div>
                   );
                 })}
