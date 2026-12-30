@@ -496,6 +496,42 @@ export interface ApiRole {
   /** Only on the list. */
   staffCount?: number;
 }
+/* ---------------- Roster (§12) ---------------- */
+
+export interface RosterWarning {
+  type: "rest" | "gap";
+  date: string;
+  /** Only on `rest` warnings. */
+  staffId?: string;
+  text: string;
+}
+
+export interface RosterPreset {
+  key: "M" | "A" | "N";
+  label: string;
+  time: string;
+  start: string;
+  end: string;
+}
+
+export interface RosterView {
+  /** The Monday. */
+  week: string;
+  days: string[];
+  /** Active staff only, sorted by name. */
+  staff: { id: string; name: string; title: string; departments: string[]; photo?: string }[];
+  /** Every day has an entry, `{}` when empty. */
+  shifts: Record<string, Record<string, ApiShift>>;
+  coverage: Record<string, Record<"M" | "A" | "N", number>>;
+  warnings: RosterWarning[];
+  presets: RosterPreset[];
+  /** Only on the copy-week response. */
+  copied?: number;
+}
+
+export type ShiftChange =
+  | { date: string; staffId: string; start: string; end: string }
+  | { date: string; staffId: string; remove: true };
 /* ---------------- Hospital settings (§13) ---------------- */
 
 /** GET/PATCH /settings/hospital: the hospital minus status, admins, dates and stats. */
