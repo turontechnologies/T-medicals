@@ -39,8 +39,8 @@ const BUILT_AREAS: ReadonlySet<PlatformArea> = new Set<PlatformArea>([
 
 /** Hospital screens that are live within a built module (finance's overview needs /finance/summary). */
 export const BUILT_SCREENS = {
-  financeOverview: false,
-  notifications: false,
+  financeOverview: true,
+  notifications: true,
   staffProfile: true,
 } as const;
 
