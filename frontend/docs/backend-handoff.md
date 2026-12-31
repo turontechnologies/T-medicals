@@ -19,32 +19,32 @@ contract wins.
   screens show "coming soon" until then.
 - `demo`: the in-browser demo store described below, with every module and no backend needed.
 
-| Area                                                                                                 | On the API                                                              |
-| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Sign in, sign out, refresh, invite, forgot/reset password (§3)                                       | Yes                                                                     |
-| Super Admin: hospitals list, onboard, edit, activate / suspend (§16.2)                               | Yes                                                                     |
-| Patients: list, register, profile, edit, suspend, history, bills, activity (§5)                      | Yes                                                                     |
-| Booking a consultation (§6.3, §6.8)                                                                  | Yes                                                                     |
-| Bills, payments (offline + Paystack), refunds, cancel, receipts, CSV export (§9)                     | Yes                                                                     |
-| Hospital dashboard                                                                                   | On the API: one call to `GET /dashboard` (§4.1), refreshed every minute |
-| Consultation: queue, counts, start, draft save, complete with prescription and lab tests, amend (§6) | Yes                                                                     |
-| Pharmacy: tasks, counts, bill quantity, substitutions, dispense, cancel (§7.1–7.8)                   | Yes                                                                     |
-| Pharmacy inventory: list, summary, add, edit, receive stock (§7.9–7.12)                              | Yes                                                                     |
-| Laboratory: list, counts, start, results with files, corrections, cancel a test, complete (§8)       | Yes                                                                     |
-| Sidebar badges (Consultation queue, Pharmacy ready, Lab ready + processing)                          | Yes, from the counts endpoints, refreshed once a minute                 |
-| Staff records: list, filters, add (with email check), edit, suspend, work, shifts, activity (§11)    | Yes                                                                     |
-| Roster: week grid, warnings, cover, presets, set/remove shifts, copy last week (§12)                 | Yes. Public holidays are shown and managed on the device (request 5)    |
-| Settings: hospital info, fees, consultation types, lab tests, users, roles (§13)                     | Yes                                                                     |
-| Super Admin: dashboard (`GET /platform/dashboard`, refreshed every minute) (§16.1)                   | Yes                                                                     |
-| Super Admin: hospital tabs (details, patients, staff, transactions, activity) (§16.3–16.4)           | Yes, server paging and search on every tab                              |
-| Super Admin: patient record with visits, prescriptions, lab requests and bills (§16.5)               | Yes. Each view is audited by the server                                 |
-| Super Admin: platform finance, charts, CSV export (§16.6)                                            | Yes                                                                     |
-| Super Admin: platform info, commission, users, roles, audit log (§16.7–16.9)                         | Yes                                                                     |
-| Finance overview: period figures, money collected chart, revenue by service, recent activity (§10)   | Yes, refreshed every minute                                             |
-| Notifications: page, filters, Show more, mark read, top-bar bell with unread count (§14)             | Yes. The bell polls `/notifications/unread-count` every minute          |
-| Pharmacy inventory stock value chip (§7.10 `stockValue`)                                             | Yes                                                                     |
+| Area                                                                                                  | On the API                                                              |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Sign in, sign out, refresh, invite, forgot/reset password (§3)                                        | Yes                                                                     |
+| Super Admin: hospitals list, onboard, edit, activate / suspend (§16.2)                                | Yes                                                                     |
+| Patients: list, register, profile, edit, suspend, history, bills, activity (§5)                       | Yes                                                                     |
+| Booking a consultation (§6.3, §6.8)                                                                   | Yes                                                                     |
+| Bills, payments (offline + Paystack), refunds, cancel, receipts, CSV export (§9)                      | Yes                                                                     |
+| Hospital dashboard                                                                                    | On the API: one call to `GET /dashboard` (§4.1), refreshed every minute |
+| Consultation: queue, counts, start, draft save, complete with prescription and lab tests, amend (§6)  | Yes                                                                     |
+| Pharmacy: tasks, counts, bill quantity, substitutions, dispense, cancel (§7.1–7.8)                    | Yes                                                                     |
+| Pharmacy inventory: list, summary, add, edit, receive stock (§7.9–7.12)                               | Yes                                                                     |
+| Laboratory: list, counts, start, results with files, corrections, cancel a test, complete (§8)        | Yes                                                                     |
+| Sidebar badges (Consultation queue, Pharmacy ready, Lab ready + processing)                           | Yes, from the counts endpoints, refreshed once a minute                 |
+| Staff records: list, filters, add (with email check), edit, suspend, work, shifts, activity (§11)     | Yes                                                                     |
+| Roster: week grid, warnings, cover, presets, set/remove shifts, copy last week (§12)                  | Yes. Public holidays are shown and managed on the device (request 5)    |
+| Settings: hospital info, fees, consultation types, lab tests, users, roles (§13)                      | Yes                                                                     |
+| Super Admin: dashboard (`GET /platform/dashboard`, refreshed every minute) (§16.1)                    | Yes                                                                     |
+| Super Admin: hospital tabs (details, patients, staff, transactions, activity) (§16.3–16.4)            | Yes, server paging and search on every tab                              |
+| Super Admin: patient record with visits, prescriptions, lab requests and bills (§16.5)                | Yes. Each view is audited by the server                                 |
+| Super Admin: platform finance, charts, CSV export (§16.6)                                             | Yes                                                                     |
+| Super Admin: platform info, commission, users, roles, audit log (§16.7–16.9)                          | Yes                                                                     |
+| Finance overview: period figures, money collected chart, revenue by service, recent activity (§10)    | Yes, refreshed every minute                                             |
+| Notifications: page, filters, Show more, mark read, top-bar bell with unread count (§14)              | Yes. The bell polls `/notifications/unread-count` every minute          |
+| Pharmacy inventory stock value chip (§7.10 `stockValue`)                                              | Yes                                                                     |
 | New accounts: hospital onboard → activate → admin invite → accept → sign in; staff and platform users | Yes, tested end to end with Mailpit (31 Dec 2026)                       |
-| Hospital audit log (`GET /audit`, §15.1)                                                             | Not used: the design has no hospital-wide audit screen (see below)      |
+| Hospital audit log (`GET /audit`, §15.1)                                                              | Not used: the design has no hospital-wide audit screen (see below)      |
 
 Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-payment.tsx`,
 `hooks/queries/use-*.ts` and `services/*.service.ts`.
