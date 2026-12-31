@@ -7,9 +7,8 @@
  * The server decides what the caller may do on a prescription (`can` on the task), so
  * the buttons here follow those flags rather than re-deriving the rules.
  *
- * Not built on the server yet (§7.5–7.7): the notifications to the doctor, the
- * pharmacist and pharmacy managers. Doctors find waiting substitutions through
- * `can.decide` on their prescriptions until notifications exist.
+ * The server notifies the doctor of a substitution (§14); the notification links here,
+ * and `can.decide` shows them the Approve / Reject buttons.
  *
  * Author: Adedara Samuel
  */
