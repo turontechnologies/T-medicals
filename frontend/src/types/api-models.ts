@@ -885,3 +885,52 @@ export interface PlatformAuditFilters {
   page?: number;
   size?: number;
 }
+
+/* ---------------- Finance reports (§10) ---------------- */
+
+export type FinancePeriod = "today" | "week" | "month" | "year" | "custom";
+
+export interface FinanceSummary {
+  from: string;
+  to: string;
+  kpis: {
+    collected: { amount: number; count: number };
+    online: { amount: number; percent: number };
+    offline: { amount: number };
+    refunded: { amount: number; count: number };
+    outstanding: { amount: number; bills: number };
+  };
+  byService: { service: BillService; amount: number }[];
+  recent: ApiTransaction[];
+  /** Only for finance ≥ 3. */
+  refundsAwaiting?: { billId: string; amount: number; patientId: string; patientName: string }[];
+}
+
+/** §10.2: same shape as the platform series (§16.5). */
+export type FinanceSeries = PlatformSeries;
+
+/* ---------------- Notifications (§14) ---------------- */
+
+export type NotificationType = "consult" | "pharmacy" | "lab" | "bill" | "roster" | "other";
+
+export interface ApiNotification {
+  id: string;
+  type: NotificationType;
+  text: string;
+  link?: RecordRef;
+  at: string;
+  read: boolean;
+  email: boolean;
+}
+
+export interface NotificationPage extends PageResponse<ApiNotification> {
+  unread: number;
+  types: NotificationType[];
+}
+
+export interface NotificationFilters {
+  show?: "all" | "unread";
+  type?: NotificationType | "";
+  page?: number;
+  size?: number;
+}
