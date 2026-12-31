@@ -20,7 +20,7 @@ import { DatePicker, Select } from "@/components/tm/fields";
 import { Badge, EmptyState, Icon } from "@/components/tm/icon";
 import { ask, toast } from "@/components/tm/overlay";
 import { openPay } from "@/components/tm/payment";
-import { ComingSoon, Screen } from "@/components/tm/screen";
+import { Screen } from "@/components/tm/screen";
 import { isApiMode } from "@/config/data-source";
 import { routes } from "@/config/routes";
 import * as C from "@/lib/tm/core";
@@ -32,7 +32,7 @@ import { act, useTM } from "@/lib/tm/use-tm";
 import type { Bill, Transaction } from "@/types/domain";
 
 import { billColumns, PageHeader, Panel, Tabs, txColumns } from "./common";
-import { ApiBillScreen, ApiTransactionsScreen } from "./finance-api";
+import { ApiBillScreen, ApiFinanceScreen, ApiTransactionsScreen } from "./finance-api";
 
 /* ------------------------------------------------------------------ */
 /* Period filter (shared by overview, bills and transactions)          */
@@ -96,7 +96,7 @@ function CustomDates({ f, set }: { f: Fin; set: (f: Fin) => void }) {
   );
 }
 
-function PresetBar({ f, set }: { f: Fin; set: (f: Fin) => void }) {
+export function PresetBar({ f, set }: { f: Fin; set: (f: Fin) => void }) {
   return (
     <div className="filter-chips" style={{ marginTop: 0 }}>
       {PRESETS.map(([k, l]) => (
@@ -172,13 +172,7 @@ export const SERVICES: [Bill["service"], string][] = [
 
 export function FinanceScreen() {
   useTM();
-  // The overview needs GET /finance/summary (contract 10.1, planned).
-  if (isApiMode)
-    return (
-      <Screen title="Finance" perm={["finance", 1]}>
-        <ComingSoon title="Finance overview" />
-      </Screen>
-    );
+  if (isApiMode) return <ApiFinanceScreen />;
   return (
     <Screen title="Finance" perm={["finance", 1]}>
       <PageHeader
@@ -198,7 +192,7 @@ export function FinanceScreen() {
 
 const net = (t: Transaction) => (t.type === "Refund" ? -t.amount : t.amount);
 
-function Kpi({
+export function Kpi({
   label,
   value,
   sub,
