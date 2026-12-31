@@ -4,8 +4,7 @@
  * Notifications (every signed-in user): All / Unread, filter by type, grouped
  * by day, Open (marks read), Mark as read, Mark all as read, Show more.
  *
- * Backend: GET /notifications/me, POST /notifications/{id}/read, POST /notifications/read-all.
- * A notification's `link` is an in-app route path; its type is derived from it.
+ * Demo store version. With the API, `notifications-api.tsx` serves the same screen from §14.
  *
  * Author: Adedara Samuel
  */
@@ -15,6 +14,7 @@ import { Select } from "@/components/tm/fields";
 import { Icon, type IconName } from "@/components/tm/icon";
 import { toast } from "@/components/tm/overlay";
 import { Screen } from "@/components/tm/screen";
+import { isApiMode } from "@/config/data-source";
 import * as C from "@/lib/tm/core";
 import { cx } from "@/lib/tm/cx";
 import { ago, date, plural, time } from "@/lib/tm/format";
@@ -23,6 +23,7 @@ import { useTM } from "@/lib/tm/use-tm";
 import type { Notification } from "@/types/domain";
 
 import { PageHeader, Tabs } from "./common";
+import { ApiNotificationsScreen } from "./notifications-api";
 
 type Kind = "consult" | "pharmacy" | "lab" | "bill" | "roster" | "other";
 const KINDS: [Kind, string, IconName][] = [
@@ -45,6 +46,10 @@ const kindOf = (n: Notification): Kind => {
 const PAGE = 20;
 
 export function NotificationsScreen() {
+  return isApiMode ? <ApiNotificationsScreen /> : <DemoNotificationsScreen />;
+}
+
+function DemoNotificationsScreen() {
   useTM();
   return (
     <Screen title="Notifications">
