@@ -1424,7 +1424,11 @@ function PlatformForms({ P }: { P: PlatformSettings }) {
         placeholder={ph}
         value={v[k]}
         readOnly={!canInfo}
-        onChange={(e) => setV({ ...v, [k]: e.target.value })}
+        onChange={(e) => {
+          setV({ ...v, [k]: e.target.value });
+          if (err) setErr("");
+          if (bad.length) setBad([]);
+        }}
       />
     </label>
   );
