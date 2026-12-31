@@ -861,6 +861,10 @@ function Inventory() {
         {chip("Out of stock", "Out of stock", sum?.outOfStock, "danger")}
         {chip("Expiring soon", "Expire within 90 days", sum?.expiringSoon, "warning")}
         {chip("Expired", "Expired", sum?.expired, "danger")}
+        <div className="mini-chip">
+          <span>Stock value</span>
+          <b>{sum ? money(sum.stockValue) : "…"}</b>
+        </div>
       </div>
       <section className="panel">
         <div className="table-toolbar__filters">

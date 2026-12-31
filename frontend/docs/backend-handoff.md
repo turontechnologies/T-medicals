@@ -9,7 +9,7 @@ how to swap the demo store for real API calls.
 
 ## 0. Integration status (December 2026)
 
-The backend contract in [`../../backend/docs/api-contract.md`](../../backend/docs/api-contract.md) (v1.22) is now
+The backend contract in [`../../backend/docs/api-contract.md`](../../backend/docs/api-contract.md) (v1.23) is now
 the source of truth for the API. Where it and this folder's `api-contract.md` disagree, the backend's
 contract wins.
 
@@ -40,7 +40,11 @@ contract wins.
 | Super Admin: patient record with visits, prescriptions, lab requests and bills (§16.5)               | Yes. Each view is audited by the server                                 |
 | Super Admin: platform finance, charts, CSV export (§16.6)                                            | Yes                                                                     |
 | Super Admin: platform info, commission, users, roles, audit log (§16.7–16.9)                         | Yes                                                                     |
-| Finance overview (§10), notifications (§14), hospital audit (§15)                                    | Built on the backend; not wired yet                                     |
+| Finance overview: period figures, money collected chart, revenue by service, recent activity (§10)   | Yes, refreshed every minute                                             |
+| Notifications: page, filters, Show more, mark read, top-bar bell with unread count (§14)             | Yes. The bell polls `/notifications/unread-count` every minute          |
+| Pharmacy inventory stock value chip (§7.10 `stockValue`)                                             | Yes                                                                     |
+| New accounts: hospital onboard → activate → admin invite → accept → sign in; staff and platform users | Yes, tested end to end with Mailpit (31 Dec 2026)                       |
+| Hospital audit log (`GET /audit`, §15.1)                                                             | Not used: the design has no hospital-wide audit screen (see below)      |
 
 Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-payment.tsx`,
 `hooks/queries/use-*.ts` and `services/*.service.ts`.
@@ -76,14 +80,27 @@ Screens for the API live next to the demo ones: `screens/*-api.tsx`, `tm/api-pay
    `bookedCount` to each type in `GET /settings/fees`, or the column stays hidden.
 8. **`GET /settings/users` can't filter by role.** The frontend filters the first 100 users on the device.
    Add `roleId` (and `q`) so large hospitals page correctly.
-9. **Suspended hospitals.** No sign-in check for a suspended hospital was found in `AuthService`. Confirm
-   that staff of a suspended hospital are refused at `/auth/login` and `/auth/refresh` with a clear message.
+9. ~~**Suspended hospitals.**~~ **Done.** Tested 31 Dec 2026: staff of a suspended hospital get 403 "Your
+   hospital's T-Medical workspace isn't active…" at sign-in, and their open sessions get 401 on the next
+   request and on refresh. Reactivating restores sign-in.
 10. **`GET /platform/audit?kind=views` also returns bill views.** The contract describes this filter as
     patient-record views, but "Viewed bill" entries come back too. Either narrow the filter or update the
     contract so the frontend can label it correctly.
 11. **Patient bills have no payment count.** The design's Super Admin patient Bills tab has a "Payments"
     column; `BillRow` in `GET /platform/patients/{id}` has no count, so the column is left out. Add
     `paymentCount` to show it.
+12. **Super Admins never get notifications.** §14 says nothing notifies them yet, so their bell is always
+    empty. Suggested events: a hospital onboarded and waiting for activation (hospitals ≥ 3), a hospital
+    admin accepting their invite, and a refund over a set amount on any hospital (finance ≥ 3). The
+    frontend needs no change: the bell and page already show whatever `GET /notifications` returns. Use
+    `link: { "type": "hospital", "id": "H-003" }` for hospital events, and the frontend will add that target.
+13. **Invite links point at `FRONTEND_URL`.** In development it is `http://localhost:3000`. Set it per
+    environment (staging, production), or new users' invite and reset emails will open the wrong site.
+
+**Built but not used by any screen:** `GET /audit` (§15.1). The design shows audit entries only inside a
+patient's and a staff member's "Activity log" tabs, which use `/patients/{id}/activity` (§5.11) and
+`/staff/{id}/activity` (§11.8). If a hospital-wide audit screen is wanted, it needs a design first; the
+endpoint is ready.
 
 Super Admin choices the frontend made (no backend change needed): `defaultRegFee` and `defaultGeneral`
 from `GET /platform/settings` aren't shown, because the design has no fields for them; they are kept
@@ -92,7 +109,7 @@ other than you), which use `POST /platform/users/{id}/invite` and `/password-res
 
 Done by the backend in v1.21: `Content-Disposition` exposed through CORS, `stockValue` on the drug summary,
 lab requests from a consultation, and seeded doctor and staff accounts (`DEV_SEED=true`, see the backend
-README). Frontend follow-ups: read the CSV file name from the header, and show the stock value chip.
+README). Both frontend follow-ups are done: the CSV file name comes from the header, and the inventory shows the stock value chip.
 **Performance budget.** The app is tested as a new user on a low-end phone: production build, cold cache,
 CPU slowed 6×, slow 4G (150 ms latency, 1.6 Mbps), 360 px screen. Keep list endpoints paged and small, and
 keep the count endpoints cheap, because the sidebar calls them every minute.

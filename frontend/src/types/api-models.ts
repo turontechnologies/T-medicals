@@ -361,6 +361,8 @@ export interface DrugSummary {
   outOfStock: number;
   expiringSoon: number;
   expired: number;
+  /** Stock on hand at today's prices, expired drugs left out (naira). */
+  stockValue: number;
   categories: string[];
 }
 
