@@ -17,6 +17,7 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { isApiMode, isDemoMode, screenAvailable } from "@/config/data-source";
 import { routes } from "@/config/routes";
+import { ApiNotes } from "@/components/screens/notifications-api";
 import { useLogout } from "@/hooks/queries/use-auth";
 import {
   useConsultationCounts,
@@ -94,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <div className="topbar__spacer" />
           <div className="topbar__actions">
-            {screenAvailable("notifications") ? <Notes /> : null}
+            {isApiMode ? <ApiNotes /> : <Notes />}
             <ThemeToggle />
             <ProfileMenu />
           </div>
