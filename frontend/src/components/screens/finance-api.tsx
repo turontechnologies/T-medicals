@@ -11,14 +11,16 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { MONEY_KEYS, payBill, reprintReceipt } from "@/components/tm/api-payment";
+import { AreaChart, Donut, type Period } from "@/components/tm/charts";
 import { type Column, DataTable, usePaging } from "@/components/tm/data-table";
 import { Select } from "@/components/tm/fields";
 import { Badge, EmptyState, Icon } from "@/components/tm/icon";
 import { LoadError } from "@/components/tm/load-error";
-import { PageSkeleton } from "@/components/tm/loading";
+import { Bone, PageSkeleton } from "@/components/tm/loading";
 import { ask } from "@/components/tm/overlay";
 import { Screen } from "@/components/tm/screen";
 import { routes } from "@/config/routes";
+import { useFinanceSeries, useFinanceSummary } from "@/hooks/queries/use-finance";
 import { useBill, useBills, useTransactions } from "@/hooks/queries/use-patients";
 import { useDebounced } from "@/hooks/use-debounced";
 import { ApiError } from "@/lib/api/api-error";
@@ -40,10 +42,265 @@ import type {
 import type { BillService, BillStatus, PaymentMethod } from "@/types/domain";
 
 import { PageHeader, Panel, Tabs } from "./common";
-import { BILL_STATUSES, ExportButton, PeriodSelect, range, SVC_NAMES, useFin } from "./finance";
+import {
+  BILL_STATUSES,
+  ExportButton,
+  Kpi,
+  PeriodSelect,
+  PresetBar,
+  range,
+  SERVICES,
+  SVC_NAMES,
+  useFin,
+} from "./finance";
 import { apiBillColumns } from "./patients-api";
 
 const METHODS: PaymentMethod[] = ["Online", "Cash", "Bank transfer", "POS"];
+
+/* ------------------------------------------------------------------ */
+/* Overview (GET /finance/summary and /finance/series, §10)            */
+/* ------------------------------------------------------------------ */
+
+export function ApiFinanceScreen() {
+  const [f, setF] = useFin();
+  const r = range(f);
+  const sum = useFinanceSummary(
+    f.preset === "custom" ? { period: "custom", from: r.from, to: r.to } : { period: f.preset },
+  );
+  const s = sum.data;
+  const waiting = s?.refundsAwaiting ?? [];
+
+  return (
+    <Screen title="Finance" perm={["finance", 1]}>
+      <PageHeader
+        title="Finance overview"
+        lede="Money received and refunded, and what patients still owe."
+      >
+        <Link className="btn btn--secondary" href={routes.financeTransactions}>
+          <Icon name="receipt" className="icon--sm" />
+          All transactions
+        </Link>
+      </PageHeader>
+      {waiting.length ? (
+        <div className="callout callout--warning">
+          <Icon name="alert" className="icon--sm" />{" "}
+          <span>
+            {plural(waiting.length, "refund request")} waiting for your approval:{" "}
+            {waiting.map((w, i) => (
+              <span key={w.billId}>
+                {i ? ", " : ""}
+                <Link href={routes.bill(w.billId)}>{w.billId}</Link>
+              </span>
+            ))}
+          </span>
+        </div>
+      ) : null}
+      <div className="stack" style={{ "--gap": "20px" } as React.CSSProperties}>
+        <section className="panel">
+          <PresetBar f={f} set={setF} />
+          <p className="text-3" style={{ fontSize: "var(--fs-sm)", marginTop: 10 }}>
+            {date(s?.from ?? r.from)} – {date(s?.to ?? r.to)}
+          </p>
+        </section>
+        {sum.isError ? <LoadError error={sum.error} retry={() => sum.refetch()} /> : null}
+        {s ? (
+          <div className="kpis kpis--5" aria-busy={sum.isFetching}>
+            <Kpi
+              label="Total collected"
+              value={money(s.kpis.collected.amount)}
+              sub={plural(s.kpis.collected.count, "payment")}
+            />
+            <Kpi
+              label="Online payments"
+              value={money(s.kpis.online.amount)}
+              sub={`${s.kpis.online.percent}% of collected`}
+            />
+            <Kpi
+              label="Offline payments"
+              value={money(s.kpis.offline.amount)}
+              sub="Cash, transfer and POS"
+            />
+            <Kpi
+              label="Refunded"
+              value={money(s.kpis.refunded.amount)}
+              sub={plural(s.kpis.refunded.count, "refund")}
+            />
+            <Kpi
+              label={
+                <>
+                  Outstanding <span className="tag-today">Today</span>
+                </>
+              }
+              value={
+                <span className={s.kpis.outstanding.amount ? "text-danger" : undefined}>
+                  {money(s.kpis.outstanding.amount)}
+                </span>
+              }
+              sub={`${plural(s.kpis.outstanding.bills, "bill")} not fully paid`}
+            />
+          </div>
+        ) : sum.isPending ? (
+          <div className="kpis kpis--5" aria-busy="true">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="kpi">
+                <Bone w="60%" h={11} />
+                <Bone w="50%" h={22} r={6} style={{ margin: "10px 0" }} />
+                <Bone w="40%" h={10} />
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <div className="chart-cols">
+          <CollectedChart />
+          <Panel>
+            <div className="chart-head">
+              <div>
+                <h3 className="panel__title">Revenue by service</h3>
+                <p className="text-2" style={{ fontSize: "var(--fs-sm)", marginTop: 2 }}>
+                  {date(s?.from ?? r.from)} – {date(s?.to ?? r.to)}, after refunds
+                </p>
+              </div>
+            </div>
+            {s ? (
+              <Donut
+                centerLabel="Collected"
+                items={SERVICES.map(([sv, color]) => ({
+                  label: sv,
+                  color,
+                  value: s.byService.find((x) => x.service === sv)?.amount ?? 0,
+                })).sort((a, b) => b.value - a.value)}
+              />
+            ) : (
+              <Bone h={220} r={12} style={{ display: "block", marginTop: 14 }} />
+            )}
+          </Panel>
+        </div>
+        <Panel>
+          <div className="panel__title-row">
+            <h3 className="panel__title">Recent financial activity</h3>
+            <Link
+              className="link-cta"
+              href={routes.financeTransactions}
+              style={{ fontSize: "var(--fs-sm)" }}
+            >
+              All transactions <Icon name="arrow-right" className="icon--sm" />
+            </Link>
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <DataTable
+              rows={s?.recent ?? []}
+              loading={sum.isPending}
+              pageSize={8}
+              className="table--compact"
+              empty={{ title: "No transactions in this period", text: "" }}
+              columns={recentColumns}
+            />
+          </div>
+        </Panel>
+      </div>
+    </Screen>
+  );
+}
+
+const recentColumns: Column<ApiTransaction>[] = [
+  {
+    key: "id",
+    label: "Transaction",
+    className: "nowrap",
+    render: (t) => (
+      <>
+        <b style={{ color: "var(--text)" }}>{t.id}</b>
+        {t.type === "Refund" ? (
+          <>
+            {" "}
+            <Badge status="Refund" tone="info" />
+          </>
+        ) : null}
+      </>
+    ),
+  },
+  {
+    key: "b",
+    label: "Bill",
+    className: "nowrap",
+    render: (t) => <Link href={routes.bill(t.billId)}>{t.billId}</Link>,
+  },
+  {
+    key: "p",
+    label: "Patient",
+    className: "nowrap",
+    render: (t) => t.patientName ?? t.patientId,
+  },
+  { key: "s", label: "Service", className: "nowrap", render: (t) => t.service },
+  { key: "m", label: "Method", className: "nowrap", render: (t) => t.method },
+  {
+    key: "a",
+    label: "Amount",
+    className: "num nowrap",
+    render: (t) => (
+      <b style={{ color: "var(--text)" }}>
+        {t.type === "Refund" ? "−" : ""}
+        {money(t.amount)}
+      </b>
+    ),
+  },
+  { key: "d", label: "Date", className: "nowrap", render: (t) => dateTime(t.at) },
+];
+
+/** "Money collected" with the design's Daily / Weekly / Monthly switch (GET /finance/series). */
+function CollectedChart() {
+  const [kind, setKind] = useSticky<Period>("fin.chart", "monthly");
+  const sr = useFinanceSeries(kind);
+  const pts = sr.data?.points ?? [];
+  return (
+    <Panel>
+      <div className="chart-head">
+        <div>
+          <h3 className="panel__title">Money collected</h3>
+          <p className="text-2" style={{ fontSize: "var(--fs-sm)", marginTop: 2 }}>
+            All services, after refunds
+          </p>
+        </div>
+        <div className="segmented" role="radiogroup" aria-label="Period">
+          {(
+            [
+              ["daily", "Daily"],
+              ["weekly", "Weekly"],
+              ["monthly", "Monthly"],
+            ] as [Period, string][]
+          ).map(([k, l]) => (
+            <span key={k} style={{ display: "contents" }}>
+              <input
+                type="radio"
+                name="fch"
+                id={`fch-${k}`}
+                value={k}
+                checked={kind === k}
+                onChange={() => setKind(k)}
+              />
+              <label htmlFor={`fch-${k}`}>{l}</label>
+            </span>
+          ))}
+        </div>
+      </div>
+      {sr.isError ? (
+        <LoadError error={sr.error} retry={() => sr.refetch()} />
+      ) : pts.length ? (
+        <AreaChart
+          className="chart--sm"
+          labels={pts.map((p) => p.label)}
+          tipFormat={(l) => pts.find((p) => p.label === l)?.tip ?? l}
+          ariaLabel="Money collected over time"
+          series={[
+            { key: "c", name: "Collected", color: "--series-1", values: pts.map((p) => p.value) },
+          ]}
+        />
+      ) : (
+        <Bone h={220} r={12} style={{ display: "block", marginTop: 14 }} />
+      )}
+    </Panel>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Register                                                            */
