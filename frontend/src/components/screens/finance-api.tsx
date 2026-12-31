@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Finance against the real API (contract §9): the Bills / Transactions register with
- * server filters and CSV export, and one bill (payments, refund request and decision,
- * cancellation, receipts). The finance overview needs GET /finance/summary (§10, planned).
+ * Finance against the real API: the overview (§10, figures and chart from the server), the
+ * Bills / Transactions register with server filters and CSV export (§9), and one bill
+ * (payments, refund request and decision, cancellation, receipts).
  *
  * Author: Adedara Samuel
  */
