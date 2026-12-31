@@ -49,6 +49,7 @@ export const queryKeys = {
   finance: {
     all: ["finance"] as const,
     summary: (params?: Params) => ["finance", "summary", params] as const,
+    series: (g: string) => ["finance", "series", g] as const,
   },
   staff: {
     ...domain("staff"),
@@ -72,6 +73,7 @@ export const queryKeys = {
   notifications: {
     all: ["notifications"] as const,
     list: (params?: Params) => ["notifications", "list", params] as const,
+    unread: () => ["notifications", "unread"] as const,
   },
   audit: domain("audit"),
   platform: {
